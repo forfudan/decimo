@@ -213,39 +213,44 @@ def unpack_coefficients(
 comptime CUTOFF_NTT = 1024
 """Below this many words in either operand, Toom-3 always wins."""
 
-comptime NTT_RELATIVE_COST: Float64 = 0.313
+comptime NTT_RELATIVE_COST: Float64 = 0.25
 """Cost of one butterfly against one Toom-3 word-step. Measured, not guessed.
 
-Re-swept at eighteen digits a word (20260828), because both sides moved and
-they did not move together. Toom-3's step count quartered -- half the words in
-each operand -- while a step only doubled in price, so Toom-3 gained about 2x.
-The transform packs *digits* into coefficients and so gained nothing: a word
-now gives three coefficients instead of one and a half, and the transform for
-a given number of digits is the length it always was. The crossover moved with
-the difference, from 1 024 to 2 048 base-10^9 words to somewhere between 3 052
-and 4 072 words here -- 9 000 digits to 55 000.
+It was 0.313 at eighteen digits a word (20260828), with the crossover between
+3 052 and 4 072 words. Since then the transform got about 1.65x faster with
+lazy reduction (see `decimo.bigint.ntt`) and Toom-3 about 1.2x, so the
+crossover came down to about 1 100 words, 20 000 digits. Measured on
+2026-12-02, two passes, best of nine within each:
 
        wa      wb   toom3 ms   ntt ms   toom/ntt
-      509     509      0.050    0.116      0.43
-    1 019   1 019      0.149    0.241      0.62
-    2 036   2 036      0.486    0.556      0.87
-    3 052   3 052      0.913    1.229      0.74
-    4 072   4 072      1.585    1.198      1.32   <- transform ahead
-    6 106   6 106      2.734    2.575      1.06
-    8 140   8 140      4.427    2.564      1.73
-    2 486   1 243      0.547    0.549      1.00
-    2 982   1 491      0.698    0.563      1.24
-    3 973   1 989      1.209    1.254      0.96
-    4 970   2 486      1.603    1.193      1.34
-    7 949   3 977      2.425    2.704      0.90
+      509     509      0.041    0.072      0.57
+    1 019   1 019      0.122    0.150      0.81
+    1 280   1 280      0.173    0.153      1.13   <- transform ahead
+    1 536   1 536      0.246    0.320      0.77
+    2 036   2 036      0.405    0.323      1.25
+    3 052   3 052      0.787    0.668      1.18
+    4 072   4 072      0.859    0.673      1.28
+    6 106   6 106      1.773    1.419      1.25
+    8 140   8 140      1.880    1.444      1.30
+    2 036   1 019      0.297    0.315      0.94
+    2 486   1 243      0.453    0.320      1.42
+    2 700   1 100      0.513    0.319      1.61
+    2 982   1 491      0.596    0.325      1.83
+    3 973   1 989      0.669    0.663      1.01
+    4 970   2 486      1.409    0.684      2.06
+    5 000   1 300      1.331    0.670      1.99
+    7 949   3 977      1.468    1.422      1.03
 
-The unbalanced rows are there because `a * b` with `b` half of `a` is the
-common shape and it is not the same question: fewer coefficients means a
-shorter transform, so the crossover sits lower. They are also why the answer
-is not monotonic -- 7 949 by 3 977 needs a 65 536-point transform where
-4 970 by 2 486 fits in 32 768, and the step costs more than the extra words.
+The answer is not monotonic: 1 536 words need a 16 384-point transform where
+1 280 fit in 8 192, and the step costs more than the extra words.
 
-`(0.3068, 0.3186)` reproduces all twelve rows; 0.313 is the middle."""
+The unbalanced rows are there because `a * b` with `b` well short of `a` is a
+common shape, and Toom-3 is weak on it: its cost follows the long operand, not
+the square root of the area. `should_multiply_ntt()` models it that way, and
+without that 5 000 by 1 300 words stayed on Toom-3 at twice the time.
+
+Any value in `(0.2396, 0.2590)` reproduces every row that is not a tie; 0.25
+is the middle."""
 
 
 def transform_length_for(len_x: Int, len_y: Int) -> Tuple[Int, Int]:
@@ -278,6 +283,11 @@ def should_multiply_ntt(len_x: Int, len_y: Int) -> Bool:
     The transform length steps at every power of two while Toom-3 grows
     smoothly, so near the crossover the faster algorithm alternates. The two
     costs are compared directly instead of using a single size cutoff.
+
+    Toom-3's `n^1.465` is written `long * short^0.465`, which is the same
+    thing when the operands are equal. When they are not, Toom-3 does about
+    `long / short` products of the short size, so its cost follows the long
+    operand.
 
     Args:
         len_x: Words in the first operand.
@@ -312,7 +322,9 @@ def should_multiply_ntt(len_x: Int, len_y: Int) -> Bool:
     var transform_cost = (
         Float64(length) * Float64(chosen[1]) * NTT_RELATIVE_COST
     )
-    var toom3_cost = (Float64(len_x) * Float64(len_y)) ** 0.7325
+    var toom3_cost = (
+        Float64(max(len_x, len_y)) * Float64(min(len_x, len_y)) ** 0.465
+    )
     return transform_cost < toom3_cost
 
 

@@ -163,10 +163,18 @@ def test_dispatcher_prefers_toom3_below_the_crossover() raises:
         "below the floor the transform is not even considered",
     )
     testing.assert_false(
-        biguint_ntt.should_multiply_ntt(2036, 2036), "Toom-3 measured faster"
+        biguint_ntt.should_multiply_ntt(1019, 1019), "Toom-3 measured faster"
     )
     testing.assert_false(
-        biguint_ntt.should_multiply_ntt(3973, 1989), "Toom-3 measured faster"
+        biguint_ntt.should_multiply_ntt(1536, 1536), "Toom-3 measured faster"
+    )
+    testing.assert_true(
+        biguint_ntt.should_multiply_ntt(1280, 1280),
+        "the transform measured faster",
+    )
+    testing.assert_true(
+        biguint_ntt.should_multiply_ntt(2036, 2036),
+        "the transform measured faster",
     )
     testing.assert_true(
         biguint_ntt.should_multiply_ntt(4072, 4072),
@@ -175,6 +183,11 @@ def test_dispatcher_prefers_toom3_below_the_crossover() raises:
     testing.assert_true(
         biguint_ntt.should_multiply_ntt(4970, 2486),
         "the transform measured faster",
+    )
+    # A long operand times a short one: Toom-3's cost follows the long one.
+    testing.assert_true(
+        biguint_ntt.should_multiply_ntt(5000, 1300),
+        "the transform measured twice as fast",
     )
 
 

@@ -135,29 +135,268 @@ def test_ntt_generator_is_primitive() raises:
     )
 
 
-def test_ntt_modular_multiplication_reduces() raises:
-    """Every product lands in `[0, P)` and matches a 128-bit reference."""
+def _field_samples() -> List[UInt64]:
+    """Words on both sides of every boundary the lazy arithmetic leans on:
+    zero, `2^32`, `P` and the top of a word."""
     var modulus = bigint_ntt.NTT_PRIME
-    var samples = [
+    var samples: List[UInt64] = [
         UInt64(0),
         UInt64(1),
         UInt64(2),
+        UInt64(0xFFFF_FFFE),
         UInt64(0xFFFF_FFFF),
         UInt64(1) << 32,
+        (UInt64(1) << 32) + 1,
         UInt64(0xDEAD_BEEF_1234_5678),
-        modulus - 1,
+        UInt64(1) << 63,
+        UInt64(0xFFFF_FFFF_0000_0000),
         modulus - 2,
+        modulus - 1,
+        modulus,
+        modulus + 1,
+        UInt64.MAX - 0xFFFF_FFFF,
+        UInt64.MAX - 1,
+        UInt64.MAX,
     ]
+    var state = UInt64(0x9E3779B97F4A7C15)
+    for _ in range(40):
+        state = state * 6364136223846793005 + 1442695040888963407
+        samples.append(state)
+    return samples^
+
+
+def test_ntt_modular_multiplication_reduces() raises:
+    """Every product lands in `[0, P)` and matches a 128-bit reference.
+
+    The operands are any words, reduced or not: the transforms hand
+    `mod_mul()` sums and differences that were never brought below `P`.
+    """
+    var modulus = bigint_ntt.NTT_PRIME
+    var samples = _field_samples()
     for i in range(len(samples)):
         for j in range(len(samples)):
-            var a = samples[i] % modulus
-            var b = samples[j] % modulus
+            var a = samples[i]
+            var b = samples[j]
             var expected = UInt64((UInt128(a) * UInt128(b)) % UInt128(modulus))
             var actual = bigint_ntt.mod_mul(a, b)
             testing.assert_equal(
                 actual,
                 expected,
                 "mod_mul is wrong at i=" + String(i) + ", j=" + String(j),
+            )
+
+
+def test_ntt_lazy_addition_and_subtraction_stay_congruent() raises:
+    """The one-fixup add and subtract are right for any word and any reduced
+    residue, which is all the transforms ever give them."""
+    var modulus = UInt128(bigint_ntt.NTT_PRIME)
+    var samples = _field_samples()
+    for i in range(len(samples)):
+        var a = samples[i]
+        var reduced = bigint_ntt._reduce(a)
+        testing.assert_equal(
+            UInt128(reduced), UInt128(a) % modulus, "_reduce at i=" + String(i)
+        )
+        for j in range(len(samples)):
+            var b = bigint_ntt._reduce(samples[j])
+            var label = " at i=" + String(i) + ", j=" + String(j)
+            testing.assert_equal(
+                UInt128(bigint_ntt._add_lazy(a, b)) % modulus,
+                (UInt128(a) + UInt128(b)) % modulus,
+                "_add_lazy" + label,
+            )
+            testing.assert_equal(
+                UInt128(bigint_ntt._sub_lazy(a, b)) % modulus,
+                (UInt128(a) + modulus - UInt128(b)) % modulus,
+                "_sub_lazy" + label,
+            )
+
+
+# ===----------------------------------------------------------------------=== #
+# Test: the transforms on their own
+# ===----------------------------------------------------------------------=== #
+
+
+comptime _INPUT_PATTERNS = 4
+"""How many kinds of input `_transform_input()` makes."""
+
+
+def _transform_input(length: Int, seed: UInt64, pattern: Int) -> List[UInt64]:
+    """Words for a transform.
+
+    Pattern 0 mixes random words with unreduced ones and boundary values. The
+    others are the inputs that push a lazy sum furthest: every word at the top
+    of the range, every word `P - 1`, and the top of the range alternating
+    with zero.
+    """
+    var state = seed | 1
+    var values = List[UInt64](capacity=length)
+    for i in range(length):
+        if pattern == 1:
+            values.append(UInt64.MAX)
+            continue
+        if pattern == 2:
+            values.append(bigint_ntt.NTT_PRIME - 1)
+            continue
+        if pattern == 3:
+            values.append(UInt64.MAX if i & 1 == 0 else UInt64(0))
+            continue
+        state = state * 6364136223846793005 + 1442695040888963407
+        var pick = (state >> 60) % 8
+        if pick == 0:
+            values.append(UInt64.MAX)
+        elif pick == 1:
+            values.append(bigint_ntt.NTT_PRIME)
+        elif pick == 2:
+            values.append(bigint_ntt.NTT_PRIME - 1)
+        elif pick == 3:
+            values.append(0)
+        else:
+            values.append(state)
+    return values^
+
+
+def _bit_reverse(index: Int, bits: Int) -> Int:
+    var result = 0
+    for k in range(bits):
+        if (index >> k) & 1 != 0:
+            result |= 1 << (bits - 1 - k)
+    return result
+
+
+def _evaluate(values: List[UInt64], point: UInt64) -> UInt64:
+    """The polynomial with these coefficients at `point`, by a plain sum."""
+    var modulus = UInt128(bigint_ntt.NTT_PRIME)
+    var total = UInt128(0)
+    var power = UInt64(1)
+    for k in range(len(values)):
+        total = (
+            total + UInt128(bigint_ntt.mod_mul(values[k], power))
+        ) % modulus
+        power = bigint_ntt.mod_mul(power, point)
+    return UInt64(total)
+
+
+def test_ntt_forward_matches_direct_evaluation() raises:
+    """Output `i` is the input polynomial at `w^bitrev(i)`.
+
+    Checked against a plain sum over every power, so it does not share the
+    twiddle table, the level pairing or the lazy arithmetic with the code it
+    checks. The lengths cover every way the levels pair up.
+    """
+    var modulus = bigint_ntt.NTT_PRIME
+    for log_length in range(0, 9):
+        var length = 1 << log_length
+        var forward = List[UInt64]()
+        var inverse = List[UInt64]()
+        bigint_ntt.build_twiddles(log_length, forward, inverse)
+        var root = bigint_ntt.mod_power(
+            UInt64(7), (modulus - 1) >> UInt64(log_length)
+        )
+        for pattern in range(_INPUT_PATTERNS):
+            var input = _transform_input(
+                length, UInt64(log_length * 977 + 5), pattern
+            )
+            var values = input.copy()
+            bigint_ntt.transform_forward(
+                values.unsafe_ptr(), length, log_length, forward.unsafe_ptr()
+            )
+            for i in range(length):
+                var point = bigint_ntt.mod_power(
+                    root, UInt64(_bit_reverse(i, log_length))
+                )
+                testing.assert_equal(
+                    values[i] % modulus,
+                    _evaluate(input, point),
+                    "forward is wrong at length 2^"
+                    + String(log_length)
+                    + ", pattern "
+                    + String(pattern)
+                    + ", i="
+                    + String(i),
+                )
+
+
+def test_ntt_inverse_matches_direct_evaluation() raises:
+    """Output `k` is `1/L` times the sum of `input[i] * w^(-k * bitrev(i))`.
+
+    The inverse is checked on its own, on inputs it would almost never get
+    from a real product, because a missing reduction there needs two words
+    near the top of the range to meet.
+    """
+    var modulus = bigint_ntt.NTT_PRIME
+    for log_length in range(0, 9):
+        var length = 1 << log_length
+        var forward = List[UInt64]()
+        var inverse = List[UInt64]()
+        bigint_ntt.build_twiddles(log_length, forward, inverse)
+        var root = bigint_ntt.mod_power(
+            UInt64(7), (modulus - 1) >> UInt64(log_length)
+        )
+        var inverse_root = bigint_ntt.mod_power(root, modulus - 2)
+        var scale = bigint_ntt.mod_power(UInt64(length), modulus - 2)
+        for pattern in range(_INPUT_PATTERNS):
+            var input = _transform_input(
+                length, UInt64(log_length * 613 + 9), pattern
+            )
+            # Position `i` holds the value at `w^bitrev(i)`. Put it back in
+            # natural order, so the plain sum can read it as coefficients.
+            var natural = input.copy()
+            for i in range(length):
+                natural[_bit_reverse(i, log_length)] = input[i]
+            var values = input.copy()
+            bigint_ntt.transform_inverse(
+                values.unsafe_ptr(), length, log_length, inverse.unsafe_ptr()
+            )
+            for k in range(length):
+                var point = bigint_ntt.mod_power(inverse_root, UInt64(k))
+                testing.assert_equal(
+                    values[k],
+                    bigint_ntt.mod_mul(_evaluate(natural, point), scale),
+                    "inverse is wrong at length 2^"
+                    + String(log_length)
+                    + ", pattern "
+                    + String(pattern)
+                    + ", k="
+                    + String(k),
+                )
+
+
+def test_ntt_round_trip_restores_the_input() raises:
+    """Forward then inverse gives the input back, reduced.
+
+    Nothing reduces the words in between, so the inverse is fed exactly what
+    the forward transform leaves, unreduced words included.
+    """
+    var modulus = bigint_ntt.NTT_PRIME
+    for log_length in range(0, 15):
+        var length = 1 << log_length
+        var forward = List[UInt64]()
+        var inverse = List[UInt64]()
+        bigint_ntt.build_twiddles(log_length, forward, inverse)
+        for pattern in range(_INPUT_PATTERNS):
+            var input = _transform_input(
+                length, UInt64(log_length * 7919 + 11), pattern
+            )
+            var values = input.copy()
+            bigint_ntt.transform_forward(
+                values.unsafe_ptr(), length, log_length, forward.unsafe_ptr()
+            )
+            bigint_ntt.transform_inverse(
+                values.unsafe_ptr(), length, log_length, inverse.unsafe_ptr()
+            )
+            var wrong = -1
+            for i in range(length):
+                if values[i] != input[i] % modulus:
+                    wrong = i
+                    break
+            testing.assert_equal(
+                wrong,
+                -1,
+                "round trip is wrong at length 2^"
+                + String(log_length)
+                + ", pattern "
+                + String(pattern),
             )
 
 
@@ -228,6 +467,41 @@ def test_ntt_dispatch_prefers_toom3_when_small() raises:
     testing.assert_true(
         bigint_ntt.should_multiply_ntt(65536, 65536),
         "65536 words should use the NTT",
+    )
+
+
+def test_ntt_dispatch_follows_the_measured_crossover() raises:
+    """The sizes timed for `_NTT_RELATIVE_COST` keep the answer they measured.
+
+    The winner alternates, because the transform length doubles in steps, so
+    this fails if a re-tune changes the answer at a size somebody timed.
+    """
+    testing.assert_false(
+        bigint_ntt.should_multiply_ntt(1024, 1024), "Toom-3 measured faster"
+    )
+    testing.assert_true(
+        bigint_ntt.should_multiply_ntt(1536, 1536),
+        "the transform measured faster",
+    )
+    testing.assert_false(
+        bigint_ntt.should_multiply_ntt(1792, 1792), "Toom-3 measured faster"
+    )
+    testing.assert_true(
+        bigint_ntt.should_multiply_ntt(2304, 2304),
+        "the transform measured faster",
+    )
+    testing.assert_true(
+        bigint_ntt.should_multiply_ntt(3584, 3584),
+        "the transform measured faster",
+    )
+    # A long operand times a short one: Toom-3's cost follows the long one.
+    testing.assert_true(
+        bigint_ntt.should_multiply_ntt(8192, 1024),
+        "the transform measured 2.4x faster",
+    )
+    testing.assert_true(
+        bigint_ntt.should_multiply_ntt(1024, 8192),
+        "the answer does not depend on the order",
     )
 
 

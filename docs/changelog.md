@@ -20,6 +20,8 @@ This is a list of changes for the Decimo package (formerly DeciMojo).
 1. `**` on `BigDecimal` gives the same result as `power()` (PR #397).
 1. `BigInt` squares faster: `x * x` and `power()` take a squaring path that is 1.3-1.7x faster than a general product of the same size. `BigFloat` gets it too, since it is built on `BigInt` (PR #407).
 1. `BigInt` subtraction is 1.4-1.7x faster between 128 and 4 096 words (about 2 500 to 79 000 digits) (PR #407).
+1. Large multiplications are about 1.6x faster, from about 25 000 digits, in `BigInt`, `BigUInt`, `BigDecimal` and `BigFloat`. Division and `sqrt` gain 1.2-1.45x from about 300 000 digits, and `pi()` to a million digits is 1.35x faster (PR #409).
+1. A long number times a much shorter one no longer takes the slower algorithm: 8 192 by 1 024 words is 2.4x faster (PR #409).
 
 ### 🩹 Fixed in v0.17.0
 

@@ -42,6 +42,15 @@ Reduction rests on `2^64 = 2^32 - 1 (mod P)`. Writing a 128-bit product as
 and each of the three terms is already a single word, so `mod_mul()` finishes
 with one subtract and one add. See `mod_mul()` for why no term can overflow.
 
+Reduction is lazy. `P` leaves no spare bit in a word, so the usual trick of
+keeping values below `2 * P` is not available; but a word holds every value
+below `2^64`, which is only `2^32 - 1` more than `P` does. Inside the
+transforms a value is therefore any word that is congruent to it, reduced or
+not. `mod_mul()` takes such words and returns a reduced one, and with one
+reduced operand an addition or a subtraction needs a single fixup. Both
+transforms multiply first and add second, so the product is always that
+operand. See `_add_lazy()`.
+
 The operands are re-cut before the transform. A base-2^64 magnitude is a bit
 string, and nothing forces the transform to see it in word-sized pieces: cutting it
 into `chunk_bits`-bit pieces instead trades the number of coefficients against
@@ -72,63 +81,90 @@ comptime MAX_TRANSFORM_LOG: Int = 32
 
 
 @always_inline
-def mod_add(a: UInt64, b: UInt64) -> UInt64:
-    """Adds two residues already reduced into `[0, P)`.
+def _reduce(a: UInt64) -> UInt64:
+    """Brings any word into `[0, P)`.
 
-    A wrapped sum is short by `2^64`, and `2^64 = 2^32 - 1 (mod P)`, so the
-    fixup adds `_P_COMPLEMENT` rather than subtracting `P`. That add cannot
-    itself wrap: the true sum is below `2 * P`, so the wrapped value is below
-    `2 * P - 2^64 = 2^64 - 2^33 + 2`.
+    One subtract is enough, because `2^64 < 2 * P`.
 
     Args:
-        a: The first residue.
-        b: The second residue.
+        a: Any word.
 
     Returns:
-        The sum modulo `NTT_PRIME`, in `[0, P)`.
+        The word's residue modulo `NTT_PRIME`, in `[0, P)`.
+    """
+    return a - NTT_PRIME if a >= NTT_PRIME else a
+
+
+@always_inline
+def _add_lazy(a: UInt64, b: UInt64) -> UInt64:
+    """Adds a reduced residue to any word, without reducing the sum.
+
+    A wrapped sum is short by `2^64`, and `2^64 = 2^32 - 1 (mod P)`, so the
+    fixup adds `_P_COMPLEMENT`. That add cannot wrap again: `b < P` puts the
+    true sum below `2^64 + P`, so the wrapped value is below `P`, and
+    `P + _P_COMPLEMENT = 2^64`.
+
+    Two unreduced words would need a second fixup, which is why `b` must be
+    reduced.
+
+    Args:
+        a: Any word.
+        b: A residue in `[0, P)`.
+
+    Returns:
+        A word congruent to `a + b`, not necessarily below `P`.
     """
     var total = a + b
     if total < a:
-        return total + _P_COMPLEMENT
-    if total >= NTT_PRIME:
-        return total - NTT_PRIME
+        total += _P_COMPLEMENT
     return total
 
 
 @always_inline
-def mod_sub(a: UInt64, b: UInt64) -> UInt64:
-    """Subtracts two residues already reduced into `[0, P)`.
+def _sub_lazy(a: UInt64, b: UInt64) -> UInt64:
+    """Subtracts a reduced residue from any word, without reducing the result.
+
+    A wrapped difference is `2^64` too large, so the fixup takes
+    `_P_COMPLEMENT` away. That cannot wrap again: `b < P` puts the wrapped
+    value above `2^64 - P`, which is `_P_COMPLEMENT`.
 
     Args:
-        a: The first residue.
-        b: The second residue.
+        a: Any word.
+        b: A residue in `[0, P)`.
 
     Returns:
-        The difference `a - b` modulo `NTT_PRIME`, in `[0, P)`.
+        A word congruent to `a - b`, not necessarily below `P`.
     """
-    if a >= b:
-        return a - b
-    return NTT_PRIME - (b - a)
+    var difference = a - b
+    if a < b:
+        difference -= _P_COMPLEMENT
+    return difference
 
 
 @always_inline
 def mod_mul(a: UInt64, b: UInt64) -> UInt64:
-    """Multiplies two residues already reduced into `[0, P)`.
+    """Multiplies two words modulo `P`. Neither has to be reduced.
 
     With the product written `hi * 2^64 + lo` and `hi = h1 * 2^32 + h0`, the
-    identity `2^64 = 2^32 - 1 (mod P)` gives `lo - h1 + h0 * (2^32 - 1)`. Each
-    term reduces to `[0, P)` on its own before the two additions:
+    identity `2^64 = 2^32 - 1 (mod P)` gives `lo - h1 + h0 * (2^32 - 1)`. That
+    is formed in two steps, each with one fixup:
 
-    - `lo` is a full word, so one conditional subtract suffices.
-    - `h1 < 2^32 < P` already.
-    - `h0 * (2^32 - 1)` is written `(h0 << 32) - h0`, which needs no wider
-      arithmetic: `h0 < 2^32` makes the shift exact, and the subtract cannot
-      go negative. Its value is at most `(2^32 - 1)^2 = 2^64 - 2^33 + 1`,
-      which is below `P`, so it is reduced already.
+    - `t0 = lo - h1`. If it wraps it is `2^64` too large, and taking
+      `_P_COMPLEMENT` away cannot wrap again, since `h1 < 2^32`. `t0` is any
+      word.
+    - `t1 = h0 * (2^32 - 1)` is at most `(2^32 - 1)^2 = P - 2^32`, so it is
+      reduced. Adding it is written as subtracting `u = P - t1`, which lies in
+      `[2^32, P]`. If `t0 < u` the sum `t0 + t1` is below `P` and is the
+      answer; otherwise the answer is `t0 - u`, at most
+      `2^64 - 1 - 2^32 = P - 2`.
+
+    So the result is reduced whatever the operands were, at the cost of one
+    compare. `u` is computed as `P + h0 - (h0 << 32)`: the first add may wrap
+    and the subtract wraps it back.
 
     Args:
-        a: The first residue.
-        b: The second residue.
+        a: Any word.
+        b: Any word.
 
     Returns:
         The product modulo `NTT_PRIME`, in `[0, P)`.
@@ -138,8 +174,14 @@ def mod_mul(a: UInt64, b: UInt64) -> UInt64:
     var hi = UInt64(product >> 64)
     var h0 = hi & 0xFFFF_FFFF
     var h1 = hi >> 32
-    var reduced_lo = lo - NTT_PRIME if lo >= NTT_PRIME else lo
-    return mod_add(mod_sub(reduced_lo, h1), (h0 << 32) - h0)
+    var t0 = lo - h1
+    if lo < h1:
+        t0 -= _P_COMPLEMENT
+    var u = NTT_PRIME + h0 - (h0 << 32)
+    var result = t0 - u
+    if t0 < u:
+        result += NTT_PRIME
+    return result
 
 
 def mod_power(base: UInt64, exponent: UInt64) -> UInt64:
@@ -250,23 +292,28 @@ def _plan(bits_a: Int, bits_b: Int) -> _TransformPlan:
 def build_twiddles(
     log_length: Int, mut forward: List[UInt64], mut inverse: List[UInt64]
 ):
-    """Fills the per-level twiddle tables for a transform of `2^log_length`.
+    """Fills the twiddle tables for a transform of `2^log_length`.
 
-    Both transforms walk one level at a time, and within a level the twiddle
-    index advances by one per butterfly. Storing each level's twiddles
-    contiguously therefore turns what would be a strided gather into a linear
-    scan. The levels have sizes `L/2, L/4, ..., 1`, so the concatenation fits
-    in `L` entries with one to spare.
+    The two transforms read their twiddles differently, so the tables differ.
 
-    Only the top-level powers `w^k` are chained; every lower level is a stride
-    subsample of that one, because `w_(L/2)^j = w_L^(2j)`. Chaining each level
-    separately would multiply the serial dependency, and the chain is the one
-    part of the build that cannot be overlapped.
+    The forward transform uses one twiddle for a whole block, and at level `l`
+    block `i` needs `w^(bitrev(i) * L / 2^(l+1))`. Written as
+    `w^(bitrev_L(i) >> 1)`, with the reversal taken over all `log2(L)` bits,
+    that does not depend on the level, so one table of `L / 2` entries serves
+    every level: level `l` reads its first `2^l`. The table doubles itself:
+    entries `2^l` to `2^(l+1)` are the first `2^l` times a root of order
+    `2^(l+2)`.
+
+    The inverse transform advances its twiddle by one per butterfly, so each
+    of its levels is stored contiguously, which turns a strided gather into a
+    linear scan. The levels have sizes `1, 2, ..., L/2`, so they fit in `L`
+    entries with one to spare. Every level is a stride subsample of the powers
+    `w^k`, which are the only values chained.
 
     Args:
         log_length: Base-two logarithm of the transform length.
-        forward: Destination for the decimation-in-frequency twiddles.
-        inverse: Destination for the decimation-in-time twiddles.
+        forward: Destination for the forward twiddles, `L / 2` of them.
+        inverse: Destination for the inverse twiddles.
     """
     var length = 1 << log_length
     var half = length >> 1
@@ -303,22 +350,28 @@ def build_twiddles(
             start = mod_mul(start, step)
             base += block
 
-    forward.resize(unsafe_uninit_length=length)
+    # Forward: entry `i` is `w^(bitrev(i) >> 1)`. Multiplying the first `2^l`
+    # entries by a root of order `2^(l+2)` gives the next `2^l`, so every
+    # entry is one independent multiply.
+    var forward_size = half if half > 0 else 1
+    forward.resize(unsafe_uninit_length=forward_size)
     inverse.resize(unsafe_uninit_length=length)
     var power_ptr = powers.unsafe_ptr()
     var forward_ptr = forward.unsafe_ptr()
     var inverse_ptr = inverse.unsafe_ptr()
-
-    # Forward level `l` halves a block of `length >> l`, so its twiddles are
-    # `w^(j << l)` and there are `length >> (l + 1)` of them. The levels before
-    # it have used `length - (length >> l)` entries.
-    for level in range(log_length):
-        var offset = length - (length >> level)
-        var count = length >> (level + 1)
-        for j in range(count):
-            forward_ptr[unsafe_offset=offset + j] = power_ptr[
-                unsafe_offset=j << level
-            ]
+    forward_ptr[unsafe_offset=0] = UInt64(1)
+    var filled = 1
+    var level_log = 0
+    while filled < half:
+        var step_root = mod_power(
+            _NTT_GENERATOR, (NTT_PRIME - 1) >> UInt64(level_log + 2)
+        )
+        for i in range(filled):
+            forward_ptr[unsafe_offset=filled + i] = mod_mul(
+                forward_ptr[unsafe_offset=i], step_root
+            )
+        filled <<= 1
+        level_log += 1
 
     # Inverse level `l` joins blocks of `2 << l`, so its twiddles are the
     # conjugates `w^(-(j << (log_length - 1 - l)))` and there are `1 << l` of
@@ -343,6 +396,40 @@ def build_twiddles(
 # ===----------------------------------------------------------------------=== #
 
 
+@always_inline
+def _forward_four[
+    o: Origin[mut=True]
+](
+    values: Pointer[UInt64, o],
+    i0: Int,
+    i1: Int,
+    i2: Int,
+    i3: Int,
+    twiddle: UInt64,
+    twiddle_low: UInt64,
+    twiddle_high: UInt64,
+):
+    """Runs two forward levels on four values at once.
+
+    The first level pairs `i0` with `i2` and `i1` with `i3` under `twiddle`.
+    The second pairs `i0` with `i1` under `twiddle_low` and `i2` with `i3`
+    under `twiddle_high`. Doing both while the four values are in registers
+    halves the loads and stores.
+    """
+    var a = values[unsafe_offset=i0]
+    var b = values[unsafe_offset=i1]
+    var c = mod_mul(values[unsafe_offset=i2], twiddle)
+    var d = mod_mul(values[unsafe_offset=i3], twiddle)
+    var a1 = _add_lazy(a, c)
+    var c1 = _sub_lazy(a, c)
+    var b1 = mod_mul(_add_lazy(b, d), twiddle_low)
+    var d1 = mod_mul(_sub_lazy(b, d), twiddle_high)
+    values[unsafe_offset=i0] = _add_lazy(a1, b1)
+    values[unsafe_offset=i1] = _sub_lazy(a1, b1)
+    values[unsafe_offset=i2] = _add_lazy(c1, d1)
+    values[unsafe_offset=i3] = _sub_lazy(c1, d1)
+
+
 def transform_forward[
     o: Origin[mut=True]
 ](
@@ -351,50 +438,91 @@ def transform_forward[
     log_length: Int,
     twiddles: Pointer[UInt64, _],
 ):
-    """Decimation-in-frequency transform: natural order in, bit-reversed out.
+    """Forward transform: natural order in, bit-reversed out.
 
-    Pairing this with a decimation-in-time inverse is what lets both skip the
-    bit-reversal permutation entirely - the pointwise product in the middle
-    does not care what order the points are in, as long as both operands agree.
+    Pairing this with an inverse that takes bit-reversed input is what lets
+    both skip the bit-reversal permutation entirely - the pointwise product in
+    the middle does not care what order the points are in, as long as both
+    operands agree.
 
-    The last level is peeled off because its only twiddle is `1`, and a
-    multiplication by one over `length / 2` butterflies is not free.
+    Each level halves its blocks. A block that holds the values modulo
+    `x^(2h) - c` becomes `low + r * high` and `low - r * high`, the values
+    modulo `x^h - r` and `x^h + r`, where `r` is a square root of `c`. So a
+    butterfly multiplies first and then adds and subtracts, which is the shape
+    lazy reduction wants: the product is reduced, and the sum and difference
+    are left as they fall (see `_add_lazy()`). `r` is the same for the whole
+    block, so the inner loop loads no twiddle.
+
+    The first level is peeled off because its only twiddle is `1`. After it
+    the levels are taken two at a time (see `_forward_four()`).
 
     Parameters:
         o: The origin of the mutable pointer.
 
     Args:
-        values: The `length` points, transformed in place.
+        values: The `length` points, transformed in place. Any words go in,
+            and the words that come out are not reduced below `P`.
         length: The transform length, a power of two.
         log_length: Base-two logarithm of `length`.
         twiddles: The forward table from `build_twiddles()`.
     """
-    var block = length
-    var level = 0
-    while block > 2:
-        var half = block >> 1
-        var offset = length - (length >> level)
-        var start = 0
-        while start < length:
-            for j in range(half):
-                var low = values[unsafe_offset=start + j]
-                var high = values[unsafe_offset=start + j + half]
-                values[unsafe_offset=start + j] = mod_add(low, high)
-                values[unsafe_offset=start + j + half] = mod_mul(
-                    mod_sub(low, high), twiddles[unsafe_offset=offset + j]
-                )
-            start += block
-        block = half
-        level += 1
+    if length < 2:
+        return
 
-    if length >= 2:
-        var start = 0
-        while start < length:
-            var low = values[unsafe_offset=start]
-            var high = values[unsafe_offset=start + 1]
-            values[unsafe_offset=start] = mod_add(low, high)
-            values[unsafe_offset=start + 1] = mod_sub(low, high)
-            start += 2
+    var half = length >> 1
+    for j in range(half):
+        var low = values[unsafe_offset=j]
+        var high = _reduce(values[unsafe_offset=j + half])
+        values[unsafe_offset=j] = _add_lazy(low, high)
+        values[unsafe_offset=j + half] = _sub_lazy(low, high)
+
+    # `blocks` blocks of `2 * half` values each are left to split.
+    var blocks = 2
+    half >>= 1
+    while half >= 4:
+        var quarter = half >> 1
+        var block = half << 1
+        for i in range(blocks):
+            var twiddle = twiddles[unsafe_offset=i]
+            var twiddle_low = twiddles[unsafe_offset=2 * i]
+            var twiddle_high = twiddles[unsafe_offset=2 * i + 1]
+            var start = i * block
+            for j in range(start, start + quarter):
+                _forward_four(
+                    values,
+                    j,
+                    j + quarter,
+                    j + half,
+                    j + half + quarter,
+                    twiddle,
+                    twiddle_low,
+                    twiddle_high,
+                )
+        blocks <<= 2
+        half >>= 2
+
+    # Two levels or one are left, on blocks of four or two neighbours.
+    if half == 2:
+        for i in range(blocks):
+            var j = 4 * i
+            _forward_four(
+                values,
+                j,
+                j + 1,
+                j + 2,
+                j + 3,
+                twiddles[unsafe_offset=i],
+                twiddles[unsafe_offset=2 * i],
+                twiddles[unsafe_offset=2 * i + 1],
+            )
+    elif half == 1:
+        for i in range(blocks):
+            var low = values[unsafe_offset=2 * i]
+            var high = mod_mul(
+                values[unsafe_offset=2 * i + 1], twiddles[unsafe_offset=i]
+            )
+            values[unsafe_offset=2 * i] = _add_lazy(low, high)
+            values[unsafe_offset=2 * i + 1] = _sub_lazy(low, high)
 
 
 def transform_inverse[
@@ -409,45 +537,96 @@ def transform_inverse[
 
     Undoes `transform_forward()` up to the factor of `length` that a
     forward-then-inverse pair leaves behind, which the final scaling removes.
-    The first level is peeled off for the same reason the forward transform
-    peels its last: the twiddle there is `1`.
+
+    A butterfly here also multiplies first, so reduction is lazy in the same
+    way as in the forward transform. The first two levels need one twiddle
+    between them other than `1`, and are done together on four neighbours.
+    The levels after that are taken two at a time, with one on its own first
+    when their number is odd.
 
     Parameters:
         o: The origin of the mutable pointer.
 
     Args:
-        values: The `length` points, transformed in place.
+        values: The `length` points, transformed in place. Any words go in;
+            the scaling leaves every word that comes out reduced below `P`.
         length: The transform length, a power of two.
         log_length: Base-two logarithm of `length`.
         twiddles: The inverse table from `build_twiddles()`.
     """
-    if length >= 2:
-        var start = 0
-        while start < length:
-            var low = values[unsafe_offset=start]
-            var high = values[unsafe_offset=start + 1]
-            values[unsafe_offset=start] = mod_add(low, high)
-            values[unsafe_offset=start + 1] = mod_sub(low, high)
-            start += 2
+    if length == 2:
+        var low = values[unsafe_offset=0]
+        var high = _reduce(values[unsafe_offset=1])
+        values[unsafe_offset=0] = _add_lazy(low, high)
+        values[unsafe_offset=1] = _sub_lazy(low, high)
+    elif length >= 4:
+        # Level 0 pairs neighbours under the twiddle 1. Level 1 pairs the sums
+        # under 1 again and the differences under a fourth root of unity.
+        var fourth_root = twiddles[unsafe_offset=2]
+        for start in range(0, length, 4):
+            var a = values[unsafe_offset=start]
+            var b = _reduce(values[unsafe_offset=start + 1])
+            var c = values[unsafe_offset=start + 2]
+            var d = _reduce(values[unsafe_offset=start + 3])
+            var a1 = _add_lazy(a, b)
+            var b1 = _sub_lazy(a, b)
+            var c1 = _reduce(_add_lazy(c, d))
+            var d1 = mod_mul(_sub_lazy(c, d), fourth_root)
+            values[unsafe_offset=start] = _add_lazy(a1, c1)
+            values[unsafe_offset=start + 1] = _add_lazy(b1, d1)
+            values[unsafe_offset=start + 2] = _sub_lazy(a1, c1)
+            values[unsafe_offset=start + 3] = _sub_lazy(b1, d1)
 
-    var block = 4
-    var level = 1
-    while block <= length:
-        var half = block >> 1
-        var offset = (1 << level) - 1
-        var start = 0
-        while start < length:
-            for j in range(half):
-                var low = values[unsafe_offset=start + j]
-                var high = mod_mul(
-                    values[unsafe_offset=start + j + half],
-                    twiddles[unsafe_offset=offset + j],
-                )
-                values[unsafe_offset=start + j] = mod_add(low, high)
-                values[unsafe_offset=start + j + half] = mod_sub(low, high)
-            start += block
-        block <<= 1
-        level += 1
+        # Level `l` joins two runs of `half = 2^l` values, and its twiddles
+        # start at `half - 1` in the table.
+        var level = 2
+        var half = 4
+        if ((log_length - level) & 1) != 0:
+            var table = half - 1
+            for start in range(0, length, 2 * half):
+                for j in range(half):
+                    var low = values[unsafe_offset=start + j]
+                    var high = mod_mul(
+                        values[unsafe_offset=start + j + half],
+                        twiddles[unsafe_offset=table + j],
+                    )
+                    values[unsafe_offset=start + j] = _add_lazy(low, high)
+                    values[unsafe_offset=start + j + half] = _sub_lazy(
+                        low, high
+                    )
+            level += 1
+            half <<= 1
+
+        while level < log_length:
+            # Levels `level` and `level + 1` together, on four runs of `half`.
+            var table = half - 1
+            var table_next = 2 * half - 1
+            for start in range(0, length, 4 * half):
+                for j in range(half):
+                    var twiddle = twiddles[unsafe_offset=table + j]
+                    var i0 = start + j
+                    var i1 = i0 + half
+                    var i2 = i1 + half
+                    var i3 = i2 + half
+                    var a = values[unsafe_offset=i0]
+                    var b = mod_mul(values[unsafe_offset=i1], twiddle)
+                    var c = values[unsafe_offset=i2]
+                    var d = mod_mul(values[unsafe_offset=i3], twiddle)
+                    var a1 = _add_lazy(a, b)
+                    var b1 = _sub_lazy(a, b)
+                    var c1 = mod_mul(
+                        _add_lazy(c, d), twiddles[unsafe_offset=table_next + j]
+                    )
+                    var d1 = mod_mul(
+                        _sub_lazy(c, d),
+                        twiddles[unsafe_offset=table_next + j + half],
+                    )
+                    values[unsafe_offset=i0] = _add_lazy(a1, c1)
+                    values[unsafe_offset=i1] = _add_lazy(b1, d1)
+                    values[unsafe_offset=i2] = _sub_lazy(a1, c1)
+                    values[unsafe_offset=i3] = _sub_lazy(b1, d1)
+            level += 2
+            half <<= 2
 
     var scale = mod_power(UInt64(length) % NTT_PRIME, NTT_PRIME - 2)
     for k in range(length):
@@ -571,12 +750,13 @@ comptime CUTOFF_NTT: Int = 1024
 """Below this many words the transform is never considered.
 
 A floor, not the crossover: `should_multiply_ntt()` decides the crossover from
-the cost models, and it never chooses the transform anywhere near here. This
-only keeps the planning arithmetic off the path of the small multiplications
-that dominate the recursion of every other algorithm.
+the cost models, and the transform first wins at about 1 250 words. Below
+this floor Toom-3 is ahead everywhere, apart from a tie at 768 words. The
+floor only keeps the planning arithmetic off the path of the small
+multiplications that dominate the recursion of every other algorithm.
 """
 
-comptime _NTT_RELATIVE_COST: Float64 = 0.34
+comptime _NTT_RELATIVE_COST: Float64 = 0.32
 """Cost of one `L * log2(L)` transform step against one `n^1.465` Toom-3 step.
 
 It was 1.10 while a word was 32 bits. Both terms are written over word counts,
@@ -584,24 +764,27 @@ and only one of them still means the same thing at 64: the transform's `L`
 comes from the *bit* length, which a wider word leaves alone, while Toom-3's
 `n^1.465` is over words, and the same value now has half as many. So the
 constant had to be re-fitted rather than reasoned about, and the crossover
-moved from about 8 000 words to about 2 300.
+moved from about 8 000 words to about 2 300. That fit gave 0.34 (2026-08).
 
-Measured against Toom-3 on the same operands, Apple Silicon arm64, best of
-three (microseconds):
+Both sides have moved since, each by about 1.6x: Toom-3 with its base case,
+and the transform with lazy reduction and two levels a pass. So the constant
+landed close to where it was. Measured against
+Toom-3 on the same operands on 2026-12-02, Apple Silicon arm64, two passes,
+best of nine within each (microseconds):
 
-    words     2048   2304   2560   3072   3584    4096    8192   16384
-    Toom-3     545    645    681    955   1234    1562    3845   11353
-    transform  581    589    596    595   1220    1221    2610    5780
+    words     1024  1280  1536  1792  2048  2304  3072  3328  3584  4096  8192
+    Toom-3     113   158   205   265   328   391   590   673   758   788  1687
+    transform  148   150   150   318   322   323   328   666   676   687  1434
 
 The transform is flat inside a transform length and steps when `L` doubles,
 which is why the winner alternates rather than crossing once -- and why the
 answer has to come from comparing the two models rather than from a word
-count. Every size above wants `_NTT_RELATIVE_COST` below its own
-`toom3_cost / (L * log2 L)`: 0.309 at 2048 (where Toom-3 wins, so the constant
-must be at least that) and 0.368 at 2304 (where the transform does). 0.34 sits
-between them, which gets every measured size right except 3584, where it picks
-Toom-3 and gives up 1.1%. A tie going to Toom-3 is the right way round, since
-it allocates far less. Adjust if benchmarking on another target shows better.
+count. Each size wants `_NTT_RELATIVE_COST` on one side of its own
+`n^1.465 / (L * log2 L)`: above 0.254 for Toom-3 to keep 1 792 words, and
+below 0.328 for the transform to take 3 584. The two are within 3% of each
+other at 2 048 and at 3 328 words (0.309 and 0.294), and 0.32 gives both to
+Toom-3. A tie going to Toom-3 is the right way round, since it allocates far
+less. Adjust if benchmarking on another target shows better.
 """
 
 
@@ -610,14 +793,17 @@ def should_multiply_ntt(len_a: Int, len_b: Int) -> Bool:
 
     A flat word count cannot answer this. The transform length has to be a
     power of two, so its cost climbs in steps while Toom-3's climbs smoothly,
-    and the winner alternates: the transform loses at 2 048 words, wins from
-    2 304 to 3 072, loses again at 3 584 where `L` has just doubled, and wins
-    everywhere above. What settles it is comparing the two cost models
-    directly.
+    and the winner alternates: the transform loses at 1 024 words, wins at
+    1 280 and 1 536, loses again at 1 792 where `L` has just doubled, and wins
+    from 2 304 up apart from a tie just after each of the next doublings. What
+    settles it is comparing the two cost models directly.
 
-    Toom-3's `n^1.465` is written over the operand area so that it still means
-    something when the operands differ in size - `(len_a * len_b)^0.7325` is
-    exactly `n^1.465` when they do not.
+    Toom-3's `n^1.465` is written `long * short^0.465`, which is the same
+    thing when the operands are equal. When they are not, Toom-3 does about
+    `long / short` products of the short size, so its cost follows the long
+    operand. It used to be written `(len_a * len_b)^0.7325`, which grows more
+    slowly than that and kept 8 192 by 1 024 words on Toom-3, 2.4x slower
+    than the transform there.
 
     Args:
         len_a: Word count of the first operand.
@@ -636,7 +822,9 @@ def should_multiply_ntt(len_a: Int, len_b: Int) -> Bool:
     var transform_cost = (
         Float64(plan.length) * Float64(plan.log_length) * _NTT_RELATIVE_COST
     )
-    var toom3_cost = (Float64(len_a) * Float64(len_b)) ** 0.7325
+    var toom3_cost = (
+        Float64(max(len_a, len_b)) * Float64(min(len_a, len_b)) ** 0.465
+    )
     return transform_cost < toom3_cost
 
 

@@ -8,7 +8,7 @@ Current figures are not kept here. They are generated into `docs/benchmarks.md` 
 
 Two targets, both about being competitive with the established libraries rather than beating them everywhere.
 
-**1. `pi(10^6)` within 1.2x of mpmath+GMP.** It was 2.6x in October 2026 (720 ms against 275 ms). Newton reciprocal division was dropped (see "Settled by measurement" below), so the lever left is multiplication: at 10^6 digits `BigInt` multiply is 3.8x GMP, and the Chudnovsky splitting is built from it.
+**1. `pi(10^6)` within 1.2x of mpmath+GMP.** It was 2.6x in October 2026 (720 ms against 275 ms) and is 1.8x since lazy reduction in the transform (498 ms on 20261202; mpmath's 275 was not measured again). Newton reciprocal division was dropped (see "Settled by measurement" below), so the lever left is multiplication: at 10^6 digits `BigInt` multiply was 3.8x GMP before lazy reduction made it 1.65x faster, and the Chudnovsky splitting is built from it.
 
 **2. Beat CPython's `decimal` on small numbers. Met (20260827).** Natively every operation but divide and parse wins at 9 digits, and both are within 1.3x. Through the Python binding the gap is the extension build itself; see `todo.md`.
 
@@ -751,15 +751,18 @@ What was left in division was that a 28-digit value took four base-10^9 words
 here and two in libmpdec. Base 10^18 (20260828) closed that; the words match
 now.
 
-## Settled by measurement (2026-08 to 2026-11)
+## Settled by measurement (2026-08 to 2026-12)
 
 Each was measured, and the answer was no or done. Kept so the idea is not tried again from scratch.
 
 - **Newton reciprocal division: dropped (20260902).** A 2n-by-n division now costs 1.6-3.3 same-size multiplications (1.70 at 1 000 digits, 3.25 at 10^6). A one-shot Barrett divide costs 4-5, and only ~2 when the divisor is reused, which `pi()`'s splitting never does. Division is built from multiplication; that is the lever.
 - **Radix-4 NTT: dropped (20260902).** For our prime `2^48` is a fourth root of unity, so the multiply becomes a shift. The shift path is slower: 2.61 ns against 2.18 serial, 0.75 against 0.70 in throughput, because `mul` and `umulh` pipeline. The butterfly is not memory-bound either (2^15 to 2^19 words costs 9% more per butterfly), so fewer passes buy little.
 - **Shoup twiddles: impossible here.** The remainder lives in `[0, 2P)`, and with `P` this close to `2^64` that overflows a `UInt64` in 25% of cases. The trick needs `P < 2^63`.
-- **Branchless `mod_add` / `mod_sub` in the NTT: neutral.** The compiler already emits `CSEL`.
-- **The NTT butterfly is near its floor.** About 4.7 cycles at an IPC of 4.5; 94% of a 10^6-digit multiply is the three transforms. GMP is faster because Schönhage-Strassen multiplies by a root of unity with a bit shift.
+- **Branchless `mod_add` / `mod_sub` in the NTT: neutral.** The compiler already emits `CSEL`. (Both were replaced by the lazy add and subtract on 20261202.)
+- **The NTT butterfly is near its floor.** It was about 4.7 cycles at an IPC of 4.5 before lazy reduction (next item), so it is bound by instruction count; 94% of a 10^6-digit multiply is the three transforms. GMP is faster because Schönhage-Strassen multiplies by a root of unity with a bit shift.
+- **Lazy reduction in the NTT: done (20261202).** `P` leaves no spare bit, so values cannot be kept below `2P`; but a word holds every value below `2^64`, only `2^32 - 1` more than `P` does. Values are left as any congruent word, a product comes out reduced for one compare, and an add or subtract with a reduced operand needs one fixup. Both transforms multiply first, so the product is that operand. A butterfly went from 1.36-1.55 ns to 0.91-1.02. The estimate had been 1.15x.
+- **Two transform levels a pass: done (20261202).** Four values stay in registers for two levels, which halves the loads and stores: 0.91-1.02 ns a butterfly to 0.78-0.86. This is not the radix-4 that was dropped above; the multiplies are ordinary ones. Together with lazy reduction a multiply is 1.55-1.66x faster from 1 536 words to 4 million digits, a 2n-by-n division 1.24-1.46x from 16 384 words, and `pi(10^6)` went from 674 ms to 498.
+- **The NTT crossover, fitted again (20261202).** `BigInt` 0.34 to 0.32, `BigUInt` 0.313 to 0.25 (its Toom-3 gained less than its transform). Toom-3's cost is now `long * short^0.465` instead of `(a * b)^0.7325`: on a long operand times a short one Toom-3 follows the long one, and the old form kept 8 192 by 1 024 words on Toom-3 at 2.4x the time. Three shapes are still 6-12% on the wrong side (2 560 by 1 100, 6 144 by 1 100, 16 384 by 1 100).
 - **The 64-bit limb (20260828).** Predicted 2x for schoolbook and Knuth D, 1.5x for Karatsuba, ~1x for the transform. Measured 1.86-1.99x on division, 1.18x on a 1 000-digit multiply, 1.04x at 10^6.
 - **Splitting the add carry chain: done (20260902).** Four interleaved segments, stitched afterwards: 1.75 to ~1.05 cycles a word, where GMP's `ADCS` chain runs. Four separate loops would not work; the reorder window does not span a segment. The gain does not reach multiply or divide (under 3%, noise).
 - **Splitting the subtract borrow chain: done (20261123).** The same four segments as addition. `a - b` is 1.4x faster at 128 words and 1.55-1.7x from 256 to 4 096; nothing changes below 32 words, and at 16 384 memory dominates.
