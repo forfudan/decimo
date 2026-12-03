@@ -58,6 +58,7 @@ from decimo.biguint.arithmetics import multiply_slices_toom3
 from decimo.bigint.ntt import (
     MAX_TRANSFORM_LOG,
     NTT_PRIME,
+    TOOM3_EXPONENT_MINUS_ONE,
     build_twiddles,
     mod_mul,
     transform_forward,
@@ -323,7 +324,8 @@ def should_multiply_ntt(len_x: Int, len_y: Int) -> Bool:
         Float64(length) * Float64(chosen[1]) * NTT_RELATIVE_COST
     )
     var toom3_cost = (
-        Float64(max(len_x, len_y)) * Float64(min(len_x, len_y)) ** 0.465
+        Float64(max(len_x, len_y))
+        * Float64(min(len_x, len_y)) ** TOOM3_EXPONENT_MINUS_ONE
     )
     return transform_cost < toom3_cost
 

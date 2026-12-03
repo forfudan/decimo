@@ -756,6 +756,15 @@ keeps the planning arithmetic off the path of the small multiplications that
 dominate the recursion of every other algorithm.
 """
 
+comptime TOOM3_EXPONENT_MINUS_ONE: Float64 = 0.465
+"""`log_3(5) - 1`: the exponent on the short operand in Toom-3's cost.
+
+Toom-3 does five products of a third the size, so `n` by `n` words cost
+`n^log_3(5) = n^1.465`. Three places are enough: the next digits change the
+cost by 0.03% at 100000 words, and the cost constants are fitted with this
+value in place.
+"""
+
 comptime _NTT_RELATIVE_COST: Float64 = 0.32
 """Cost of one `L * log2(L)` transform step against one `n^1.465` Toom-3 step.
 
@@ -823,7 +832,8 @@ def should_multiply_ntt(len_a: Int, len_b: Int) -> Bool:
         Float64(plan.length) * Float64(plan.log_length) * _NTT_RELATIVE_COST
     )
     var toom3_cost = (
-        Float64(max(len_a, len_b)) * Float64(min(len_a, len_b)) ** 0.465
+        Float64(max(len_a, len_b))
+        * Float64(min(len_a, len_b)) ** TOOM3_EXPONENT_MINUS_ONE
     )
     return transform_cost < toom3_cost
 
