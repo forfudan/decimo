@@ -82,7 +82,7 @@ comptime MAX_TRANSFORM_LOG: Int = 32
 
 @always_inline
 def _reduce(a: UInt64) -> UInt64:
-    """Brings any word into `[0, P)`.
+    """Brings any word into `[0, P)` where `P` is Goldilocks prime.
 
     One subtract is enough, because `2^64 < 2 * P`.
 
