@@ -216,41 +216,41 @@ comptime CUTOFF_NTT = 1024
 comptime NTT_RELATIVE_COST: Float64 = 0.25
 """Cost of one butterfly against one Toom-3 word-step. Measured, not guessed.
 
-It was 0.313 at eighteen digits a word (20260828), with the crossover between
-3 052 and 4 072 words. Since then the transform got about 1.65x faster with
-lazy reduction (see `decimo.bigint.ntt`) and Toom-3 about 1.2x, so the
-crossover came down to about 1 100 words, 20 000 digits. Measured on
-2026-12-02, two passes, best of nine within each:
+Notes:
+    It was 0.313 at eighteen digits a word (20260828), with the crossover
+    between 3 052 and 4 072 words. Since then the transform got about 1.65x
+    faster with lazy reduction (see `decimo.bigint.ntt`) and Toom-3 about 1.2x,
+    so the crossover came down to about 1 100 words, 20 000 digits. Measured on
+    2026-12-02, two passes, best of nine within each:
 
-       wa      wb   toom3 ms   ntt ms   toom/ntt
-      509     509      0.041    0.072      0.57
-    1 019   1 019      0.122    0.150      0.81
-    1 280   1 280      0.173    0.153      1.13   <- transform ahead
-    1 536   1 536      0.246    0.320      0.77
-    2 036   2 036      0.405    0.323      1.25
-    3 052   3 052      0.787    0.668      1.18
-    4 072   4 072      0.859    0.673      1.28
-    6 106   6 106      1.773    1.419      1.25
-    8 140   8 140      1.880    1.444      1.30
-    2 036   1 019      0.297    0.315      0.94
-    2 486   1 243      0.453    0.320      1.42
-    2 700   1 100      0.513    0.319      1.61
-    2 982   1 491      0.596    0.325      1.83
-    3 973   1 989      0.669    0.663      1.01
-    4 970   2 486      1.409    0.684      2.06
-    5 000   1 300      1.331    0.670      1.99
-    7 949   3 977      1.468    1.422      1.03
+           wa      wb   toom3 ms   ntt ms   toom/ntt
+          509     509      0.041    0.072      0.57
+        1 019   1 019      0.122    0.150      0.81
+        1 280   1 280      0.173    0.153      1.13   <- transform ahead
+        1 536   1 536      0.246    0.320      0.77
+        2 036   2 036      0.405    0.323      1.25
+        3 052   3 052      0.787    0.668      1.18
+        4 072   4 072      0.859    0.673      1.28
+        6 106   6 106      1.773    1.419      1.25
+        8 140   8 140      1.880    1.444      1.30
+        2 036   1 019      0.297    0.315      0.94
+        2 486   1 243      0.453    0.320      1.42
+        2 700   1 100      0.513    0.319      1.61
+        2 982   1 491      0.596    0.325      1.83
+        3 973   1 989      0.669    0.663      1.01
+        4 970   2 486      1.409    0.684      2.06
+        5 000   1 300      1.331    0.670      1.99
+        7 949   3 977      1.468    1.422      1.03
 
-The answer is not monotonic: 1 536 words need a 16 384-point transform where
-1 280 fit in 8 192, and the step costs more than the extra words.
-
-The unbalanced rows are there because `a * b` with `b` well short of `a` is a
-common shape, and Toom-3 is weak on it: its cost follows the long operand, not
-the square root of the area. `should_multiply_ntt()` models it that way, and
-without that 5 000 by 1 300 words stayed on Toom-3 at twice the time.
-
-Any value in `(0.2396, 0.2590)` reproduces every row that is not a tie; 0.25
-is the middle."""
+    The answer is not monotonic: 1 536 words need a 16 384-point transform
+    where 1 280 fit in 8 192, and the step costs more than the extra words.  The
+    unbalanced rows are there because `a * b` with `b` well short of `a` is a
+    common shape, and Toom-3 is weak on it: its cost follows the long operand,
+    not the square root of the area. `should_multiply_ntt()` models it that way,
+    and without that 5 000 by 1 300 words stayed on Toom-3 at twice the time.
+    Any value in `(0.2396, 0.2590)` reproduces every row that is not a tie; 0.25
+    is the middle.
+"""
 
 
 def transform_length_for(len_x: Int, len_y: Int) -> Tuple[Int, Int]:
