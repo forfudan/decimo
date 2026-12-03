@@ -240,9 +240,9 @@ def _plan(bits_a: Int, bits_b: Int) -> _TransformPlan:
 
     Fixing the chunk width at 16 bits - one half-word, the obvious choice -
     leaves the transform length rounding up to a power of two on its own, and
-    the rounding is pure waste. At 10 400 words a 16-bit cut needs 41 599
-    coefficients and so a transform of 65 536, where 25 bits needs 26 623 and
-    fits in 32 768: the same product, half the transform. Letting the width
+    the rounding is pure waste. At 10400 words a 16-bit cut needs 41599
+    coefficients and so a transform of 65536, where 25 bits needs 26623 and
+    fits in 32768: the same product, half the transform. Letting the width
     float lands the coefficient count just under a power of two instead, which
     is worth a factor of two whenever the fixed width overshoots and nothing
     when it does not.
@@ -750,10 +750,10 @@ comptime CUTOFF_NTT: Int = 1024
 """Below this many words the transform is never considered.
 
 A floor, not the crossover: `should_multiply_ntt()` decides the crossover from
-the cost models, and the transform first wins at about 1 250 words. Below
-this floor Toom-3 is ahead everywhere, apart from a tie at 768 words. The
-floor only keeps the planning arithmetic off the path of the small
-multiplications that dominate the recursion of every other algorithm.
+the cost models, and the transform first wins at about 1250 words. Below this
+floor Toom-3 is ahead everywhere, apart from a tie at 768 words. The floor only
+keeps the planning arithmetic off the path of the small multiplications that
+dominate the recursion of every other algorithm.
 """
 
 comptime _NTT_RELATIVE_COST: Float64 = 0.32
@@ -764,7 +764,7 @@ and only one of them still means the same thing at 64: the transform's `L`
 comes from the *bit* length, which a wider word leaves alone, while Toom-3's
 `n^1.465` is over words, and the same value now has half as many. So the
 constant had to be re-fitted rather than reasoned about, and the crossover
-moved from about 8 000 words to about 2 300. That fit gave 0.34 (2026-08).
+moved from about 8000 words to about 2300. That fit gave 0.34 (2026-08).
 
 Both sides have moved since, each by about 1.6x: Toom-3 with its base case,
 and the transform with lazy reduction and two levels a pass. So the constant
@@ -778,13 +778,13 @@ best of nine within each (microseconds):
 
 The transform is flat inside a transform length and steps when `L` doubles,
 which is why the winner alternates rather than crossing once -- and why the
-answer has to come from comparing the two models rather than from a word
-count. Each size wants `_NTT_RELATIVE_COST` on one side of its own
-`n^1.465 / (L * log2 L)`: above 0.254 for Toom-3 to keep 1 792 words, and
-below 0.328 for the transform to take 3 584. The two are within 3% of each
-other at 2 048 and at 3 328 words (0.309 and 0.294), and 0.32 gives both to
-Toom-3. A tie going to Toom-3 is the right way round, since it allocates far
-less. Adjust if benchmarking on another target shows better.
+answer has to come from comparing the two models rather than from a word count.
+Each size wants `_NTT_RELATIVE_COST` on one side of its own `n^1.465 / (L *
+log2 L)`: above 0.254 for Toom-3 to keep 1792 words, and below 0.328 for the
+transform to take 3584. The two are within 3% of each other at 2048 and at 3328
+words (0.309 and 0.294), and 0.32 gives both to Toom-3. A tie going to Toom-3
+is the right way round, since it allocates far less. Adjust if benchmarking on
+another target shows better.
 """
 
 
@@ -793,16 +793,16 @@ def should_multiply_ntt(len_a: Int, len_b: Int) -> Bool:
 
     A flat word count cannot answer this. The transform length has to be a
     power of two, so its cost climbs in steps while Toom-3's climbs smoothly,
-    and the winner alternates: the transform loses at 1 024 words, wins at
-    1 280 and 1 536, loses again at 1 792 where `L` has just doubled, and wins
-    from 2 304 up apart from a tie just after each of the next doublings. What
+    and the winner alternates: the transform loses at 1024 words, wins at
+    1280 and 1536, loses again at 1792 where `L` has just doubled, and wins
+    from 2304 up apart from a tie just after each of the next doublings. What
     settles it is comparing the two cost models directly.
 
     Toom-3's `n^1.465` is written `long * short^0.465`, which is the same
     thing when the operands are equal. When they are not, Toom-3 does about
     `long / short` products of the short size, so its cost follows the long
     operand. It used to be written `(len_a * len_b)^0.7325`, which grows more
-    slowly than that and kept 8 192 by 1 024 words on Toom-3, 2.4x slower
+    slowly than that and kept 8192 by 1024 words on Toom-3, 2.4x slower
     than the transform there.
 
     Args:
