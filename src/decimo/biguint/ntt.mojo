@@ -218,8 +218,6 @@ comptime NTT_RELATIVE_COST: Float64 = 0.25
 """Cost of one butterfly against one Toom-3 word-step. Measured, not guessed.
 
 Notes:
-    Notes on performance:
-    
     It was 0.313 at eighteen digits a word (20260828), with the crossover
     between 3 052 and 4 072 words. Since then the transform got about 1.65x
     faster with lazy reduction (see `decimo.bigint.ntt`) and Toom-3 about 1.2x,
