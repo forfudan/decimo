@@ -438,7 +438,7 @@ def transform_forward[
     log_length: Int,
     twiddles: Pointer[UInt64, _],
 ):
-    """Forward transform: natural order in, bit-reversed out.
+    """Performs forward transform: natural order in, bit-reversed out.
 
     Pairing this with an inverse that takes bit-reversed input is what lets
     both skip the bit-reversal permutation entirely - the pointwise product in
