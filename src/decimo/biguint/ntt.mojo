@@ -160,6 +160,7 @@ def unpack_coefficients(
         var total = coefficients[unsafe_offset=k] + carry
         carried_ptr[unsafe_offset=k] = total % COEFFICIENT_BASE
         carry = total // COEFFICIENT_BASE
+
     # The carry left after the last coefficient is always below the base, so
     # the second slot written below is always zero.
     #
