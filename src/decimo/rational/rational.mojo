@@ -173,9 +173,9 @@ struct Rational(
     def __init__(out self, value: BigInt):
         """Initializes a rational number from an integer (denominator = 1).
 
-        The conversion is implicit, because it loses nothing: a `BigInt` can
-        be used wherever a `Rational` is expected, so `x + n` and `n + x` work
-        for a `BigInt` `n` as they do for an `Int`.
+        The conversion is implicit, since it loses nothing: a `BigInt` can be
+        used wherever a `Rational` is expected, so `x + n` and `n + x` work for
+        a `BigInt` `n` as they do for an `Int`.
 
         Args:
             value: The integer value.
