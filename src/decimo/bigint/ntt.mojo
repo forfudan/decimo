@@ -533,7 +533,8 @@ def transform_inverse[
     log_length: Int,
     twiddles: Pointer[UInt64, _],
 ):
-    """Decimation-in-time transform: bit-reversed order in, natural out.
+    """Performs decimation-in-time transform: bit-reversed order in, natural
+    out.
 
     Undoes `transform_forward()` up to the factor of `length` that a
     forward-then-inverse pair leaves behind, which the final scaling removes.
