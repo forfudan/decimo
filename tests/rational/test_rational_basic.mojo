@@ -3,10 +3,11 @@
 # ===----------------------------------------------------------------------=== #
 
 from std import testing
-from std.testing import assert_true
+from std.testing import assert_equal, assert_true
 
 import decimo
 from decimo.bigint.bigint import BigInt
+from decimo.bigint.number_theory import gcd
 from decimo.rational.rational import Frac, Rational
 
 
@@ -518,6 +519,235 @@ def test_the_short_name_is_the_same_type() raises:
         decimo.Frac("1/2") == decimo.Rational("2/4"),
         "the alias is exported from the package root",
     )
+
+
+# ===----------------------------------------------------------------------=== #
+# Integers on either side
+# ===----------------------------------------------------------------------=== #
+
+
+def test_int_and_bigint_on_either_side() raises:
+    """An `Int` or a `BigInt` works on both sides of every operator."""
+    var x = Rational(BigInt(7), BigInt(2))
+    var n = BigInt(3)
+    assert_equal(String(1 + x), "9/2")
+    assert_equal(String(x + 1), "9/2")
+    assert_equal(String(n + x), "13/2")
+    assert_equal(String(x + n), "13/2")
+    assert_equal(String(1 - x), "-5/2")
+    assert_equal(String(n - x), "-1/2")
+    assert_equal(String(x - n), "1/2")
+    assert_equal(String(2 * x), "7")
+    assert_equal(String(n * x), "21/2")
+    assert_equal(String(1 / x), "2/7")
+    assert_equal(String(n / x), "6/7")
+    assert_equal(String(x / n), "7/6")
+    assert_equal(String(7 // x), "2")
+    assert_equal(String(n // x), "0")
+    assert_equal(String(7 % x), "0")
+    assert_equal(String(n % x), "3")
+    var division = x.__rdivmod__(8)
+    assert_equal(String(division[0]), "2")
+    assert_equal(String(division[1]), "1")
+    assert_true(x > 1 and x < n + 1, "comparisons take an integer on the right")
+
+
+def test_bigint_converts_implicitly() raises:
+    """A `BigInt` is accepted wherever a `Rational` is expected."""
+    var r: Rational = BigInt(-12)
+    assert_equal(String(r), "-12")
+    assert_true(r.denominator.is_one(), "an integer has denominator one")
+
+
+# ===----------------------------------------------------------------------=== #
+# Floor division and remainder
+# ===----------------------------------------------------------------------=== #
+
+
+def _frac(numerator: Int, denominator: Int) raises -> Rational:
+    return Rational(BigInt(numerator), BigInt(denominator))
+
+
+def test_floor_division_and_remainder_match_fraction() raises:
+    """`//` and `%` give what Python's `Fraction` gives, for every sign."""
+    # (a, b, c, d, a/b // c/d, a/b % c/d), from Python's `fractions`.
+    var cases: List[Tuple[Int, Int, Int, Int, String, String]] = [
+        (7, 2, 1, 1, "3", "1/2"),
+        (-7, 2, 1, 1, "-4", "1/2"),
+        (7, 2, -1, 1, "-4", "-1/2"),
+        (-7, 2, -1, 1, "3", "-1/2"),
+        (7, 2, 2, 3, "5", "1/6"),
+        (-7, 2, 2, 3, "-6", "1/2"),
+        (7, 2, -2, 3, "-6", "-1/2"),
+        (-7, 2, -2, 3, "5", "-1/6"),
+        (0, 1, 5, 7, "0", "0"),
+        (6, 1, 3, 1, "2", "0"),
+        (-6, 1, 3, 1, "-2", "0"),
+        (1, 3, 1, 2, "0", "1/3"),
+        (-1, 3, 1, 2, "-1", "1/6"),
+        (22, 7, 1, 7, "22", "0"),
+    ]
+    for row in cases:
+        var x = _frac(row[0], row[1])
+        var y = _frac(row[2], row[3])
+        var label = String(x) + " and " + String(y)
+        assert_equal(String(x // y), row[4], label + ": //")
+        assert_equal(String(x % y), row[5], label + ": %")
+        var division = x.__divmod__(y)
+        assert_equal(String(division[0]), row[4], label + ": divmod")
+        assert_equal(String(division[1]), row[5], label + ": divmod")
+
+    # Long parts, from Python's `fractions` too.
+    var x = Rational(BigInt("100000000000000000001"), BigInt(3))
+    var y = Rational(BigInt(7), BigInt("10000000000"))
+    assert_equal(String(x // y), "47619047619047619048095238095")
+    assert_equal(String(x % y), "1/6000000000")
+
+
+def test_floor_division_and_remainder_by_zero_raise() raises:
+    """Floor division and remainder by zero raise, as `/` does."""
+    var x = _frac(1, 2)
+    var zero = Rational(0)
+    var raised = 0
+    try:
+        _ = x // zero
+    except:
+        raised += 1
+    try:
+        _ = x % zero
+    except:
+        raised += 1
+    try:
+        _ = x.__divmod__(zero)
+    except:
+        raised += 1
+    try:
+        _ = 1 // zero
+    except:
+        raised += 1
+    assert_equal(raised, 4)
+
+
+def test_floor_division_and_remainder_in_place() raises:
+    """`//=` and `%=` keep the type."""
+    var x = _frac(-7, 2)
+    x //= _frac(2, 3)
+    assert_equal(String(x), "-6")
+    var y = _frac(-7, 2)
+    y %= _frac(2, 3)
+    assert_equal(String(y), "1/2")
+
+
+# ===----------------------------------------------------------------------=== #
+# Random operands
+# ===----------------------------------------------------------------------=== #
+
+
+struct _Rng(Movable):
+    var state: UInt64
+
+    def __init__(out self, seed: UInt64):
+        self.state = seed
+
+    def next(mut self) -> UInt64:
+        """Xorshift64."""
+        self.state ^= self.state << 13
+        self.state ^= self.state >> 7
+        self.state ^= self.state << 17
+        return self.state
+
+
+def _random_integer(mut rng: _Rng) raises -> BigInt:
+    """An integer of zero to three words, or a small one, of either sign."""
+    var kind = Int(rng.next() % 8)
+    var value = BigInt(0)
+    if kind == 0:
+        return value^
+    if kind <= 2:
+        value = BigInt(Int(rng.next() % 30))
+    else:
+        for _ in range(kind // 2):
+            value = (value << 64) + BigInt(rng.next())
+    if rng.next() % 2 == 0:
+        value = -value
+    return value^
+
+
+def _random_rational(mut rng: _Rng) raises -> Rational:
+    var denominator = _random_integer(rng)
+    if denominator.is_zero():
+        denominator = BigInt(1)
+    return Rational(_random_integer(rng), denominator)
+
+
+def _assert_reduced(value: Rational, label: String) raises:
+    assert_true(value.denominator.is_positive(), label + ": denominator > 0")
+    if value.numerator.is_zero():
+        assert_true(value.denominator.is_one(), label + ": zero is 0/1")
+    else:
+        assert_true(
+            gcd(value.numerator, value.denominator).is_one(),
+            label + ": lowest terms, got " + repr(value),
+        )
+
+
+def test_random_products_quotients_and_remainders() raises:
+    """Products and quotients come out in lowest terms, and `divmod` fits.
+
+    Every other pair shares a factor across the two fractions, which is what
+    the cancellations in `*` and `/` act on.
+    """
+    var rng = _Rng(0x9E37_79B9_7F4A_7C15)
+    for trial in range(400):
+        var x = _random_rational(rng)
+        var y = _random_rational(rng)
+        if trial % 2 == 1:
+            # y's numerator shares x's denominator; y's denominator shares
+            # x's numerator, unless that is zero.
+            var k = _random_integer(rng)
+            if k.is_zero():
+                k = BigInt(-5)
+            var shared = x.numerator.copy()
+            if shared.is_zero():
+                shared = BigInt(7)
+            y = Rational(x.denominator * k, shared * BigInt(3))
+        var label = repr(x) + " and " + repr(y)
+
+        var product = x * y
+        _assert_reduced(product, label + ": *")
+        assert_true(
+            product
+            == Rational(
+                x.numerator * y.numerator, x.denominator * y.denominator
+            ),
+            label + ": * value",
+        )
+
+        if y.is_zero():
+            continue
+        var quotient = x / y
+        _assert_reduced(quotient, label + ": /")
+        assert_true(
+            quotient
+            == Rational(
+                x.numerator * y.denominator, x.denominator * y.numerator
+            ),
+            label + ": / value",
+        )
+
+        var division = x.__divmod__(y)
+        var whole = division[0].copy()
+        var rest = division[1].copy()
+        _assert_reduced(rest, label + ": %")
+        assert_true(whole.is_integer(), label + ": // is whole")
+        assert_true(whole == quotient.__floor__(), label + ": // is floor")
+        assert_true(whole * y + rest == x, label + ": q * y + r == x")
+        assert_true(
+            rest.is_zero() or rest.is_negative() == y.is_negative(),
+            label + ": r has the sign of y",
+        )
+        assert_true(abs(rest) < abs(y), label + ": |r| < |y|")
+        assert_true(whole == x // y and rest == x % y, label + ": // and %")
 
 
 def main() raises:

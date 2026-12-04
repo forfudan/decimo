@@ -2,7 +2,18 @@
 
 Decided work only, one item each with the reason. Measurements and settled questions are in `notes.md`; designs for larger work are in `plans/`; finished plans are in `archived/`. Updated at each release.
 
-Last updated 2026-12-02.
+Last updated 2026-12-04.
+
+## Order of work
+
+Work goes down this list. A release follows Mojo's release, not this list: when Mojo releases, decimo releases what is done.
+
+1. `BigInt` text in other bases.
+2. `BigComplex`, then the special functions.
+3. `BigInt.to_bytes()` and `from_bytes()`.
+4. Random big numbers.
+5. The small API items: `signum()` and `clamp()`, `is_integer()`, `exponent()` and `significand()`, `is_close()`.
+6. Bind `BigInt` in Python.
 
 ## Performance
 
@@ -20,12 +31,13 @@ Last updated 2026-12-02.
 
 ## API
 
+- **`BigInt.from_string()` in other bases**, 2 to 36, and the `0x`, `0o` and `0b` prefixes. `to_hex_string()` and `to_binary_string()` exist, but `from_string("0xff")` raises.
+- **`BigInt.to_bytes()` and `from_bytes()`**, as in Python's `int`: a length, big or little endian, signed or not. Hashing, cryptography and file formats need them.
+- **Random big numbers:** `random_bits(n)` and `random_below(n)` on `BigInt`. For tests, Monte Carlo and Miller-Rabin bases. The generator and its seeding need a decision first.
 - **`BigDecimal.exponent()` and `significand()`**, so the public fields can change without breaking callers.
 - **`signum()` and `clamp()` on `BigDecimal` and `BigInt`.** `Decimal128` has both.
-- **`to_integral_value()`, `to_integral_exact()` and `as_integer_ratio()` on Mojo `BigDecimal`.** Only the Python layer has them.
-- **`is_integer()` and `as_integer_ratio()` on `BigInt`.** Same reason.
+- **`is_integer()` and `as_integer_ratio()` on `BigInt`.** Only the Python layer has them.
 - **`is_close(other, rel_tol, abs_tol)`.** No `decimal` counterpart, so the signature needs a decision first.
-- **`BigDecimal.from_fraction(numerator, denominator, precision)`**, the conversion from `Rational`.
 - **Arithmetic with `Int` without an implicit conversion**, on the arbitrary-precision types.
 - **Rounding mode as an enum**, once Mojo has enums.
 
@@ -39,9 +51,7 @@ The order and the reasons are in `plans/math_functions.md`.
 
 ## Rational
 
-- **`//` and `%`.** Python's `Fraction` has both.
 - **`continued_fraction()` and `mediant()`.**
-- **Arithmetic with `BigInt` and `Int` directly.**
 - **Benchmarks.** There are none yet.
 
 ## CLI and limo

@@ -18,7 +18,9 @@ Tests for BigDecimal utility methods.
 from std import testing
 
 from decimo.bigdecimal.bigdecimal import BigDecimal
+from decimo.bigint.bigint import BigInt
 from decimo.biguint.biguint import BigUInt
+from decimo.rounding_mode import RoundingMode
 
 
 # ===----------------------------------------------------------------------=== #
@@ -635,6 +637,204 @@ def test_to_string_with_separators_negative() raises:
     testing.assert_equal(
         BigDecimal("-1234567").to_string_with_separators(), "-1_234_567"
     )
+
+
+# ===----------------------------------------------------------------------=== #
+# from_fraction()
+# ===----------------------------------------------------------------------=== #
+
+
+def _mode(name: String) raises -> RoundingMode:
+    if name == "half_even":
+        return RoundingMode.half_even()
+    if name == "half_up":
+        return RoundingMode.half_up()
+    if name == "half_down":
+        return RoundingMode.half_down()
+    if name == "up":
+        return RoundingMode.up()
+    if name == "down":
+        return RoundingMode.down()
+    if name == "ceiling":
+        return RoundingMode.ceiling()
+    if name == "floor":
+        return RoundingMode.floor()
+    raise Error("unknown rounding mode " + name)
+
+
+def test_from_fraction_matches_decimal_division() raises:
+    """`from_fraction(n, d, p, mode)` is `Decimal(n) / Decimal(d)` at `p`."""
+    # (numerator, denominator, precision, mode, Python's answer).
+    var cases: List[Tuple[String, String, Int, String, String]] = [
+        ("1", "3", 28, "half_even", "0.3333333333333333333333333333"),
+        ("2", "3", 28, "half_even", "0.6666666666666666666666666667"),
+        ("-2", "3", 28, "half_even", "-0.6666666666666666666666666667"),
+        ("2", "-3", 5, "down", "-0.66666"),
+        ("1", "2", 28, "half_even", "0.5"),
+        ("2", "4", 28, "half_even", "0.5"),
+        ("5", "8", 2, "half_even", "0.62"),
+        ("5", "8", 2, "half_up", "0.63"),
+        ("-5", "8", 2, "half_down", "-0.62"),
+        ("-1", "7", 10, "ceiling", "-0.1428571428"),
+        ("-1", "7", 10, "floor", "-0.1428571429"),
+        ("-1", "7", 10, "up", "-0.1428571429"),
+        (
+            "1000000000000000000000000000000",
+            "1",
+            28,
+            "half_even",
+            "1.000000000000000000000000000E+30",
+        ),
+        (
+            "1000000000000000000000000000000",
+            "3",
+            28,
+            "half_even",
+            "3.333333333333333333333333333E+29",
+        ),
+        ("999", "1000", 2, "half_even", "1.0"),
+        (
+            "1",
+            "10000000000000000000000000000000000000000",
+            5,
+            "half_even",
+            "1E-40",
+        ),
+        (
+            "22",
+            "7",
+            50,
+            "half_even",
+            "3.1428571428571428571428571428571428571428571428571",
+        ),
+    ]
+    for row in cases:
+        var result = BigDecimal.from_fraction(
+            BigInt(row[0]), BigInt(row[1]), row[2], _mode(row[3])
+        )
+        testing.assert_equal(
+            String(result),
+            row[4],
+            row[0] + "/" + row[1] + " at " + String(row[2]) + " " + row[3],
+        )
+
+
+def test_from_fraction_of_zero_is_zero() raises:
+    """Nought over anything is a plain zero, whatever the denominator's sign.
+
+    Python's `Decimal(0) / Decimal(-5)` is `-0`, by the sign rule of a
+    division; a fraction has no sign apart from its value.
+    """
+    testing.assert_equal(
+        String(BigDecimal.from_fraction(BigInt(0), BigInt(-5))), "0"
+    )
+
+
+def test_from_fraction_rejects_bad_arguments() raises:
+    """A zero denominator and a precision below one raise."""
+    var raised = 0
+    try:
+        _ = BigDecimal.from_fraction(BigInt(1), BigInt(0))
+    except:
+        raised += 1
+    try:
+        _ = BigDecimal.from_fraction(BigInt(1), BigInt(3), 0)
+    except:
+        raised += 1
+    testing.assert_equal(raised, 2)
+
+
+# ===----------------------------------------------------------------------=== #
+# to_integral_value() and to_integral_exact()
+# ===----------------------------------------------------------------------=== #
+
+
+def test_to_integral_value_matches_decimal() raises:
+    """Each rounding mode gives what Python's `to_integral_value` gives."""
+    var modes: List[String] = [
+        "half_even",
+        "half_up",
+        "half_down",
+        "up",
+        "down",
+        "ceiling",
+        "floor",
+    ]
+    # The value, then Python's answer in each mode above, in that order.
+    var cases: List[List[String]] = [
+        ["2.5", "2", "3", "2", "3", "2", "3", "2"],
+        ["-2.5", "-2", "-3", "-2", "-3", "-2", "-2", "-3"],
+        ["3.5", "4", "4", "3", "4", "3", "4", "3"],
+        ["0.5", "0", "1", "0", "1", "0", "1", "0"],
+        ["-0.5", "-0", "-1", "-0", "-1", "-0", "-0", "-1"],
+        ["2.4999", "2", "2", "2", "3", "2", "3", "2"],
+        ["-7.0001", "-7", "-7", "-7", "-8", "-7", "-7", "-8"],
+        ["12.000", "12", "12", "12", "12", "12", "12", "12"],
+        ["1E+2", "1E+2", "1E+2", "1E+2", "1E+2", "1E+2", "1E+2", "1E+2"],
+        ["0.000", "0", "0", "0", "0", "0", "0", "0"],
+        ["-0.3", "-0", "-0", "-0", "-1", "-0", "-0", "-1"],
+    ]
+    for row in cases:
+        var value = BigDecimal(row[0])
+        for i in range(len(modes)):
+            var mode = _mode(modes[i])
+            var label = row[0] + " " + modes[i]
+            testing.assert_equal(
+                String(value.to_integral_value(mode)), row[i + 1], label
+            )
+            testing.assert_equal(
+                String(value.to_integral_exact(mode)), row[i + 1], label
+            )
+
+    var long = BigDecimal("123456789012345678901234567890.5")
+    testing.assert_equal(
+        String(long.to_integral_value()), "123456789012345678901234567890"
+    )
+    testing.assert_equal(
+        String(long.to_integral_value(RoundingMode.up())),
+        "123456789012345678901234567891",
+    )
+
+
+# ===----------------------------------------------------------------------=== #
+# as_integer_ratio()
+# ===----------------------------------------------------------------------=== #
+
+
+def test_as_integer_ratio_matches_decimal() raises:
+    """The pair is in lowest terms, as Python's `as_integer_ratio` gives it."""
+    var cases: List[Tuple[String, String, String]] = [
+        ("-0.75", "-3", "4"),
+        ("1.5E+3", "1500", "1"),
+        ("0", "0", "1"),
+        ("-0", "0", "1"),
+        ("0.000", "0", "1"),
+        ("0E+3", "0", "1"),
+        ("12.500", "25", "2"),
+        ("0.1", "1", "10"),
+        ("-123.456", "-15432", "125"),
+        ("1E-30", "1", "1000000000000000000000000000000"),
+    ]
+    for row in cases:
+        var ratio = BigDecimal(row[0]).as_integer_ratio()
+        testing.assert_equal(String(ratio[0]), row[1], row[0])
+        testing.assert_equal(String(ratio[1]), row[2], row[0])
+
+
+def test_as_integer_ratio_round_trips_through_from_fraction() raises:
+    """`from_fraction()` with enough digits gives the value back."""
+    var values: List[String] = [
+        "-0.75",
+        "3.14159265358979323846264338327950288",
+        "1.5E+3",
+        "-1E-30",
+        "987654321987654321.123456789",
+    ]
+    for value in values:
+        var x = BigDecimal(value)
+        var ratio = x.as_integer_ratio()
+        var back = BigDecimal.from_fraction(ratio[0], ratio[1], 100)
+        testing.assert_true(back == x, value + " came back as " + String(back))
 
 
 def main() raises:

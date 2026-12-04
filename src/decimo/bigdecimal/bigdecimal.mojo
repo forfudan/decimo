@@ -38,9 +38,10 @@ import decimo.bigdecimal.rounding as bigdecimal_rounding
 import decimo.bigdecimal.special as bigdecimal_special
 import decimo.bigdecimal.trigonometric as bigdecimal_trigonometric
 from decimo.bigint.bigint import BigInt
+from decimo.bigint.number_theory import gcd
 import decimo.biguint.arithmetics as biguint_arithmetics
 from decimo.biguint.biguint import BigUInt
-from decimo.errors import ConversionError, ValueError
+from decimo.errors import ConversionError, ValueError, ZeroDivisionError
 import decimo.ieee754 as ieee754
 from decimo.numerals.chinese import ChineseNumeralStyle
 import decimo.numerals.chinese as decimo_chinese
@@ -495,6 +496,136 @@ struct BigDecimal(
 
         _multiply_by_power_of_five(coefficient, -exponent)
         return Self(coefficient=coefficient^, scale=-exponent, sign=negative)
+
+    @staticmethod
+    def from_fraction(
+        numerator: BigInt,
+        denominator: BigInt,
+        precision: Int = PRECISION,
+        rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
+    ) raises -> Self:
+        """Returns `numerator / denominator` to at most `precision` digits.
+
+        The division is carried out on the exact integers and rounded once,
+        by `rounding_mode`, so there is no intermediate result to round
+        twice. Where the quotient has an exact decimal form within `precision`
+        significant digits, that form is returned with no trailing padding:
+        `from_fraction(1, 2)` is `0.5`, not `0.500...0`, as `Decimal(1) /
+        Decimal(2)` is in Python.
+
+        The fraction need not be in lowest terms, and the denominator may be
+        negative. `Rational.to_bigdecimal()` is this method on the two parts
+        of a rational.
+
+        Args:
+            numerator: The integer divided.
+            denominator: The integer divided by. Must not be zero.
+            precision: The maximum number of significant digits. Must be
+                positive.
+            rounding_mode: How to round a quotient that needs more digits than
+                `precision`.
+
+        Returns:
+            The quotient as a BigDecimal.
+
+        Raises:
+            ZeroDivisionError: If `denominator` is zero.
+            ValueError: If `precision` is not positive.
+            Error: If the underlying integer arithmetic fails.
+        """
+        comptime function = (
+            "BigDecimal.from_fraction(numerator: BigInt, denominator: BigInt,"
+            " precision: Int, rounding_mode: RoundingMode)"
+        )
+        if denominator.is_zero():
+            raise ZeroDivisionError(
+                function=function, message="The denominator is zero."
+            )
+        if precision <= 0:
+            raise ValueError(
+                function=function,
+                message=(
+                    "The precision must be positive, got "
+                    + String(precision)
+                    + "."
+                ),
+            )
+
+        if numerator.is_zero():
+            return Self.zero()
+
+        var sign = numerator.is_negative() != denominator.is_negative()
+        var dividend = abs(numerator)
+        var divisor = abs(denominator)
+
+        # |numerator| / |denominator| lies in (10^(d - 1), 10^(d + 1)) for
+        # d = digits(numerator) - digits(denominator), so scaling by this
+        # exponent leaves a quotient of `precision` or `precision + 1` digits.
+        var exponent = precision - (
+            dividend.number_of_digits() - divisor.number_of_digits()
+        )
+        var scaled_dividend = dividend.copy()
+        var scaled_divisor = divisor.copy()
+        if exponent >= 0:
+            scaled_dividend = dividend * (BigInt(10) ** exponent)
+        else:
+            scaled_divisor = divisor * (BigInt(10) ** (-exponent))
+
+        var division = scaled_dividend.__divmod__(scaled_divisor)
+        if division[0].number_of_digits() > precision:
+            # One digit too many: take one decimal place back and redo it.
+            exponent -= 1
+            scaled_dividend = dividend.copy()
+            scaled_divisor = divisor.copy()
+            if exponent >= 0:
+                scaled_dividend = dividend * (BigInt(10) ** exponent)
+            else:
+                scaled_divisor = divisor * (BigInt(10) ** (-exponent))
+            division = scaled_dividend.__divmod__(scaled_divisor)
+
+        var quotient = division[0].copy()
+        var remainder = division[1].copy()
+
+        if remainder.is_zero():
+            # The value fits exactly. Drop the padding zeros the scaling
+            # added, so that 1/2 reads as 0.5 rather than 0.500...0.
+            while exponent > 0 and (quotient % BigInt(10)).is_zero():
+                quotient = quotient // BigInt(10)
+                exponent -= 1
+        else:
+            # `2 * remainder` against the divisor is the exact comparison of
+            # the dropped tail against one half of the last kept digit.
+            var half = (remainder * BigInt(2)).compare(scaled_divisor)
+            var round_away: Bool
+            if rounding_mode == RoundingMode.ROUND_DOWN:
+                round_away = False
+            elif rounding_mode == RoundingMode.ROUND_UP:
+                round_away = True
+            elif rounding_mode == RoundingMode.ROUND_CEILING:
+                round_away = not sign
+            elif rounding_mode == RoundingMode.ROUND_FLOOR:
+                round_away = sign
+            elif rounding_mode == RoundingMode.ROUND_HALF_UP:
+                round_away = half >= 0
+            elif rounding_mode == RoundingMode.ROUND_HALF_DOWN:
+                round_away = half > 0
+            else:  # ROUND_HALF_EVEN
+                round_away = (half > 0) or (
+                    half == 0 and not (quotient % BigInt(2)).is_zero()
+                )
+
+            if round_away:
+                quotient = quotient + BigInt(1)
+                if quotient.number_of_digits() > precision:
+                    # 999...9 became 1000...0: drop the digit it gained.
+                    quotient = quotient // BigInt(10)
+                    exponent -= 1
+
+        return Self(
+            coefficient=quotient.to_biguint(),
+            scale=exponent,
+            sign=sign,
+        )
 
     @staticmethod
     def from_string(value: StringSlice) raises -> Self:
@@ -3447,6 +3578,64 @@ struct BigDecimal(
             self, ndigits=0, rounding_mode=RoundingMode.down()
         )
 
+    def to_integral_value(
+        self,
+        rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
+    ) raises -> Self:
+        """Returns this value rounded to a whole number, by `rounding_mode`.
+
+        Equivalent to `decimal.Decimal.to_integral_value()` in Python. A value
+        with no digits after the point is returned as it is, exponent and all:
+        `1E+2` stays `1E+2` rather than becoming `100`.
+
+        Args:
+            rounding_mode: How to round. Defaults to `ROUND_HALF_EVEN`, the
+                default of Python's context.
+
+        Returns:
+            The whole number, with no digits after the point.
+
+        Raises:
+            Error: If the underlying rounding operation fails.
+
+        Examples:
+
+        ```mojo
+        from decimo import BigDecimal, RoundingMode
+
+        print(BigDecimal("2.5").to_integral_value())  # 2
+        print(BigDecimal("-2.5").to_integral_value(RoundingMode.half_up()))
+        # -3
+        ```
+        """
+        if self.scale <= 0:
+            return self.copy()
+        return bigdecimal_rounding.round(
+            self, ndigits=0, rounding_mode=rounding_mode
+        )
+
+    def to_integral_exact(
+        self,
+        rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
+    ) raises -> Self:
+        """Returns this value rounded to a whole number, by `rounding_mode`.
+
+        The same value as `to_integral_value()`. In Python the two differ
+        only in the flags they raise in the context, and `BigDecimal` keeps no
+        flags. Use `is_integer()` to ask whether the rounding changed the
+        value.
+
+        Args:
+            rounding_mode: How to round. Defaults to `ROUND_HALF_EVEN`.
+
+        Returns:
+            The whole number, with no digits after the point.
+
+        Raises:
+            Error: If the underlying rounding operation fails.
+        """
+        return self.to_integral_value(rounding_mode)
+
     # ===------------------------------------------------------------------=== #
     # Other methods
     # ===------------------------------------------------------------------=== #
@@ -3525,6 +3714,40 @@ struct BigDecimal(
         for i in range(n):
             digits.append(ptr[unsafe_offset=i] - 48)  # 48 == ord('0')
         return (self.sign, digits^, -self.scale)
+
+    def as_integer_ratio(self) raises -> Tuple[BigInt, BigInt]:
+        """Returns the value as an exact fraction, in lowest terms.
+
+        Equivalent to `decimal.Decimal.as_integer_ratio()` in Python. The
+        denominator is positive, and the sign is carried by the numerator.
+        Zero, negative zero included, is `(0, 1)`.
+
+        Returns:
+            The pair `(numerator, denominator)`.
+
+        Raises:
+            Error: If the underlying integer arithmetic fails.
+
+        Examples:
+
+        ```mojo
+        from decimo import BigDecimal
+
+        var n, d = BigDecimal("-0.75").as_integer_ratio()  # -3, 4
+        var m, e = BigDecimal("1.5E+3").as_integer_ratio()  # 1500, 1
+        ```
+        """
+        var numerator = BigInt.from_biguint(self.coefficient)
+        if self.sign and not numerator.is_zero():
+            numerator = -numerator
+        if self.scale <= 0:
+            return (numerator * (BigInt(10) ** (-self.scale)), BigInt.one())
+
+        var denominator = BigInt(10) ** self.scale
+        var common = gcd(numerator, denominator)
+        if common.is_one():
+            return (numerator^, denominator^)
+        return (numerator // common, denominator // common)
 
     @always_inline
     def copy_abs(self) -> Self:

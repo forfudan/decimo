@@ -28,6 +28,8 @@ from std import testing
 
 import decimo.bigfloat.arithmetics as arithmetics
 from decimo.bigfloat.bigfloat import BigFloat
+from decimo.bigint.bigint import BigInt
+from decimo.rational.rational import Rational
 from decimo.rounding_mode import RoundingMode
 
 
@@ -198,6 +200,94 @@ def test_comparison_with_a_literal() raises:
     testing.assert_true(x > 1)
     testing.assert_true(BigFloat(0.1) == 0.1)
     testing.assert_true(BigFloat("0.1", 200) != 0.1)
+
+
+def test_from_fraction_agrees_with_rational_to_float() raises:
+    """At 53 bits the fraction rounds as `Rational.to_float()` rounds it.
+
+    The two are written separately: one divides two floats, the other
+    divides the integers itself.
+    """
+    var state = UInt64(0x2545_F491_4F6C_DD1D)
+    for _ in range(300):
+        var parts = List[BigInt]()
+        for _ in range(2):
+            state ^= state << 13
+            state ^= state >> 7
+            state ^= state << 17
+            var words = Int(state % 3) + 1
+            var value = BigInt(0)
+            for _ in range(words):
+                state ^= state << 13
+                state ^= state >> 7
+                state ^= state << 17
+                value = (value << 64) + BigInt(state >> UInt64(state % 64))
+            if state % 2 == 0:
+                value = -value
+            parts.append(value^)
+        if parts[1].is_zero():
+            continue
+        var label = String(parts[0]) + " / " + String(parts[1])
+        testing.assert_equal(
+            BigFloat.from_fraction(parts[0], parts[1]).to_float64(),
+            Rational(parts[0], parts[1]).to_float(),
+            label,
+        )
+
+
+def test_from_fraction_rounds_once() raises:
+    """One third at 20 bits, and the same through `Rational`."""
+    var third = BigFloat.from_fraction(BigInt(1), BigInt(3), 20)
+    _same(
+        third,
+        arithmetics.divide(BigFloat(1), BigFloat(3), 20),
+        "1/3 at 20 bits",
+    )
+    _same(
+        Rational(BigInt(1), BigInt(3)).to_bigfloat(20),
+        third,
+        "Rational.to_bigfloat()",
+    )
+    # One third at 20 bits rounds up to nearest, so the mode shows only on
+    # the side where it rounds down: toward negative infinity for +1/3 (here
+    # with both parts negative), and toward positive infinity for -1/3.
+    var floor_third = BigFloat.from_fraction(
+        BigInt(-1), BigInt(-3), 20, RoundingMode.floor()
+    )
+    _same(
+        floor_third,
+        arithmetics.divide(BigFloat(1), BigFloat(3), 20, RoundingMode.floor()),
+        "1/3 at 20 bits, toward negative infinity",
+    )
+    testing.assert_true(floor_third < third, "the mode is applied")
+    _same(
+        BigFloat.from_fraction(
+            BigInt(1), BigInt(-3), 20, RoundingMode.ceiling()
+        ),
+        -floor_third,
+        "-1/3 at 20 bits, toward positive infinity",
+    )
+    _same(
+        BigFloat.from_fraction(BigInt(6), BigInt(4), 53),
+        BigFloat.from_string("1.5"),
+        "6/4 is exact",
+    )
+
+
+def test_from_fraction_of_zero_and_bad_arguments() raises:
+    """Nought gives a positive zero; a zero denominator raises."""
+    var zero = BigFloat.from_fraction(BigInt(0), BigInt(-7), 30)
+    _same(zero, BigFloat.zero(30), "0/-7 is +0")
+    var raised = 0
+    try:
+        _ = BigFloat.from_fraction(BigInt(1), BigInt(0))
+    except:
+        raised += 1
+    try:
+        _ = BigFloat.from_fraction(BigInt(0), BigInt(1), 0)
+    except:
+        raised += 1
+    testing.assert_equal(raised, 2)
 
 
 def main() raises:

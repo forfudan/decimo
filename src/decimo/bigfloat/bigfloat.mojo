@@ -58,7 +58,7 @@ from decimo.bigfloat.rounding import (
 import decimo.bigfloat.trigonometric as bigfloat_trigonometric
 from decimo.bigint.bigint import BigInt
 from decimo.bigint.bitwise import test_bit, trailing_zeros
-from decimo.errors import ValueError
+from decimo.errors import ValueError, ZeroDivisionError
 from decimo.rounding_mode import RoundingMode
 from decimo.traits import Numeric, Parsable, Rootable
 
@@ -599,6 +599,56 @@ struct BigFloat(
             if bits > precision:
                 precision = bits
         return Self.from_bigint(value, precision)
+
+    @staticmethod
+    def from_fraction(
+        numerator: BigInt,
+        denominator: BigInt,
+        precision: Int = PRECISION,
+        rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
+    ) raises -> Self:
+        """Builds the nearest float to `numerator / denominator`.
+
+        The quotient is taken from the exact integers and rounded once, so
+        `from_fraction(1, 3, 100)` is the 100-bit float nearest one third. A
+        zero numerator gives a positive zero whatever the sign of the
+        denominator, since the fraction has no sign to keep.
+        `Rational.to_bigfloat()` is this method on the two parts of a
+        rational.
+
+        Args:
+            numerator: The integer divided.
+            denominator: The integer divided by. Must not be zero.
+            precision: How many bits the result keeps. Must be positive.
+            rounding_mode: Which way to round.
+
+        Returns:
+            The float of `precision` bits nearest the fraction.
+
+        Raises:
+            ZeroDivisionError: If `denominator` is zero. A float would give an
+                infinity, but a fraction with a zero denominator is not a
+                number to round.
+            ValueError: If `precision` is not positive.
+            Error: Propagated from the division.
+        """
+        if denominator.is_zero():
+            raise ZeroDivisionError(
+                function=(
+                    "BigFloat.from_fraction(numerator: BigInt, denominator:"
+                    " BigInt, precision: Int, rounding_mode: RoundingMode)"
+                ),
+                message="The denominator is zero.",
+            )
+        if numerator.is_zero():
+            _ = checked_precision(precision, "from_fraction()")
+            return Self.zero(precision, False)
+        return bigfloat_arithmetics.divide(
+            Self.from_bigint_exactly(numerator),
+            Self.from_bigint_exactly(denominator),
+            precision,
+            rounding_mode,
+        )
 
     @staticmethod
     def from_int(
