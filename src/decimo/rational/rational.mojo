@@ -32,6 +32,7 @@ from std.memory import bitcast
 from std.os import abort
 
 from decimo.bigdecimal.bigdecimal import PRECISION, BigDecimal
+from decimo.bigfloat.bigfloat import PRECISION as BIGFLOAT_PRECISION, BigFloat
 from decimo.bigint.bigint import BigInt
 from decimo.bigint.bitwise import test_bit
 from decimo.bigint.number_theory import gcd
@@ -168,8 +169,13 @@ struct Rational(
         self.denominator = denominator.copy()
         self._normalize()
 
+    @implicit
     def __init__(out self, value: BigInt):
         """Initializes a rational number from an integer (denominator = 1).
+
+        The conversion is implicit, since it loses nothing: a `BigInt` can be
+        used wherever a `Rational` is expected, so `x + n` and `n + x` work for
+        a `BigInt` `n` as they do for an `Int`.
 
         Args:
             value: The integer value.
@@ -733,93 +739,33 @@ struct Rational(
             ValueError: If `precision` is not positive.
             Error: If the underlying integer arithmetic fails.
         """
-        if precision <= 0:
-            raise ValueError(
-                function=(
-                    "Rational.to_bigdecimal(precision: Int, rounding_mode:"
-                    " RoundingMode)"
-                ),
-                message=(
-                    "The precision must be positive, got "
-                    + String(precision)
-                    + "."
-                ),
-            )
-
-        if self.numerator.is_zero():
-            return BigDecimal.zero()
-
-        var sign = self.numerator.is_negative()
-        var dividend = abs(self.numerator)
-        var divisor = self.denominator.copy()
-
-        # |numerator| / denominator lies in (10^(d - 1), 10^(d + 1)) for
-        # d = digits(numerator) - digits(denominator), so scaling by this
-        # exponent leaves a quotient of `precision` or `precision + 1` digits.
-        var exponent = precision - (
-            dividend.number_of_digits() - divisor.number_of_digits()
+        return BigDecimal.from_fraction(
+            self.numerator, self.denominator, precision, rounding_mode
         )
-        var scaled_dividend = dividend.copy()
-        var scaled_divisor = divisor.copy()
-        if exponent >= 0:
-            scaled_dividend = dividend * (BigInt(10) ** exponent)
-        else:
-            scaled_divisor = divisor * (BigInt(10) ** (-exponent))
 
-        var division = scaled_dividend.__divmod__(scaled_divisor)
-        if division[0].number_of_digits() > precision:
-            # One digit too many: take one decimal place back and redo it.
-            exponent -= 1
-            scaled_dividend = dividend.copy()
-            scaled_divisor = divisor.copy()
-            if exponent >= 0:
-                scaled_dividend = dividend * (BigInt(10) ** exponent)
-            else:
-                scaled_divisor = divisor * (BigInt(10) ** (-exponent))
-            division = scaled_dividend.__divmod__(scaled_divisor)
+    def to_bigfloat(
+        self,
+        precision: Int = BIGFLOAT_PRECISION,
+        rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
+    ) raises -> BigFloat:
+        """Returns the nearest BigFloat of `precision` bits to this value.
 
-        var quotient = division[0].copy()
-        var remainder = division[1].copy()
+        The quotient is rounded once, from the exact integers. See
+        `BigFloat.from_fraction()`.
 
-        if remainder.is_zero():
-            # The value fits exactly. Drop the padding zeros the scaling
-            # added, so that 1/2 reads as 0.5 rather than 0.500...0.
-            while exponent > 0 and (quotient % BigInt(10)).is_zero():
-                quotient = quotient // BigInt(10)
-                exponent -= 1
-        else:
-            # `2 * remainder` against the divisor is the exact comparison of
-            # the dropped tail against one half of the last kept digit.
-            var half = (remainder * BigInt(2)).compare(scaled_divisor)
-            var round_away: Bool
-            if rounding_mode == RoundingMode.ROUND_DOWN:
-                round_away = False
-            elif rounding_mode == RoundingMode.ROUND_UP:
-                round_away = True
-            elif rounding_mode == RoundingMode.ROUND_CEILING:
-                round_away = not sign
-            elif rounding_mode == RoundingMode.ROUND_FLOOR:
-                round_away = sign
-            elif rounding_mode == RoundingMode.ROUND_HALF_UP:
-                round_away = half >= 0
-            elif rounding_mode == RoundingMode.ROUND_HALF_DOWN:
-                round_away = half > 0
-            else:  # ROUND_HALF_EVEN
-                round_away = (half > 0) or (
-                    half == 0 and not (quotient % BigInt(2)).is_zero()
-                )
+        Args:
+            precision: How many bits the result keeps. Must be positive.
+            rounding_mode: Which way to round.
 
-            if round_away:
-                quotient = quotient + BigInt(1)
-                if quotient.number_of_digits() > precision:
-                    # 999...9 became 1000...0: drop the digit it gained.
-                    quotient = quotient // BigInt(10)
-                    exponent -= 1
+        Returns:
+            The value as a BigFloat.
 
-        return BigDecimal(
-            coefficient=quotient.to_biguint(),
-            scale=exponent,
-            sign=sign,
+        Raises:
+            ValueError: If `precision` is not positive.
+            Error: If the underlying arithmetic fails.
+        """
+        return BigFloat.from_fraction(
+            self.numerator, self.denominator, precision, rounding_mode
         )
 
     # ===------------------------------------------------------------------=== #
@@ -1056,7 +1002,13 @@ struct Rational(
         var gcd_bc = gcd(self.denominator, other.numerator)
         var num = (self.numerator // gcd_ad) * (other.numerator // gcd_bc)
         var den = (self.denominator // gcd_bc) * (other.denominator // gcd_ad)
-        return Self(num, den)
+        # Both inputs are in lowest terms, so after the two cancellations no
+        # prime divides both parts: the result needs no further gcd. Both
+        # denominators are positive and so is the gcd of anything with one, so
+        # the sign is already in the numerator; and a zero factor leaves 0/1,
+        # because the gcd of zero with the other denominator is that
+        # denominator.
+        return Self(num^, den^, raw=True)
 
     def __truediv__(self, other: Self) raises -> Self:
         """Returns self / other.
@@ -1084,7 +1036,198 @@ struct Rational(
         var gcd_bd = gcd(self.denominator, other.denominator)
         var num = (self.numerator // gcd_ac) * (other.denominator // gcd_bd)
         var den = (self.denominator // gcd_bd) * (other.numerator // gcd_ac)
-        return Self(num, den)
+        # Already in lowest terms, as in `__mul__()`; only the sign of the
+        # divisor's numerator may have landed in the denominator.
+        if den.is_negative():
+            return Self(-num, -den, raw=True)
+        return Self(num^, den^, raw=True)
+
+    def __floordiv__(self, other: Self) raises -> Self:
+        """Returns the largest whole value at most `self / other`.
+
+        Equivalent to `//` on Python's `Fraction`, except that the result is
+        a `Rational` with a denominator of one rather than an integer, so
+        that `//=` keeps the type. `to_integer()` gives the `BigInt`.
+
+        Args:
+            other: The divisor.
+
+        Returns:
+            The quotient, rounded toward negative infinity.
+
+        Raises:
+            ZeroDivisionError: If `other` is zero.
+        """
+        var division = self._floor_divmod(other)
+        return Self(division[0].copy())
+
+    def __mod__(self, other: Self) raises -> Self:
+        """Returns `self - other * (self // other)`.
+
+        Equivalent to `%` on Python's `Fraction`: the remainder is zero or has
+        the sign of `other`, so `Frac(-7, 2) % 1` is `1/2`.
+
+        Args:
+            other: The divisor.
+
+        Returns:
+            The remainder, exact.
+
+        Raises:
+            ZeroDivisionError: If `other` is zero.
+        """
+        var division = self._floor_divmod(other)
+        return Self(division[1].copy(), self.denominator * other.denominator)
+
+    def __divmod__(self, other: Self) raises -> Tuple[Self, Self]:
+        """Returns `(self // other, self % other)`, from one division.
+
+        Args:
+            other: The divisor.
+
+        Returns:
+            The quotient and the remainder.
+
+        Raises:
+            ZeroDivisionError: If `other` is zero.
+        """
+        var division = self._floor_divmod(other)
+        return (
+            Self(division[0].copy()),
+            Self(division[1].copy(), self.denominator * other.denominator),
+        )
+
+    def _floor_divmod(self, other: Self) raises -> Tuple[BigInt, BigInt]:
+        """Divides `a/b` by `c/d` as the integers `a*d` and `c*b`.
+
+        `a/b = (a*d) / (b*d)` and `c/d = (c*b) / (b*d)` share a denominator,
+        so the flooring quotient of the two numerators is the quotient of the
+        values, and their remainder is the numerator of the remainder over
+        `b*d`. That is how Python's `Fraction` does it.
+
+        Args:
+            other: The divisor.
+
+        Returns:
+            The quotient and the numerator of the remainder over `b*d`.
+
+        Raises:
+            ZeroDivisionError: If `other` is zero.
+        """
+        if other.numerator.is_zero():
+            raise ZeroDivisionError(
+                message="Division by zero",
+                function="Rational.__floordiv__() or __mod__()",
+            )
+        var division = (self.numerator * other.denominator).__divmod__(
+            other.numerator * self.denominator
+        )
+        return (division[0].copy(), division[1].copy())
+
+    # ===------------------------------------------------------------------=== #
+    # Right-side arithmetic operators
+    #
+    # These make `1 + x` work as `x + 1` does. The left operand is an `Int`,
+    # an integer literal or a `BigInt`, converted implicitly.
+    # ===------------------------------------------------------------------=== #
+
+    def __radd__(self, other: Self) raises -> Self:
+        """Returns other + self.
+
+        Args:
+            other: The left operand.
+
+        Returns:
+            The sum.
+
+        Raises:
+            Error: Propagated from underlying BigInt arithmetic.
+        """
+        return Self._add_or_subtract(other, self, subtract=False)
+
+    def __rsub__(self, other: Self) raises -> Self:
+        """Returns other - self.
+
+        Args:
+            other: The left operand.
+
+        Returns:
+            The difference.
+
+        Raises:
+            Error: Propagated from underlying BigInt arithmetic.
+        """
+        return Self._add_or_subtract(other, self, subtract=True)
+
+    def __rmul__(self, other: Self) raises -> Self:
+        """Returns other * self.
+
+        Args:
+            other: The left operand.
+
+        Returns:
+            The product.
+
+        Raises:
+            Error: Propagated from underlying BigInt arithmetic.
+        """
+        return other.__mul__(self)
+
+    def __rtruediv__(self, other: Self) raises -> Self:
+        """Returns other / self.
+
+        Args:
+            other: The left operand.
+
+        Returns:
+            The quotient.
+
+        Raises:
+            ZeroDivisionError: If self is zero.
+        """
+        return other.__truediv__(self)
+
+    def __rfloordiv__(self, other: Self) raises -> Self:
+        """Returns other // self.
+
+        Args:
+            other: The left operand.
+
+        Returns:
+            The quotient, rounded toward negative infinity.
+
+        Raises:
+            ZeroDivisionError: If self is zero.
+        """
+        return other.__floordiv__(self)
+
+    def __rmod__(self, other: Self) raises -> Self:
+        """Returns other % self.
+
+        Args:
+            other: The left operand.
+
+        Returns:
+            The remainder, with the sign of self.
+
+        Raises:
+            ZeroDivisionError: If self is zero.
+        """
+        return other.__mod__(self)
+
+    def __rdivmod__(self, other: Self) raises -> Tuple[Self, Self]:
+        """Returns divmod(other, self).
+
+        Args:
+            other: The left operand.
+
+        Returns:
+            The quotient and the remainder.
+
+        Raises:
+            ZeroDivisionError: If self is zero.
+        """
+        return other.__divmod__(self)
 
     # ===------------------------------------------------------------------=== #
     # Query methods
@@ -1422,6 +1565,28 @@ struct Rational(
             Error: Propagated from underlying BigInt arithmetic.
         """
         self = self / other
+
+    def __ifloordiv__(mut self, other: Self) raises:
+        """Floor-divides this value by `other` in place.
+
+        Args:
+            other: The value to divide by.
+
+        Raises:
+            ZeroDivisionError: If `other` is zero.
+        """
+        self = self // other
+
+    def __imod__(mut self, other: Self) raises:
+        """Replaces this value by its remainder modulo `other`.
+
+        Args:
+            other: The divisor.
+
+        Raises:
+            ZeroDivisionError: If `other` is zero.
+        """
+        self = self % other
 
     # ===------------------------------------------------------------------=== #
     # Approximation

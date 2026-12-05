@@ -874,6 +874,21 @@ var a = Decimal.from_python_decimal(py_dec)
 var b = Decimal(py=py_dec)  # Alternative keyword-only syntax
 ```
 
+#### From a fraction — `from_fraction()` <!-- omit from toc -->
+
+`from_fraction(numerator, denominator, precision, rounding_mode)` divides two
+`BigInt`s and rounds once, to `precision` significant digits (28 by default).
+It gives what `Decimal(n) / Decimal(d)` gives in Python, and an exact quotient
+has no padding zeros:
+
+```mojo
+print(Decimal.from_fraction(BigInt(1), BigInt(3)))      # 0.3333333333333333333333333333
+print(Decimal.from_fraction(BigInt(1), BigInt(2)))      # 0.5
+print(Decimal.from_fraction(BigInt(-2), BigInt(3), 5, ROUND_DOWN))  # -0.66666
+```
+
+`Rational.to_bigdecimal()` is the same conversion for a `Rational`.
+
 #### Summary of Decimal constructors <!-- omit from toc -->
 
 | Constructor                           | Description                         |
@@ -887,6 +902,7 @@ var b = Decimal(py=py_dec)  # Alternative keyword-only syntax
 | `Decimal.from_integral_scalar(value)` | From any integral scalar type       |
 | `Decimal.from_float_scalar(value)`    | From any float scalar (raises)      |
 | `Decimal.from_float(value)`           | Deprecated alias of the above       |
+| `Decimal.from_fraction(n, d)`         | `n / d`, rounded once (raises)      |
 | `Decimal.from_string(value)`          | Explicit factory from string        |
 | `Decimal.from_python_decimal(py_obj)` | From Python `Decimal` (raises)      |
 
@@ -1047,6 +1063,20 @@ print(price.quantize(Decimal("0.01")))  # 20.00
 ```mojo
 print(Decimal("1.2345000").normalize())  # 1.2345
 ```
+
+#### `to_integral_value()` — round to a whole number <!-- omit from toc -->
+
+The same as Python's `to_integral_value()`. It rounds half to even unless you
+pass a mode, and a value with no digits after the point keeps its exponent:
+
+```mojo
+print(Decimal("2.5").to_integral_value())             # 2
+print(Decimal("2.5").to_integral_value(ROUND_HALF_UP))  # 3
+print(Decimal("1E+2").to_integral_value())            # 1E+2
+```
+
+`to_integral_exact()` gives the same value. In Python the two differ only in
+the flags they set, and `Decimal` has no flags.
 
 #### `__ceil__`, `__floor__`, `__trunc__` <!-- omit from toc -->
 
@@ -1393,6 +1423,13 @@ var parts = Decimal("7.25").as_tuple()
 # sign=False, digits=[7, 2, 5], exp=-2
 ```
 
+#### `as_integer_ratio()` — the exact fraction <!-- omit from toc -->
+
+```mojo
+var ratio = Decimal("-0.75").as_integer_ratio()
+# ratio[0] = -3, ratio[1] = 4: lowest terms, positive denominator
+```
+
 #### Other methods <!-- omit from toc -->
 
 ```mojo
@@ -1420,6 +1457,9 @@ Many methods mirror Python's `decimal.Decimal` API:
 | `d.quantize(exp)`       | `x.quantize(exp)`       |
 | `d.normalize()`         | `x.normalize()`         |
 | `d.as_tuple()`          | `x.as_tuple()`          |
+| `d.as_integer_ratio()`  | `x.as_integer_ratio()`  |
+| `d.to_integral_value()` | `x.to_integral_value()` |
+| `d.to_integral_exact()` | `x.to_integral_exact()` |
 | `d.copy_abs()`          | `x.copy_abs()`          |
 | `d.copy_negate()`       | `x.copy_negate()`       |
 | `d.copy_sign(other)`    | `x.copy_sign(other)`    |
@@ -1520,6 +1560,11 @@ sign and payload are lost.
 
 `from_string` and `from_bigdecimal` round, because almost no decimal is a
 binary float. They round correctly in any mode.
+
+`from_fraction(numerator, denominator, precision, mode)` gives the float
+nearest a quotient of two `BigInt`s, rounded once:
+`BigFloat.from_fraction(BigInt(1), BigInt(3), 100)` is the 100-bit float
+nearest one third. `Rational.to_bigfloat()` does the same for a `Rational`.
 
 <!-- mdbook: page file="bigfloat/rounding.md" -->
 ### How Rounding Works (BigFloat)
@@ -1946,6 +1991,28 @@ x += Rational(1, 3)                        # 5/6
 x **= 3                                    # 125/216
 ```
 
+An `Int` or a `BigInt` works on either side of an operator, so `1 + x` works
+as `x + 1` does. In a comparison it goes on the right, because Mojo has no
+reflected comparisons: `x > 1` works, but `1 < x` does not compile.
+
+```mojo
+var x = Rational(7, 2)
+print(1 + x)                               # 9/2
+print(BigInt(3) * x)                       # 21/2
+print(1 / x)                               # 2/7
+```
+
+`//` rounds the quotient toward negative infinity, and `%` is what is left,
+with the sign of the divisor, as in Python's `Fraction`. Both return a
+`Rational`, so `//=` keeps the type; `to_integer()` gives a `BigInt`.
+
+```mojo
+print(Rational(-7, 2) // 1)                # -4
+print(Rational(-7, 2) % 1)                 # 1/2
+var q_and_r = Rational(7, 2).__divmod__(Rational(2, 3))
+print(q_and_r[0], q_and_r[1])              # 5 1/6
+```
+
 A power takes a whole exponent, which may be negative:
 
 ```mojo
@@ -2007,12 +2074,14 @@ from decimo import Rational
 
 print(Rational(1, 3).to_float())           # 0.3333333333333333
 print(Rational(1, 3).to_bigdecimal(20))    # 0.33333333333333333333
+print(Rational(1, 3).to_bigfloat(100))     # the 100-bit float nearest 1/3
 print(Rational(-7, 2).to_integer())        # -3, truncated toward zero
 print(Rational(-7, 2).reciprocal())        # -2/7
 ```
 
 `to_bigdecimal` takes the digits to keep, because a third has no decimal
-expansion that ends. Everything else here is exact.
+expansion that ends, and `to_bigfloat` the bits. Everything else here is
+exact.
 
 <!-- mdbook: page file="decimal128/index.md" -->
 ## Part V — Decimal128 (`Dec128`)

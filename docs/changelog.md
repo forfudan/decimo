@@ -13,6 +13,9 @@ This is a list of changes for the Decimo package (formerly DeciMojo).
 1. `BigFloat` has the trigonometric and hyperbolic functions as methods. Every function method takes an optional precision and rounding mode: `x.sin()` keeps the precision of `x`, and `x.sin(200, mode)` works like the free function (PR #391).
 1. `BigFloat` conforms to `Numeric`. `zero()` and `one()` give 53-bit values, and `one(precision)` is new (PR #391).
 1. `Decimal128(x)` takes any integral scalar, such as `Int64` or `UInt8` (PR #404).
+1. `Rational` has `//`, `%` and `divmod`, as Python's `Fraction` does. An `Int` or a `BigInt` works on either side of an operator, so `1 + x` compiles (PR #410).
+1. `BigDecimal.from_fraction(n, d)` and `BigFloat.from_fraction(n, d)` divide two `BigInt`s and round once. `Rational.to_bigfloat()` is new (PR #410).
+1. `BigDecimal` has `to_integral_value()`, `to_integral_exact()` and `as_integer_ratio()`, which only the Python package had (PR #410).
 
 ### 🦋 Changed in v0.17.0
 
@@ -22,6 +25,7 @@ This is a list of changes for the Decimo package (formerly DeciMojo).
 1. `BigInt` subtraction is 1.4-1.7x faster between 128 and 4 096 words (about 2 500 to 79 000 digits) (PR #407).
 1. Large multiplications are about 1.6x faster, from about 25 000 digits, in `BigInt`, `BigUInt`, `BigDecimal` and `BigFloat`. Division and `sqrt` gain 1.2-1.45x from about 300 000 digits, and `pi()` to a million digits is 1.35x faster (PR #409).
 1. A long number times a much shorter one no longer takes the slower algorithm: 8 192 by 1 024 words is 2.4x faster (PR #409).
+1. `Rational` multiplication and division skip a `gcd` they did not need, since the result is already in lowest terms (PR #410).
 
 ### 🩹 Fixed in v0.17.0
 
