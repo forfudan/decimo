@@ -2670,6 +2670,14 @@ def _bz_three_by_two_slices(
     _shift_left_words_inplace(c, n)
     _add_from_slice_inplace(c, a0)
 
+    # Both can carry zero top words: `d` those of `b0`, when the divisor's low
+    # half ends in zero words, and `r` the one a zero `c` shifts up. The
+    # comparison below decides by length first, so with them it took `r < d`
+    # for a quotient that was right and took one off it: `(2^6144 + 1) //
+    # 2^6144` was 0. The subtraction also runs over every word of `d`.
+    _strip_leading_zeros_inplace(d)
+    _strip_leading_zeros_inplace(c)
+
     # Correction: if r < d, quotient was overestimated (at most by 2).
     if _compare_word_lists(c, d) < 0:
         # First correction: q -= 1, r += b_full

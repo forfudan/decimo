@@ -1,5 +1,5 @@
 """
-Pins two Burnikel-Ziegler shapes that `BigInt` got wrong.
+Pins three Burnikel-Ziegler shapes that `BigInt` got wrong.
 
 `BigInt` carries its own copy of the algorithm, in base 2^64, and it had the
 same short-dividend branch defect as `BigUInt`'s: a dividend of exactly three
@@ -14,6 +14,12 @@ in the middle of the limb, so a top limb of exactly `2^63` passed the test,
 the padding it guards did not happen, and under `ASSERT=all` the division
 crashed on an out-of-bounds write in the accumulator. Under `ASSERT=none` it
 would have written past the end silently.
+
+The third: a divisor whose low half ends in zero words, such as `2^6144`. The
+product of the trial quotient and that low half kept its zero top words, the
+correction step compared by length first, took a right quotient for one too
+big and took one off: `(2^6144 + 1) // 2^6144` was 0, with the whole dividend
+as remainder. `BigUInt`'s copy did not have it.
 
 Both are pinned with the algebraic oracle `q * y + r == x`, `0 <= r < y`, on
 operands built just past `CUTOFF_BURNIKEL_ZIEGLER` so the transform path is
@@ -72,6 +78,31 @@ def test_a_top_limb_of_exactly_two_to_the_63() raises:
     var y = BigInt("1") << (64 * k - 1)
     var x = (BigInt("1") << (64 * 2 * k - 1)) + (BigInt("1") << 20)
     assert_divmod_invariant(x, y, "top limb 2^63, exact block multiple")
+
+
+def test_a_divisor_whose_low_half_is_zero() raises:
+    """A small quotient over a divisor with zero words below its top bits."""
+    comptime CUTOFF = bigint_arithmetics.CUTOFF_BURNIKEL_ZIEGLER
+    testing.assert_equal(
+        ((BigInt(1) << 6144) + 1) // (BigInt(1) << 6144), BigInt(1)
+    )
+    for limbs in [CUTOFF, CUTOFF + 1, CUTOFF + 7, 2 * CUTOFF + 5, 400]:
+        for shift in [0, 1, 37, 63]:
+            var powers = BigInt(1) << (64 * limbs - shift)
+            var divisors: List[BigInt] = [powers.copy(), powers + 12345]
+            for y in divisors:
+                for q in [1, 2, 3, 1000]:
+                    for r in [BigInt(0), BigInt(1), BigInt(limbs)]:
+                        var x = y * q + r
+                        var label = (
+                            String(limbs)
+                            + " limbs, shift "
+                            + String(shift)
+                            + ", quotient "
+                            + String(q)
+                        )
+                        assert_divmod_invariant(x, y, label)
+                        testing.assert_equal(x // y, BigInt(q), label)
 
 
 def main() raises:
