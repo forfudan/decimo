@@ -36,6 +36,7 @@ import decimo.bigint.bitwise as bigint_bitwise
 import decimo.bigint.comparison as bigint_comparison
 import decimo.bigint.exponential as bigint_exponential
 import decimo.bigint.number_theory as bigint_number_theory
+import decimo.bigint.radix as bigint_radix
 import decimo.bigint.special as bigint_special
 from decimo.biguint.biguint import BigUInt
 from decimo.errors import (
@@ -249,6 +250,24 @@ struct BigInt(
             ConversionError: If the string cannot be converted to a BigInt.
         """
         self = Self.from_string(value)
+
+    def __init__(out self, value: String, *, base: Int) raises:
+        """Initializes a BigInt from text in a base from 2 to 36.
+
+        `BigInt("ff", base=16)` is Python's `int("ff", 16)`; see
+        `from_string(value, base=...)` for what the text may hold. The base
+        is a keyword, since a positional `Int` after the text is a precision
+        for `BigFloat` and `BigDecimal`.
+
+        Args:
+            value: The text of the integer.
+            base: The base, from 2 to 36, or 0 to take it from the prefix.
+
+        Raises:
+            ValueError: If the base is out of range.
+            ConversionError: If the text is not an integer in that base.
+        """
+        self = Self.from_string(value, base=base)
 
     @implicit
     def __init__(out self, value: Scalar) where value.dtype.is_integral():
@@ -644,6 +663,56 @@ struct BigInt(
 
         result.sign = sign
         return result^
+
+    @staticmethod
+    def from_string(value: StringSlice, *, base: Int) raises -> Self:
+        """Creates a BigInt from text in a base from 2 to 36.
+
+        Reads what Python's `int(value, base)` reads, limited to ASCII:
+        whitespace around the number, a sign, digits `0` to `9` and then `a`
+        to `z` in either case, and single underscores between digits. The
+        prefix `0x`, `0o` or `0b` may lead when it matches the base, and may be
+        followed by an underscore. In base 16, `"0b1"` is the hex number
+        `0xb1`, as in Python. Python also reads other scripts' digits and
+        Unicode spaces; this raises on them.
+
+        The base is a keyword, since a positional `Int` after the text is a
+        precision for `BigFloat` and `BigDecimal`.
+
+        Base 0 takes the base from the prefix, and reads decimal without one.
+        A decimal number with base 0 cannot start with `0` unless it is zero,
+        so that `"010"` is not quietly ten when octal was meant.
+
+        Without a base, `from_string(value)` reads a looser decimal form,
+        with commas, a decimal point and an exponent. With a base, even base
+        10, it reads only the integer syntax above.
+
+        Large inputs split in halves on powers of the base, so a long string
+        costs O(M(n) log n); a power-of-two base packs bits in one pass.
+
+        Examples:
+
+        ```console
+        BigInt.from_string("ff", base=16)       -> 255
+        BigInt.from_string("-0x_ff", base=16)   -> -255
+        BigInt.from_string("0o17", base=0)      -> 15
+        BigInt.from_string("1_000", base=0)     -> 1000
+        BigInt.from_string("zz", base=36)       -> 1295
+        ```
+        End of examples.
+
+        Args:
+            value: The text of the integer.
+            base: The base, from 2 to 36, or 0 to take it from the prefix.
+
+        Returns:
+            The BigInt.
+
+        Raises:
+            ValueError: If the base is out of range.
+            ConversionError: If the text is not an integer in that base.
+        """
+        return bigint_radix.parse(value, base)
 
     @staticmethod
     def from_biguint(magnitude: BigUInt, sign: Bool = False) -> Self:
@@ -1042,6 +1111,52 @@ struct BigInt(
             result += "0"
 
         return result
+
+    def to_octal_string(self) -> String:
+        """Returns an octal string representation of the BigInt.
+
+        Returns:
+            The octal string, as Python's `oct()` writes it (e.g. "0o17").
+        """
+        var digits = bigint_radix.format_power_of_two(self, 3)
+        if self.sign and not self.is_zero():
+            return "-0o" + digits
+        return "0o" + digits
+
+    def to_string_in_base(self, base: Int) raises -> String:
+        """Returns the BigInt written in a base from 2 to 36.
+
+        The digits are `0` to `9` and then `a` to `z`, with a leading `-` for
+        a negative number and no prefix, so `from_string(text, base=base)`
+        reads the text back.
+
+        Examples:
+
+        ```console
+        BigInt(255).to_string_in_base(16)     -> ff
+        BigInt(-255).to_string_in_base(2)     -> -11111111
+        BigInt(1295).to_string_in_base(36)    -> zz
+        ```
+        End of examples.
+
+        Args:
+            base: The base, from 2 to 36.
+
+        Returns:
+            The digits, lower case.
+
+        Raises:
+            ValueError: If the base is out of range.
+        """
+        bigint_radix.check_base(
+            base, "BigInt.to_string_in_base()", allow_zero=False
+        )
+        if base == 10:
+            return self.to_string()
+        var digits = bigint_radix.format(self, base)
+        if self.sign and not self.is_zero():
+            return "-" + digits
+        return digits^
 
     # ===------------------------------------------------------------------=== #
     # Unary arithmetic dunders
