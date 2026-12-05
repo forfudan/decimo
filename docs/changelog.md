@@ -16,7 +16,7 @@ This is a list of changes for the Decimo package (formerly DeciMojo).
 1. `Rational` has `//`, `%` and `divmod`, as Python's `Fraction` does. An `Int` or a `BigInt` works on either side of an operator, so `1 + x` compiles (PR #410).
 1. `BigDecimal.from_fraction(n, d)` and `BigFloat.from_fraction(n, d)` divide two `BigInt`s and round once. `Rational.to_bigfloat()` is new (PR #410).
 1. `BigDecimal` has `to_integral_value()`, `to_integral_exact()` and `as_integer_ratio()`, which only the Python package had (PR #410).
-1. `BigInt` reads and writes text in any base from 2 to 36. `BigInt.from_string(text, base=16)` and `BigInt(text, base=16)` read what Python's `int(text, 16)` reads in ASCII, prefixes and underscores included, and base 0 takes the base from the prefix. `to_string_in_base(base)` and `to_octal_string()` are new.
+1. `BigInt` reads and writes text in any base from 2 to 36. `BigInt.from_string(text, base=16)` and `BigInt(text, base=16)` read what Python's `int(text, 16)` reads in ASCII, prefixes and underscores included, and base 0 takes the base from the prefix. `to_string_in_base(base)` and `to_octal_string()` are new (PR #411).
 
 ### 🦋 Changed in v0.17.0
 
@@ -39,7 +39,7 @@ This is a list of changes for the Decimo package (formerly DeciMojo).
 1. `BigDecimal` raised in the directed modes when the answer is exactly one, a power of ten, or very close to one, such as `1 ** 1E-10` and `expm1(-1000)`. `hypot(1, 1E-1000000000)` ran out of memory (PR #397).
 1. The CLI rounded twice, so `-P 5 -R down "1-10^-20"` printed `1.0000` instead of `0.99999` (PR #397).
 1. `Decimal128`'s `//`, `%` and `divmod` were wrong when the quotient rounded up: `(MAX - 1) // MAX` gave `1` (PR #403).
-1. `BigInt` division could give a quotient one too small when the divisor had more than 96 words and its low half ended in zero words: `(2^6144 + 1) // 2^6144` gave 0. `BigUInt` was not affected.
+1. `BigInt` division could give a quotient one too small when the divisor had more than 96 words and its low half ended in zero words: `(2^6144 + 1) // 2^6144` gave 0. `BigUInt` was not affected (PR #411).
 1. A tiny `Decimal128` power raised an overflow, and `0 ** 0.7` raised (PR #403).
 1. `Decimal128.exp(x)` crashed for `x <= -128` (PR #403).
 1. `Decimal128`'s `compare_total` put `1.0` before `1.00`. It now orders equal values as Python does (PR #403).
