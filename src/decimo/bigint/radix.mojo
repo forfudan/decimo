@@ -37,15 +37,20 @@ Calling chain of this module:
 
 ```
 BigInt.from_string(text, base=b) -> parse()
+    -> check_base()
     -> _from_power_of_two_digits()                         base 2, 4, 8, 16, 32
     -> _from_decimal_digits_*() in bigint.mojo             base 10
     -> _from_digits()                                      any other base
+        -> _from_digits_simple()                           short inputs
         -> _from_digits_recursive() -> _from_digits_simple()
 
-BigInt.to_string_in_base(b) -> check_base(), format()
-    -> _format_power_of_two()                              base 2, 4, 8, 16, 32
-    -> _to_chunks_simple()                                 short values
-    -> _to_chunks_dc() -> _to_chunks_recursive() -> _to_chunks_simple()
+BigInt.to_string_in_base(b) -> check_base(), then
+    -> BigInt.to_string()                                  base 10
+    -> format()                                            any other base
+        -> _format_power_of_two()                          base 2, 4, 8, 16, 32
+        -> _to_chunks_simple()                             short values
+        -> _to_chunks_dc() -> _to_chunks_recursive()
+            -> _to_chunks_simple()
 
 BigInt.to_octal_string() -> format_power_of_two() -> _format_power_of_two()
 ```
@@ -81,8 +86,8 @@ def check_base(base: Int, function: String, allow_zero: Bool) raises:
     """Raises unless `base` is 2 to 36, or 0 when that is allowed.
 
     Reading allows 0, since a prefix can name the base. Writing does not.
-    It is public because `BigInt.to_string_in_base()` must check the base
-    before its shortcut for base 10.
+    It is public because `format()` does not check the base, so
+    `BigInt.to_string_in_base()` checks it first, under its own name.
 
     Args:
         base: The base to check.
@@ -109,8 +114,9 @@ def check_base(base: Int, function: String, allow_zero: Bool) raises:
 def _bits_if_power_of_two(base: Int) -> Int:
     """Returns `log2(base)` when `base` is a power of two, else 0.
 
-    A nonzero answer picks the path with no arithmetic, where each digit is
-    a fixed group of bits: 8 gives 3, 32 gives 5, and 10 gives 0.
+    A nonzero answer picks the path with no multiplication or division,
+    where each digit is a fixed group of bits: 8 gives 3, 32 gives 5, and
+    10 gives 0.
 
     Args:
         base: A base from 2 to 36.
@@ -153,7 +159,7 @@ def _chunk(base: Int) -> Tuple[Int, UInt64]:
 def _digit_value(byte: UInt8) -> Int:
     """Returns the value of a digit character, or 36 if it is not one.
 
-    36 is at least every base, so a single `value >= base` test refuses both
+    No base is above 36, so a single `value >= base` test refuses both
     a non-digit and a digit too large for the base, such as `8` in base 8.
 
     Args:
@@ -402,9 +408,8 @@ def _from_digits(
     """Converts digits in a base that is neither 10 nor a power of two.
 
     It chooses between multiply-and-add, which is quadratic but fastest when
-    short, and divide and conquer, which only costs as much as the products
-    it makes. For the second, it builds the table of powers that the
-    recursion shares.
+    short, and divide and conquer, whose cost is that of a few big products.
+    For the second, it builds the table of powers that the recursion shares.
 
     The thresholds are the decimal ones, scaled to the same number of bits:
     a base-3 digit holds about half the bits of a decimal one, so base 3
@@ -457,8 +462,9 @@ def _from_digits_recursive(
     The low part takes exactly `2^level` digits, for the largest level whose
     count is at most half; the result is `high * base^(2^level) + low`.
     The low part is a power-of-two length so that every split uses a power
-    from the table, built once, instead of computing one per call. Of 4000
-    digits, the low part is the last 1024 and the high part the first 2976.
+    from the table, built once, instead of computing one per call. In base
+    36, of 4000 digits, the low part is the last 1024 and the high part the
+    first 2976.
 
     Args:
         digits: Digit values, most significant first.
@@ -577,12 +583,11 @@ def _from_digits_simple(
 def format(value: BigInt, base: Int) raises -> String:
     """Writes the magnitude of `value` in `base`, lower case, no prefix.
 
-    The callers add the sign, since the sign goes before the prefix. The
-    number is first split into chunks, which are then written out as
-    digits. Every chunk below the top one is padded to its full width, since
-    a chunk inside the number stands for that many digits even when it is
-    small. In base 36, `36^12 + 5` has chunks `[5, 1]` and is written as
-    `"1"` followed by `"000000000005"`.
+    The caller adds the sign. The number is first split into chunks, which
+    are then written out as digits. Every chunk below the top one is padded
+    to its full width, since a chunk inside the number stands for that many
+    digits even when it is small. In base 36, `36^12 + 5` has chunks
+    `[5, 1]` and is written as `"1"` followed by `"000000000005"`.
 
     Args:
         value: The integer; its sign is ignored.
@@ -765,7 +770,7 @@ def _to_chunks_dc(
     remainder by `chunk_base^(2^k)` fills exactly `2^k` chunks.
 
     One division by a power of the chunk base splits the number into two
-    halves that convert on their own, so the cost follows that of division
+    parts that convert on their own, so the cost follows that of division
     and is no longer quadratic. For about 1000 chunks, dividing by
     `chunk_base^512` gives the low 512 chunks from the remainder and the
     rest from the quotient. This function builds the power table and the
@@ -826,11 +831,11 @@ def _to_chunks_recursive(
     `out` is zero-filled and long enough, so a short value leaves the top of
     its slot alone.
 
-    It splits at the largest power `chunk_base^(2^level)` not above `n`. The
-    remainder goes to `out[offset:]` and the quotient to
+    It splits at the largest power `chunk_base^(2^level)` not above `n`, up
+    to `max_level`. The remainder goes to `out[offset:]` and the quotient to
     `out[offset + 2^level:]`. Writing at fixed places keeps the zero chunks
-    a small remainder has at its top: a remainder of 5 still takes all its
-    `2^level` chunks, as `[5, 0, 0, ...]`.
+    a small remainder has at its top: a remainder of 5 writes only
+    `out[offset]`, and the zero-fill gives the other `2^level - 1` chunks.
 
     Args:
         n: The non-negative value.
