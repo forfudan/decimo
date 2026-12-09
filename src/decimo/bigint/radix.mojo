@@ -32,6 +32,23 @@ There are three ways through, chosen by the base:
 - Any other base works in chunks: as many digits as stay below `2^63`,
   multiplied in one word at a time. Large inputs split in halves on powers
   of the base, divide and conquer, as the decimal paths do.
+
+Calling chain of this module:
+
+```
+BigInt.from_string(text, base=b) -> parse()
+    -> _from_power_of_two_digits()                         base 2, 4, 8, 16, 32
+    -> _from_decimal_digits_*() in bigint.mojo             base 10
+    -> _from_digits()                                      any other base
+        -> _from_digits_recursive() -> _from_digits_simple()
+
+BigInt.to_string_in_base(b) -> check_base(), format()
+    -> _format_power_of_two()                              base 2, 4, 8, 16, 32
+    -> _to_chunks_simple()                                 short values
+    -> _to_chunks_dc() -> _to_chunks_recursive() -> _to_chunks_simple()
+
+BigInt.to_octal_string() -> format_power_of_two() -> _format_power_of_two()
+```
 """
 
 from std.bit import bit_width, count_leading_zeros
@@ -63,6 +80,10 @@ comptime _DIGIT_CHARS = "0123456789abcdefghijklmnopqrstuvwxyz"
 def check_base(base: Int, function: String, allow_zero: Bool) raises:
     """Raises unless `base` is 2 to 36, or 0 when that is allowed.
 
+    Reading allows 0, since a prefix can name the base. Writing does not.
+    It is public because `BigInt.to_string_in_base()` must check the base
+    before its shortcut for base 10.
+
     Args:
         base: The base to check.
         function: The public function, for the error message.
@@ -88,6 +109,9 @@ def check_base(base: Int, function: String, allow_zero: Bool) raises:
 def _bits_if_power_of_two(base: Int) -> Int:
     """Returns `log2(base)` when `base` is a power of two, else 0.
 
+    A nonzero answer picks the path with no arithmetic, where each digit is
+    a fixed group of bits: 8 gives 3, 32 gives 5, and 10 gives 0.
+
     Args:
         base: A base from 2 to 36.
 
@@ -101,6 +125,10 @@ def _bits_if_power_of_two(base: Int) -> Int:
 
 def _chunk(base: Int) -> Tuple[Int, UInt64]:
     """Returns how many digits make a chunk, and the chunk's base.
+
+    Working in chunks makes the big-number work one word operation per chunk
+    instead of one per digit. Base 3 gives `(39, 3^39)`, base 10 gives
+    `(18, 10^18)` and base 36 gives `(12, 36^12)`.
 
     A chunk is the most digits whose value stays below `2^63`. Stopping a bit
     short of a full word means the chunk base always has a leading zero bit,
@@ -125,6 +153,9 @@ def _chunk(base: Int) -> Tuple[Int, UInt64]:
 def _digit_value(byte: UInt8) -> Int:
     """Returns the value of a digit character, or 36 if it is not one.
 
+    36 is at least every base, so a single `value >= base` test refuses both
+    a non-digit and a digit too large for the base, such as `8` in base 8.
+
     Args:
         byte: The character, as a byte.
 
@@ -142,6 +173,9 @@ def _digit_value(byte: UInt8) -> Int:
 
 def _is_space(byte: UInt8) -> Bool:
     """Returns whether a byte is ASCII whitespace.
+
+    This is the ASCII part of what Python's `int()` strips. Unicode spaces
+    are refused, as other scripts' digits are.
 
     Args:
         byte: The byte.
@@ -184,6 +218,11 @@ def _shortened(text: StringSlice) -> String:
 def parse(text: StringSlice, base: Int) raises -> BigInt:
     """Reads an integer in `base` with the syntax of Python's `int()`.
 
+    It works in two passes. The first checks the syntax and collects the
+    digit values, so that bad input never reaches the arithmetic and the
+    error can say what is wrong. The second converts the digits on the path
+    the base calls for.
+
     Args:
         text: The text to read.
         base: 2 to 36, or 0 to take the base from the prefix.
@@ -194,6 +233,11 @@ def parse(text: StringSlice, base: Int) raises -> BigInt:
     Raises:
         ValueError: If the base is out of range.
         ConversionError: If the text is not an integer in that base.
+
+    Examples:
+        `parse(" -ff ", 16)` and `parse("-0x_ff", 0)` are -255.
+        `parse("0b1", 16)` is 177: in base 16 the `0b` is not a prefix.
+        `parse("010", 0)` raises; `parse("000", 0)` is 0.
     """
     comptime FUNCTION = "BigInt.from_string(value, base=...)"
     check_base(base, FUNCTION, allow_zero=True)
@@ -317,6 +361,10 @@ def _from_power_of_two_digits(
 ) -> BigInt:
     """Packs digits of `bits` bits each straight into words.
 
+    Digit `i` from the right sits at bit `i * bits`, so the cost grows
+    linearly with the length, with no multiplication. In base 8, `"75"` is
+    the bits `111 101`.
+
     Args:
         digits: Digit values, most significant first.
         start: The first digit, which is not zero.
@@ -353,7 +401,14 @@ def _from_digits(
 ) raises -> BigInt:
     """Converts digits in a base that is neither 10 nor a power of two.
 
-    The thresholds are the decimal ones, scaled to the same number of bits.
+    It chooses between multiply-and-add, which is quadratic but fastest when
+    short, and divide and conquer, which only costs as much as the products
+    it makes. For the second, it builds the table of powers that the
+    recursion shares.
+
+    The thresholds are the decimal ones, scaled to the same number of bits:
+    a base-3 digit holds about half the bits of a decimal one, so base 3
+    switches at about twice as many digits.
 
     Args:
         digits: Digit values, most significant first.
@@ -401,6 +456,9 @@ def _from_digits_recursive(
 
     The low part takes exactly `2^level` digits, for the largest level whose
     count is at most half; the result is `high * base^(2^level) + low`.
+    The low part is a power-of-two length so that every split uses a power
+    from the table, built once, instead of computing one per call. Of 4000
+    digits, the low part is the last 1024 and the high part the first 2976.
 
     Args:
         digits: Digit values, most significant first.
@@ -444,6 +502,11 @@ def _from_digits_simple(
     digits: List[UInt8], start: Int, end: Int, base: Int
 ) -> BigInt:
     """Converts digits by multiply-and-add, one chunk at a time.
+
+    This is the path for short inputs and the base case of the recursion.
+    It reads a chunk of digits into one word, then does
+    `words = words * chunk_base + chunk` in one pass over the words. In base
+    3 a chunk is 39 digits, so 100 digits read as 22, 39 and 39.
 
     Args:
         digits: Digit values, most significant first.
@@ -514,6 +577,13 @@ def _from_digits_simple(
 def format(value: BigInt, base: Int) raises -> String:
     """Writes the magnitude of `value` in `base`, lower case, no prefix.
 
+    The callers add the sign, since the sign goes before the prefix. The
+    number is first split into chunks, which are then written out as
+    digits. Every chunk below the top one is padded to its full width, since
+    a chunk inside the number stands for that many digits even when it is
+    small. In base 36, `36^12 + 5` has chunks `[5, 1]` and is written as
+    `"1"` followed by `"000000000005"`.
+
     Args:
         value: The integer; its sign is ignored.
         base: 2 to 36.
@@ -570,6 +640,10 @@ def format(value: BigInt, base: Int) raises -> String:
 def format_power_of_two(value: BigInt, bits: Int) -> String:
     """Writes the magnitude of `value` in base `2^bits`, without dividing.
 
+    This is the entry for `BigInt.to_octal_string()`. That method knows its
+    base, so it needs neither the base check nor the choice of path that
+    `format()` makes.
+
     Args:
         value: The integer; its sign is ignored.
         bits: The bits in a digit, 1 to 5.
@@ -587,6 +661,11 @@ def format_power_of_two(value: BigInt, bits: Int) -> String:
 
 def _format_power_of_two(words: Magnitude, eff: Int, bits: Int) -> String:
     """Unpacks the digits of a power-of-two base straight from the words.
+
+    This is the reverse of `_from_power_of_two_digits()`: digit `i` is the
+    `bits` bits at position `i * bits`, written from the top digit down. It
+    is shared by `format()` and `format_power_of_two()`, which differ only
+    in what they check first.
 
     Args:
         words: The magnitude, little-endian.
@@ -617,8 +696,16 @@ def _to_chunks_simple(
 ) -> List[UInt64]:
     """Converts a magnitude to base `chunk_base` by repeated division.
 
+    Each pass divides the whole number by `chunk_base` in place and keeps the
+    remainder as the next chunk, lowest first. This is quadratic, so it
+    serves short values and the base case of `_to_chunks_dc()`.
+
     The same walk as `_magnitude_to_chunks_simple()` in `bigint.mojo`, with
-    the divisor and its shift worked out at run time.
+    the divisor and its shift worked out at run time. A word is divided with
+    a precomputed reciprocal, which is much cheaper than a 128-by-64-bit
+    division. The reciprocal needs the divisor's top bit set, so the divisor
+    is shifted left. Each dividend word is shifted on the fly, so the
+    quotient comes out unshifted and only the remainder is shifted back.
 
     Args:
         words: The magnitude, little-endian.
@@ -677,6 +764,13 @@ def _to_chunks_dc(
     The same recursion as `_magnitude_to_chunks_dc()` in `bigint.mojo`: the
     remainder by `chunk_base^(2^k)` fills exactly `2^k` chunks.
 
+    One division by a power of the chunk base splits the number into two
+    halves that convert on their own, so the cost follows that of division
+    and is no longer quadratic. For about 1000 chunks, dividing by
+    `chunk_base^512` gives the low 512 chunks from the remainder and the
+    rest from the quotient. This function builds the power table and the
+    zero-filled output, then starts the recursion.
+
     Args:
         words: The magnitude, little-endian.
         eff: The words in use; the top one is not zero.
@@ -731,6 +825,12 @@ def _to_chunks_recursive(
 
     `out` is zero-filled and long enough, so a short value leaves the top of
     its slot alone.
+
+    It splits at the largest power `chunk_base^(2^level)` not above `n`. The
+    remainder goes to `out[offset:]` and the quotient to
+    `out[offset + 2^level:]`. Writing at fixed places keeps the zero chunks
+    a small remainder has at its top: a remainder of 5 still takes all its
+    `2^level` chunks, as `[5, 0, 0, ...]`.
 
     Args:
         n: The non-negative value.
