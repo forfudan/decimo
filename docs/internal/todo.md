@@ -2,23 +2,23 @@
 
 Decided work only, one item each with the reason. Measurements and settled questions are in `notes.md`; designs for larger work are in `plans/`; finished plans are in `archived/`. Updated at each release.
 
-Last updated 2026-12-04.
+Last updated 2026-12-05.
 
 ## Order of work
 
 Work goes down this list. A release follows Mojo's release, not this list: when Mojo releases, decimo releases what is done.
 
-1. `BigInt` text in other bases.
-2. `BigComplex`, then the special functions.
-3. `BigInt.to_bytes()` and `from_bytes()`.
-4. Random big numbers.
-5. The small API items: `signum()` and `clamp()`, `is_integer()`, `exponent()` and `significand()`, `is_close()`.
-6. Bind `BigInt` in Python.
+1. `BigComplex`, then the special functions.
+2. `BigInt.to_bytes()` and `from_bytes()`.
+3. Random big numbers.
+4. The small API items: `signum()` and `clamp()`, `is_integer()`, `exponent()` and `significand()`, `is_close()`.
+5. Bind `BigInt` in Python.
 
 ## Performance
 
 - **Large multiplication: Schönhage-Strassen.** At 10^6 digits we are about 2.3x GMP (3.8x measured, before lazy reduction gave 1.65x), and division and `sqrt` inherit it. The transform has no cheap idea left; Schönhage-Strassen multiplies by a root of unity with a shift, which is what would close the gap.
 - **Audit 128-bit and 256-bit divisions by a runtime value** in `decimal128/`, `rational/` and `bigint/exponential.mojo`. Each one is a software helper costing 20-40 ns. A constant divisor is fine.
+- **`BigInt.from_string(text)` spends most of its time normalizing the text.** At a million digits it is 6-7x slower than `from_string(text, base=10)`, which converts the same digits with the same code. The commas, point and exponent need not cost a pass this slow.
 - **`true_divide` keeps 90 digits to answer 28.** With a long divisor the `+2` guard words keep five base-10^18 words. Argue any cut against the tie-detection fallback.
 
 ## Python package
@@ -31,7 +31,6 @@ Work goes down this list. A release follows Mojo's release, not this list: when 
 
 ## API
 
-- **`BigInt.from_string()` in other bases**, 2 to 36, and the `0x`, `0o` and `0b` prefixes. `to_hex_string()` and `to_binary_string()` exist, but `from_string("0xff")` raises.
 - **`BigInt.to_bytes()` and `from_bytes()`**, as in Python's `int`: a length, big or little endian, signed or not. Hashing, cryptography and file formats need them.
 - **Random big numbers:** `random_bits(n)` and `random_below(n)` on `BigInt`. For tests, Monte Carlo and Miller-Rabin bases. The generator and its seeding need a decision first.
 - **`BigDecimal.exponent()` and `significand()`**, so the public fields can change without breaking callers.

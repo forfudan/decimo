@@ -272,6 +272,21 @@ var f = BInt("1991_10,18")            # Mixed separators (= 19911018)
 > [!NOTE]
 > The string must represent an integer. `BInt("1.5")` raises an error. Scientific notation like `"1.23e5"` is accepted only if the result is an integer.
 
+#### From text in another base <!-- omit from toc -->
+
+*To be in v0.17.0.* <!-- [forthcoming] -->
+
+```mojo
+var a = BInt("ff", base=16)                  # 255
+var b = BInt.from_string("-0x_ff", base=16)  # -255
+var c = BInt.from_string("0b1010", base=0)   # 10: base 0 reads the prefix
+var d = BInt.from_string("zz", base=36)      # 1295
+```
+
+With a base from 2 to 36, the text is read as Python's `int(text, base)` reads it, limited to ASCII: whitespace around the number, a sign, digits `0` to `9` and then `a` to `z` in either case, and single underscores between digits. The prefix `0x`, `0o` or `0b` may lead when it matches the base. Base 0 takes the base from the prefix and reads decimal without one; there a leading `0` is refused, so `"010"` is not quietly read as ten when octal was meant.
+
+With a base, even base 10, only that integer syntax is read. The commas, decimal point and exponent above need `BInt(text)` without a base. The base is a keyword, because a positional `Int` after the text is a precision for `BigFloat` and `BigDecimal`.
+
 #### From `Scalar` (any integral SIMD type) <!-- omit from toc -->
 
 ```mojo
@@ -290,9 +305,11 @@ Accepts any integral scalar type (`Int8` through `Int256`, `UInt8` through
 | `BInt()`                           | Zero                                   |
 | `BInt(value: IntLiteral)`          | From a literal of any size (implicit)  |
 | `BInt(value: String)`              | From decimal string (raises)           |
+| `BInt(value, base=b)`              | From text in base 2-36, or 0 (raises)  |
 | `BInt(value: Scalar)`              | From any integral scalar (implicit)    |
 | `BInt.from_integral_scalar(value)` | From any integral scalar type          |
 | `BInt.from_string(value)`          | Explicit factory from string (raises)  |
+| `BInt.from_string(value, base=b)`  | From text in base 2-36, or 0 (raises)  |
 | `BInt.from_biguint(value, sign)`   | From a base-10^18 magnitude and a sign |
 
 Constructors that skip validation are in
@@ -641,6 +658,8 @@ the ready-made constants.
 | `x.to_string_with_separators(",")` | `"1,234,567"`       |
 | `x.to_hex_string()`                | `"0x1a2b3c"`        |
 | `x.to_binary_string()`             | `"0b110101"`        |
+| `x.to_octal_string()`              | `"0o17"`            |
+| `x.to_string_in_base(36)`          | `"zz"`              |
 | `x.to_string(line_width=20)`       | Multi-line output   |
 | `x.to_chinese()`                   | `"十五"`            |
 
@@ -657,6 +676,8 @@ var x = BInt("123456789012345678901234567890")
 print(x.to_string_with_separators())  # 123_456_789_012_345_678_901_234_567_890
 print(x.to_hex_string())              # 0x...
 ```
+
+`to_string_in_base(base)` writes any base from 2 to 36, lower case, with a `-` for a negative number and no prefix, so `BInt.from_string(text, base=base)` reads it back. `to_hex_string()`, `to_octal_string()` and `to_binary_string()` add the prefix, as Python's `hex()`, `oct()` and `bin()` do.
 
 `to_chinese()` writes the number in Chinese numerals; see
 [Chinese Numerals](#chinese-numerals) for the reading rules and the available
