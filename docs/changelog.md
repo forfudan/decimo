@@ -17,6 +17,7 @@ This is a list of changes for the Decimo package (formerly DeciMojo).
 1. `BigDecimal.from_fraction(n, d)` and `BigFloat.from_fraction(n, d)` divide two `BigInt`s and round once. `Rational.to_bigfloat()` is new (PR #410).
 1. `BigDecimal` has `to_integral_value()`, `to_integral_exact()` and `as_integer_ratio()`, which only the Python package had (PR #410).
 1. `BigInt` reads and writes text in any base from 2 to 36. `BigInt.from_string(text, base=16)` and `BigInt(text, base=16)` read what Python's `int(text, 16)` reads in ASCII, prefixes and underscores included, and base 0 takes the base from the prefix. `to_string_in_base(base)` and `to_octal_string()` are new (PR #411).
+1. `BigComplex` (short name `BComplex`) is a complex number whose two parts are `BigDecimal`s, held exactly as written. `+ - * /` round each part to 28 digits; `add()`, `subtract()` and `multiply()` are exact, and `true_divide()` takes a precision. Each part of a product or quotient is correctly rounded. It has `conjugate()`, `abs()` and `arg()`, and reads and writes text as Python's `complex` does, with `i` as well as `j`.
 
 ### 🦋 Changed in v0.17.0
 
@@ -27,6 +28,7 @@ This is a list of changes for the Decimo package (formerly DeciMojo).
 1. Large multiplications are about 1.6x faster, from about 25 000 digits, in `BigInt`, `BigUInt`, `BigDecimal` and `BigFloat`. Division and `sqrt` gain 1.2-1.45x from about 300 000 digits, and `pi()` to a million digits is 1.35x faster (PR #409).
 1. A long number times a much shorter one no longer takes the slower algorithm: 8 192 by 1 024 words is 2.4x faster (PR #409).
 1. `Rational` multiplication and division skip a `gcd` they did not need, since the result is already in lowest terms (PR #410).
+1. `BigDecimal.arctan2()` gives IEEE's answers on the x-axis, as `BigFloat.arctan2()` does: `arctan2(0, -0)` is `π` and `arctan2(-0, 1)` is `-0`. Two zeros gave `0` whatever their signs, and `arctan2(0, 1)` gave `0E-43` rather than `0`.
 
 ### 🩹 Fixed in v0.17.0
 

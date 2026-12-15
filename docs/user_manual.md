@@ -34,10 +34,11 @@ def main() raises:
 | `Decimal`    | `BigDecimal`, `BDec` | Decimals of any precision, like Python's `decimal.Decimal`                | [Part II](#part-ii--decimal-bdec)    |
 | `BigFloat`   | `BFlt`               | Binary floats of any precision, correctly rounded, like MPFR              | [Part III](#part-iii--bigfloat-bflt) |
 | `Rational`   | `Frac`               | Exact fractions, like Python's `fractions.Fraction`                       | [Part IV](#part-iv--rational-frac)   |
-| `Decimal128` | `Dec128`             | A fixed 128-bit decimal: up to 29 digits, 0 to 28 of them after the point | [Part V](#part-v--decimal128-dec128) |
+| `BigComplex` | `BComplex`           | Complex numbers with `Decimal` parts, like Python's `complex`             | [Part V](#part-v--bigcomplex-bcomplex) |
+| `Decimal128` | `Dec128`             | A fixed 128-bit decimal: up to 29 digits, 0 to 28 of them after the point | [Part VI](#part-vi--decimal128-dec128) |
 | `BigUInt`    | `BUInt`              | Non-negative integers in base 10^18; it holds the digits of a `Decimal`   | —                                    |
 
-Every type except `Rational` and `BigUInt` comes with the prelude. All examples
+Every type except `Rational`, `BigComplex` and `BigUInt` comes with the prelude. All examples
 in this manual assume it at the top of the file:
 
 ```mojo
@@ -95,7 +96,11 @@ The source is on [GitHub](https://github.com/forfudan/decimo), and the
   - [Rounding (Rational)](#rounding-rational)
   - [Closest Fraction (Rational)](#closest-fraction-rational)
   - [Conversions (Rational)](#conversions-rational)
-- [Part V — Decimal128 (`Dec128`)](#part-v--decimal128-dec128)
+- [Part V — BigComplex (`BComplex`)](#part-v--bigcomplex-bcomplex)
+  - [Construction and Text (BigComplex)](#construction-and-text-bigcomplex)
+  - [Arithmetic (BigComplex)](#arithmetic-bigcomplex)
+  - [Modulus and Angle (BigComplex)](#modulus-and-angle-bigcomplex)
+- [Part VI — Decimal128 (`Dec128`)](#part-vi--decimal128-dec128)
   - [Construction (Decimal128)](#construction-decimal128)
   - [Arithmetic and Rounding (Decimal128)](#arithmetic-and-rounding-decimal128)
   - [Mathematical Functions (Decimal128)](#mathematical-functions-decimal128)
@@ -201,7 +206,8 @@ print(Rational(1, 3) + Rational(1, 6))   # 1/2
 
 Next, read the part for the type you need: [BigInt](#part-i--bigint-bint),
 [Decimal](#part-ii--decimal-bdec), [BigFloat](#part-iii--bigfloat-bflt),
-[Rational](#part-iv--rational-frac) or [Decimal128](#part-v--decimal128-dec128).
+[Rational](#part-iv--rational-frac), [BigComplex](#part-v--bigcomplex-bcomplex)
+or [Decimal128](#part-vi--decimal128-dec128).
 
 <!-- mdbook: page file="bigint/index.md" -->
 ## Part I — BigInt (`BInt`)
@@ -1270,6 +1276,12 @@ print(Decimal("0.5").arccos(precision=30))  # 1.04719755119659774615421446109
 `y.arctan2(other=x)` is the angle of the point `(x, y)`, and `x.hypot(other=y)`
 is its distance from the origin. Pass the other value by keyword.
 
+On the x-axis the sign of a zero counts, as in IEEE `atan2`: `y = 0` gives `0`
+for a positive `x` or `+0` and `π` for a negative `x` or `-0`, and `y = -0`
+gives `-0` or `-π`. *To be in v0.17.0.* <!-- [forthcoming] --> Before, two
+zeros gave `0` whatever their signs, and `arctan2(0, 1)` gave a zero with an
+exponent, such as `0E-43`.
+
 ```mojo
 print(Decimal("1").arctan2(other=Decimal("1"), precision=30))  # π/4
 print(Decimal("3").hypot(other=Decimal("4")))                  # 5
@@ -2104,8 +2116,91 @@ print(Rational(-7, 2).reciprocal())        # -2/7
 expansion that ends, and `to_bigfloat` the bits. Everything else here is
 exact.
 
+<!-- mdbook: page file="bigcomplex/index.md" -->
+## Part V — BigComplex (`BComplex`)
+
+*To be in v0.17.0.* <!-- [forthcoming] -->
+
+A complex number whose real and imaginary parts are each a `Decimal`. The
+parts are held exactly as written, so `0.1+0.2j` is one tenth plus two tenths
+times `i`, and they round as a `Decimal` rounds.
+
+`BigComplex` is not in the prelude. Import it by name, as itself or under the
+short name `BComplex`:
+
+```mojo
+from decimo import BigComplex, BComplex
+```
+
+The two parts are the fields `real` and `imag`, as in Python.
+
+<!-- mdbook: page file="bigcomplex/construction.md" -->
+### Construction and Text (BigComplex)
+
+```mojo
+from decimo import BigComplex
+
+var z = BigComplex("1.5-2j")                    # from text
+var w = BigComplex(Decimal("0.5"), Decimal(1))  # from two parts
+var x: BigComplex = 3                           # an Int or a Decimal converts
+print(z, w, x)              # (1.5-2j) (0.5+1j) (3+0j)
+print(BigComplex("-j"))     # -1j
+print(z.real, z.imag)       # 1.5 -2
+```
+
+Text reads as Python's `complex()` reads it: `1.5`, `2j`, `1.5-2j` or
+`(1.5-2j)`, with whitespace around the number or inside the brackets but not
+between its parts. `i` may stand for `j`. Infinity and NaN are refused,
+because a `Decimal` has neither. `print()` and `String()` write the form of
+Python's `repr(complex)`, with each part as a `Decimal` prints it: `(1.50-2j)`
+where Python writes `(1.5-2j)`. The text reads back in Python and in Decimo.
+
+A zero part keeps its sign, as in Python: `-0-0j` is not written as `0j`,
+though the two are equal.
+
+<!-- mdbook: page file="bigcomplex/arithmetic.md" -->
+### Arithmetic (BigComplex)
+
+```mojo
+var z = BigComplex("1.5-2j")
+var w = BigComplex("0.5+1j")
+print(z * w)                     # (2.75+0.5j)
+print(z / w)                     # (-1-2j)
+print(BigComplex("1+1j") / 3)    # each part to 28 digits
+print(z.multiply(w))             # exact
+print(z.true_divide(w, 50))      # each part to 50 digits
+print(-z, z.conjugate())         # (-1.5+2j) (1.5+2j)
+```
+
+The operators work as `Decimal`'s do. `+`, `-`, `*` and `/` round each part
+to 28 significant digits, half to even. `add()`, `subtract()` and
+`multiply()` are exact unless given a precision, and `true_divide()` takes
+one, 28 by default. Each method also takes a rounding mode.
+
+A product or quotient is worked out exactly and then rounded once per part,
+so each part is the correctly rounded value of the true result. `==` compares
+the values of both parts. There is no `<`, since complex numbers have no
+order.
+
+<!-- mdbook: page file="bigcomplex/modulus-and-angle.md" -->
+### Modulus and Angle (BigComplex)
+
+```mojo
+var z = BigComplex("3+4j")
+print(z.abs())                   # 5
+print(BigComplex("1+1j").abs())  # 1.414213562373095048801688724
+print(BigComplex("1j").arg())    # 1.570796326794896619231321692
+print(BigComplex("-1-0j").arg()) # -3.141592653589793238462643383
+```
+
+`abs()` is the distance from zero and `arg()` the angle from the positive real
+axis, in radians from `-π` to `π`. Both return a `Decimal`, correctly
+rounded, and take a precision and a rounding mode. As in Python's
+`cmath.phase()`, the sign of a zero imaginary part decides which side of the
+negative real axis the number is on: `-1+0j` gives `π` and `-1-0j` gives `-π`.
+
 <!-- mdbook: page file="decimal128/index.md" -->
-## Part V — Decimal128 (`Dec128`)
+## Part VI — Decimal128 (`Dec128`)
 
 A decimal of fixed size, like `System.Decimal` in C# and .NET. It fits in 128
 bits and holds up to 29 digits, with 0 to 28 of them after the point. It never
@@ -2778,9 +2873,10 @@ from decimo import Decimal  # also available as BigDecimal or BDec
 from decimo import BigFloat, BFlt
 from decimo import RoundingMode
 
-# The exact fraction is exported but not in the prelude, which carries the
-# four types most programs reach for.
+# The exact fraction and the complex number are exported but not in the
+# prelude, which carries the four types most programs reach for.
 from decimo import Rational
+from decimo import BigComplex  # also available as BComplex
 
 # The MPFR-backed float is in the source but not exported, and carries no
 # promise of a stable interface. It also needs its C wrapper linked; see
@@ -2821,7 +2917,7 @@ from decimo.expression import tokenize, parse_to_rpn, evaluate_rpn
 Most of these traits come from the Mojo standard library. Three are defined
 by Decimo, in `decimo.traits`: **`Numeric`**, **`Parsable`** and
 **`Rootable`**. `BigInt`, `BigDecimal`, `BigFloat` and `Decimal128` conform to
-all three, and `Rational` to `Numeric` and `Parsable`. Mojo checks conformance
+all three, and `Rational` and `BigComplex` to `Numeric` and `Parsable`. Mojo checks conformance
 by name, so these traits have to be defined in Decimo, not in the code that
 uses them.
 
@@ -2846,8 +2942,8 @@ Each type decides what its root means. On an integer type it truncates, so
 value, the four exact types raise, while `BigFloat` and `MPF` return NaN.
 
 `Hashable` gives `hash(x)`, so a value can be a `Dict` key. `BigUInt`,
-`BigInt`, `BigDecimal`, `BigFloat`, `Rational` and `Decimal128` all conform.
-Equal values have equal hashes, even when they are stored differently: `1.0`
+`BigInt`, `BigDecimal`, `BigFloat`, `Rational`, `BigComplex` and `Decimal128`
+all conform. Equal values have equal hashes, even when they are stored differently: `1.0`
 and `1.00` hash alike, a half at 53 bits and a half at 500 bits hash alike,
 and `0` and `-0` hash alike. Different values may still share a hash, as with
 any hash; the dictionary then tells them apart with `==`.
@@ -2952,6 +3048,21 @@ generic code works at the precision of its inputs.
 | `Roundable`             | `round(x)`, `round(x, ndigits)`       |
 | `Truncable`             | `trunc(x)`                            |
 | `Writable`              | `print(x)`, `String(x)`               |
+
+#### BigComplex <!-- omit from toc -->
+
+| Trait       | What it enables                       |
+| ----------- | ------------------------------------- |
+| `Copyable`  | Value-semantic copy                   |
+| `Equatable` | `==`, `!=`                            |
+| `Hashable`  | `hash(x)`, a key in a dictionary      |
+| `Movable`   | Move semantics                        |
+| `Numeric`   | Generic code over Decimo numbers      |
+| `Parsable`  | `T.from_string(text)` in generic code |
+| `Writable`  | `print(x)`, `String(x)`               |
+
+There is no `Comparable`, since complex numbers have no order, and no
+`Absable`, since `abs()` returns a `Decimal`, not a `BigComplex`.
 
 <!-- mdbook: page file="appendix/api-tables.md" -->
 ### Appendix C — Complete API Tables
@@ -3086,6 +3197,21 @@ take a `rounding_mode`, half to even by default.
 | `a.to_integer()`, `a.to_int()`     | Truncated toward zero                         |
 | `a.to_float()`                     | The nearest double                            |
 | `a.to_bigdecimal(precision)`       | A `Decimal`, rounded once                     |
+
+#### BigComplex <!-- omit from toc -->
+
+| Operator / Method                         | Description                                      |
+| ----------------------------------------- | ------------------------------------------------ |
+| `a + b`, `a - b`, `a * b`, `a / b`        | Each part rounded to 28 digits; in-place forms   |
+| `-a`, `+a`, `a.conjugate()`               | Exact                                            |
+| `a == b`, `a != b`                        | Both parts equal in value                        |
+| `a.add(b)`, `a.subtract(b)`               | Exact, or rounded when given a precision         |
+| `a.multiply(b)`                           | Exact, or rounded when given a precision         |
+| `a.true_divide(b, precision)`             | Each part rounded once                           |
+| `a.abs(precision)`, `a.arg(precision)`    | The modulus and the angle, as a `Decimal`        |
+| `a.real`, `a.imag`                        | The two parts                                    |
+| `a.is_zero()`                             | Both parts zero                                  |
+| `BigComplex.from_string(text)`            | Python's `complex()` syntax, `i` or `j`          |
 
 <!-- mdbook: page file="appendix/internals.md" -->
 ### Appendix D — Internals

@@ -18,6 +18,7 @@
 #   bigint10    bint10 int10    → BigInt10 tests
 #   decimal128  dec128 d128     → Decimal128 tests
 #   rational    rat   frac      → Rational number tests
+#   bigcomplex  bcomplex cplx   → BigComplex tests
 #   expression  expr  eval      → Expression engine tests
 #   numerals    numeral chinese → Numeral system tests
 #   traits      numeric num     → Trait conformance tests (`Numeric`,
@@ -27,7 +28,8 @@
 #   cli                         → CLI calculator tests
 #   python      py              → Python binding tests
 #   decimo      core            → All core suites (bigdecimal+bigint+biguint+bigint10+
-#                                 bigfloat+decimal128+rational+expression+
+#                                 bigfloat+decimal128+rational+bigcomplex+
+#                                 expression+
 #                                 numerals+traits)
 #   all                         → Everything (decimo + toml + cli).
 #                                 Note: not mpf and not python -- run those
@@ -262,6 +264,7 @@ run_bigint10()    { run_mojo_suite bigint10; }
 run_bigfloat()    { run_mojo_suite bigfloat; }
 run_decimal128()  { run_mojo_suite decimal128; }
 run_rational()    { run_mojo_suite rational; }
+run_bigcomplex()  { run_mojo_suite bigcomplex; }
 run_expression()  { run_mojo_suite expression; }
 run_numerals()    { run_mojo_suite numerals; }
 run_traits()      { run_mojo_suite traits; }
@@ -517,7 +520,7 @@ run_python() {
 
 # Composite suites
 run_decimo() {
-    # One batch rather than nine sequential ones: with DECIMO_TEST_JOBS > 1 a
+    # One batch rather than ten sequential ones: with DECIMO_TEST_JOBS > 1 a
     # per-suite batch drains to a handful of stragglers before the next suite
     # can start, so the pool sits half idle. Sequentially this is the same
     # ordering as before, since the directories are listed in the same order.
@@ -529,6 +532,7 @@ run_decimo() {
         tests/bigfloat/*.mojo \
         tests/decimal128/*.mojo \
         tests/rational/*.mojo \
+        tests/bigcomplex/*.mojo \
         tests/expression/*.mojo \
         tests/numerals/*.mojo \
         tests/traits/*.mojo
@@ -552,6 +556,7 @@ resolve() {
         bigint10|bint10|int10)    echo "run_bigint10" ;;
         decimal128|dec128|d128)   echo "run_decimal128" ;;
         rational|rat|frac)        echo "run_rational" ;;
+        bigcomplex|bcomplex|cplx) echo "run_bigcomplex" ;;
         expression|expr|eval)     echo "run_expression" ;;
         numerals|numeral|chinese) echo "run_numerals" ;;
         traits|numeric|num)      echo "run_traits" ;;
@@ -577,6 +582,7 @@ list_suites() {
     printf "  %-28s %s\n" "bigint10, bint10, int10"     "BigInt10 tests"
     printf "  %-28s %s\n" "decimal128, dec128, d128"    "Decimal128 tests"
     printf "  %-28s %s\n" "rational, rat, frac"         "Rational number tests"
+    printf "  %-28s %s\n" "bigcomplex, bcomplex, cplx" "BigComplex tests"
     printf "  %-28s %s\n" "expression, expr, eval"      "Expression engine tests"
     printf "  %-28s %s\n" "numerals, numeral, chinese"  "Numeral system tests"
     printf "  %-28s %s\n" "traits, numeric, num"        "Trait conformance tests"
@@ -585,7 +591,7 @@ list_suites() {
     printf "  %-28s %s\n" "toml"                        "TOML parser tests"
     printf "  %-28s %s\n" "cli"                         "CLI calculator tests"
     printf "  %-28s %s\n" "python, py"                  "Python binding tests"
-    printf "  %-28s %s\n" "decimo, core"                "All core suites (bdec+bint+buint+bint10+bfloat+dec128+rational+expression+numerals+traits)"
+    printf "  %-28s %s\n" "decimo, core"                "All core suites (bdec+bint+buint+bint10+bfloat+dec128+rational+bigcomplex+expression+numerals+traits)"
     printf "  %-28s %s\n" "all"                         "Everything (decimo + toml + cli); not mpf, not python"
 }
 

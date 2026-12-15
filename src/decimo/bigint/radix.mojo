@@ -72,6 +72,7 @@ from decimo.bigint.bigint import (
     _from_decimal_digits_simple,
 )
 from decimo.errors import ConversionError, ValueError
+from decimo.str import shortened
 
 comptime _DIGIT_CHARS = "0123456789abcdefghijklmnopqrstuvwxyz"
 """The digits of base 36, in order; a smaller base uses the first `base`."""
@@ -193,29 +194,6 @@ def _is_space(byte: UInt8) -> Bool:
     return byte == UInt8(ord(" ")) or (byte >= 9 and byte <= 13)
 
 
-def _shortened(text: StringSlice) -> String:
-    """Returns the text, cut to about 200 bytes for an error message.
-
-    Python cuts the text in its error the same way, so that a bad
-    megabyte-long input does not make a megabyte-long message.
-
-    Args:
-        text: The text.
-
-    Returns:
-        The text, or its first 200 bytes or so and `...`.
-    """
-    comptime LIMIT = 200
-    var bytes = text.as_bytes()
-    if len(bytes) <= LIMIT:
-        return String(text)
-    # Back up to the first byte of a character, so the cut stays UTF-8.
-    var end = LIMIT
-    while end > 0 and (bytes[end] & 0xC0) == 0x80:
-        end -= 1
-    return String(text[byte=0:end]) + "..."
-
-
 # ===----------------------------------------------------------------------=== #
 # Text to BigInt
 # ===----------------------------------------------------------------------=== #
@@ -335,7 +313,7 @@ def parse(text: StringSlice, base: Int) raises -> BigInt:
             function=FUNCTION,
             message=(
                 '"'
-                + _shortened(text)
+                + shortened(text)
                 + '" is not an integer in base '
                 + String(base)
                 + ". "

@@ -1765,18 +1765,21 @@ def arctan2(y: BigDecimal, x: BigDecimal, precision: Int) raises -> BigDecimal:
         precision: The number of significant digits for the result.
 
     Returns:
-        The angle in radians, in the range `(-π, π]`. It is the quadrant the
-        two signs put the point in, which `arctan(y / x)` on its own cannot
-        tell: that quotient loses the signs.
+        The angle in radians, in the range `[-π, π]`, with `-π` only for a
+        `y` of `-0`. It is the quadrant the two signs put the point in,
+        which `arctan(y / x)` on its own cannot tell: that quotient loses
+        the signs.
 
     Raises:
         Error: Propagated from underlying arithmetic operations.
 
     Notes:
 
-    `arctan2(0, 0)` is zero. The pair carries no angle at all, and zero is
-    what `math.atan2` answers; decimo has no signed zero to distinguish the
-    four answers CPython gives there.
+    On the x-axis, two zeros included, the answer is the one IEEE `atan2`
+    and `BigFloat.arctan2()` give: `±0` when `x` is positive or `+0`, and
+    `±π` when it is negative or `-0`, with the sign of `y`. That puts
+    `-0+0j` on the far side of the branch cut along the negative axis, as
+    Python's `cmath.phase()` does.
     """
     comptime BUFFER_DIGITS = 12  # guard digits, not a word width
     var working_precision = precision + BUFFER_DIGITS
@@ -1786,9 +1789,16 @@ def arctan2(y: BigDecimal, x: BigDecimal, precision: Int) raises -> BigDecimal:
     )
 
     var result: BigDecimal
-    if x.is_zero():
-        if y.is_zero():
-            return BigDecimal.zero()
+    if y.is_zero():
+        # On the x-axis the answer is known: a zero or a half turn, with the
+        # sign of `y`. The zero is a plain `0`, not the one the kernel would
+        # leave at its working exponent.
+        if not x.sign:
+            return BigDecimal(BigUInt(), 0, y.sign)
+        result = bigdecimal_constants.pi(precision=working_precision)
+        if y.sign:
+            result = -result
+    elif x.is_zero():
         # On the y-axis the angle is a right angle either way.
         result = bigdecimal_constants.pi(
             precision=working_precision

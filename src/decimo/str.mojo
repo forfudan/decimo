@@ -55,6 +55,29 @@ def ljust(s: String, width: Int, fillchar: String = " ") -> String:
     return s + fillchar * (width - n)
 
 
+def shortened(text: StringSlice) -> String:
+    """Returns the text, cut to about 200 bytes for an error message.
+
+    Python cuts the text in its error the same way, so that a bad
+    megabyte-long input does not make a megabyte-long message.
+
+    Args:
+        text: The text.
+
+    Returns:
+        The text, or its first 200 bytes or so and `...`.
+    """
+    comptime LIMIT = 200
+    var bytes = text.as_bytes()
+    if len(bytes) <= LIMIT:
+        return String(text)
+    # Back up to the first byte of a character, so the cut stays UTF-8.
+    var end = LIMIT
+    while end > 0 and (bytes[end] & 0xC0) == 0x80:
+        end -= 1
+    return String(text[byte=0:end]) + "..."
+
+
 # ============================================================================
 # Cold raise helpers for parse_numeric_string()
 #
