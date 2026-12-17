@@ -53,7 +53,7 @@ This is a list of changes for the Decimo package (formerly DeciMojo).
 
 ### 💥 Breaking in v0.17.0
 
-1. Decimo requires Mojo v1.3.0 (`>=1.3.0,<1.4.0`). The CLI needs `argmojo` v0.11.0.
+1. Decimo requires Mojo v1.3.0 (`>=1.3.0,<1.4.0`). The CLI needs `argmojo` v0.11.0 (PR #413).
 1. `BigFloat.zero(precision, sign)` requires the precision. `BigFloat.zero()` without arguments gives 53 bits (PR #391).
 
 ## 20261024 (v0.16.0)
