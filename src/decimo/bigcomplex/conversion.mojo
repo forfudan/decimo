@@ -141,7 +141,7 @@ def _real_number(bytes: Span[UInt8, _], start: Int, end: Int) -> String:
     return String(unsafe_from_utf8=out)
 
 
-def parse(text: StringSlice) raises -> BigComplex:
+def parse(text: StringSpan) raises -> BigComplex:
     """Reads a complex number with the syntax of Python's `complex()`.
 
     The text is split at the sign that starts the imaginary part: the last

@@ -154,9 +154,9 @@ def _field_samples() -> List[UInt64]:
         modulus - 1,
         modulus,
         modulus + 1,
-        UInt64.MAX - 0xFFFF_FFFF,
-        UInt64.MAX - 1,
-        UInt64.MAX,
+        UInt64.max - 0xFFFF_FFFF,
+        UInt64.max - 1,
+        UInt64.max,
     ]
     var state = UInt64(0x9E3779B97F4A7C15)
     for _ in range(40):
@@ -233,18 +233,18 @@ def _transform_input(length: Int, seed: UInt64, pattern: Int) -> List[UInt64]:
     var values = List[UInt64](capacity=length)
     for i in range(length):
         if pattern == 1:
-            values.append(UInt64.MAX)
+            values.append(UInt64.max)
             continue
         if pattern == 2:
             values.append(bigint_ntt.NTT_PRIME - 1)
             continue
         if pattern == 3:
-            values.append(UInt64.MAX if i & 1 == 0 else UInt64(0))
+            values.append(UInt64.max if i & 1 == 0 else UInt64(0))
             continue
         state = state * 6364136223846793005 + 1442695040888963407
         var pick = (state >> 60) % 8
         if pick == 0:
-            values.append(UInt64.MAX)
+            values.append(UInt64.max)
         elif pick == 1:
             values.append(bigint_ntt.NTT_PRIME)
         elif pick == 2:

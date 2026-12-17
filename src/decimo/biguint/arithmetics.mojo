@@ -52,7 +52,7 @@ holds `SCHOOLBOOK_MAX_COLUMN` of them. The kernel asserts it.
 """
 
 comptime SCHOOLBOOK_MAX_COLUMN = Int(
-    UInt128.MAX // (UInt128(BigUInt.BASE_MAX) * UInt128(BigUInt.BASE_MAX))
+    UInt128.max // (UInt128(BigUInt.BASE_MAX) * UInt128(BigUInt.BASE_MAX))
 )
 """The longest column the schoolbook accumulator can sum without overflow.
 

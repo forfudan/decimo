@@ -70,7 +70,7 @@ def _compare_leading_bit(
         )
 
     if exponent1 > exponent2:
-        if exponent2 < 0 and exponent1 > Int.MAX + exponent2:
+        if exponent2 < 0 and exponent1 > Int.max + exponent2:
             return Int8(1)
         var gap = exponent1 - exponent2
         var deficit = room2 - room1
@@ -78,7 +78,7 @@ def _compare_leading_bit(
             Int8(-1) if gap < deficit else Int8(0)
         )
 
-    if exponent1 < 0 and exponent2 > Int.MAX + exponent1:
+    if exponent1 < 0 and exponent2 > Int.max + exponent1:
         return Int8(-1)
     var gap = exponent2 - exponent1
     var deficit = room1 - room2

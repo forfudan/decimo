@@ -251,13 +251,13 @@ def test_an_exponent_near_the_ends_of_int_does_not_overflow() raises:
     """
     var huge = BigFloat(
         significand=BigInt.one() << 52,
-        exponent=Int.MAX - 60,
+        exponent=Int.max - 60,
         precision=53,
         sign=False,
     )
     var tiny = BigFloat(
         significand=BigInt.one() << 52,
-        exponent=Int.MIN + 60,
+        exponent=Int.min + 60,
         precision=53,
         sign=False,
     )
@@ -274,7 +274,7 @@ def test_an_exponent_near_the_ends_of_int_does_not_overflow() raises:
     # A precision difference cannot bridge a gap that wide.
     var wide = BigFloat(
         significand=BigInt.one() << 999,
-        exponent=Int.MIN + 60,
+        exponent=Int.min + 60,
         precision=1000,
         sign=False,
     )

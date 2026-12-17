@@ -1182,7 +1182,7 @@ def udiv_u256_by_u128(n: UInt256, d: UInt128) -> Tuple[UInt256, UInt128]:
     """
     debug_assert(d != UInt128(0), "udiv_u256_by_u128: divisor must be non-zero")
 
-    if d <= UInt128(UInt64.MAX):
+    if d <= UInt128(UInt64.max):
         var narrow = udiv_u256_by_u64(n, UInt64(d))
         return (narrow[0], UInt128(narrow[1]))
     if n < UInt256(d):
@@ -1223,8 +1223,8 @@ def udiv_u256_by_u128(n: UInt256, d: UInt128) -> Tuple[UInt256, UInt128]:
             words[index + 1]
         )
         var trial = top // divisor_high
-        if trial > UInt128(UInt64.MAX):
-            trial = UInt128(UInt64.MAX)
+        if trial > UInt128(UInt64.max):
+            trial = UInt128(UInt64.max)
 
         # Normalizing the divisor bounds the overshoot at two.
         var product = UInt256(trial) * UInt256(divisor)

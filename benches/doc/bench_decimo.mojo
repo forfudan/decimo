@@ -32,7 +32,7 @@ def format_number(value: Float64) -> String:
     var fraction = scaled % 1000
     var fraction_text = String(fraction)
     while fraction_text.byte_length() < 3:
-        fraction_text = "0" + fraction_text
+        fraction_text = String("0", fraction_text)
     return String(whole) + "." + fraction_text
 
 

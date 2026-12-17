@@ -39,7 +39,7 @@ def test_to_int_large_values() raises:
 
     # Int.MIN = -9_223_372_036_854_775_808
     var min_val = BigInt("-9223372036854775808")
-    testing.assert_equal(Int(min_val), Int.MIN)
+    testing.assert_equal(Int(min_val), Int.min)
 
 
 def test_to_int_overflow() raises:
@@ -77,14 +77,14 @@ def test_to_int_overflow() raises:
 def test_from_int_edge_cases() raises:
     """Test from_int with Int.MIN, Int.MAX, and other edge values."""
     # Int.MAX via from_int path
-    var max_val = BigInt(Int.MAX)
+    var max_val = BigInt(Int.max)
     testing.assert_equal(String(max_val), "9223372036854775807")
-    testing.assert_equal(Int(max_val), Int.MAX)
+    testing.assert_equal(Int(max_val), Int.max)
 
     # Int.MIN via from_int path — the critical edge case
-    var min_val = BigInt(Int.MIN)
+    var min_val = BigInt(Int.min)
     testing.assert_equal(String(min_val), "-9223372036854775808")
-    testing.assert_equal(Int(min_val), Int.MIN)
+    testing.assert_equal(Int(min_val), Int.min)
 
     # -1 via from_int
     var neg_one = BigInt(-1)
@@ -142,7 +142,7 @@ def test_from_integral_scalar() raises:
     testing.assert_equal(String(u128_large), "80554649779790687400")
 
     # UInt128.MAX = 340282366920938463463374607431768211455
-    var u128_max = BigInt(UInt128.MAX)
+    var u128_max = BigInt(UInt128.max)
     testing.assert_equal(
         String(u128_max), "340282366920938463463374607431768211455"
     )
@@ -155,13 +155,13 @@ def test_from_integral_scalar() raises:
     testing.assert_equal(String(i128_neg), "-80554649779790687400")
 
     # Int128.MIN = -170141183460469231731687303715884105728
-    var i128_min = BigInt(Int128.MIN)
+    var i128_min = BigInt(Int128.min)
     testing.assert_equal(
         String(i128_min), "-170141183460469231731687303715884105728"
     )
 
     # Int128.MAX = 170141183460469231731687303715884105727
-    var i128_max = BigInt(Int128.MAX)
+    var i128_max = BigInt(Int128.max)
     testing.assert_equal(
         String(i128_max), "170141183460469231731687303715884105727"
     )
@@ -191,14 +191,14 @@ def test_from_integral_scalar() raises:
     )
 
     # Int256.MIN
-    var i256_min = BigInt(Int256.MIN)
+    var i256_min = BigInt(Int256.min)
     testing.assert_equal(
         String(i256_min),
         "-57896044618658097711785492504343953926634992332820282019728792003956564819968",
     )
 
     # Int256.MAX
-    var i256_max = BigInt(Int256.MAX)
+    var i256_max = BigInt(Int256.max)
     testing.assert_equal(
         String(i256_max),
         "57896044618658097711785492504343953926634992332820282019728792003956564819967",

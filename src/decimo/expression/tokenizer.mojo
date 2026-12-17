@@ -293,7 +293,7 @@ def tokenize(
             column position included in the message).
     """
     var tokens = List[Token]()
-    var expr_bytes = StringSlice(expr).as_bytes()
+    var expr_bytes = StringSpan(expr).as_bytes()
     var n = len(expr_bytes)
     var ptr = expr_bytes.unsafe_ptr()
     var i = 0

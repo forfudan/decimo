@@ -784,9 +784,9 @@ struct TOMLParser:
     def _parse_float(self, val_str: String) raises -> TOMLValue:
         """Parse a float string, handling inf/nan."""
         if val_str == "inf" or val_str == "+inf":
-            return TOMLValue(Float64.MAX)
+            return TOMLValue(Float64.max)
         elif val_str == "-inf":
-            return TOMLValue(-Float64.MAX)
+            return TOMLValue(-Float64.max)
         elif val_str == "nan" or val_str == "+nan" or val_str == "-nan":
             return TOMLValue(atof("nan"))
         return TOMLValue(atof(val_str))
@@ -811,7 +811,7 @@ struct TOMLParser:
             elif token.value == "false":
                 return TOMLValue(False)
             elif token.value == "inf":
-                return TOMLValue(Float64.MAX)
+                return TOMLValue(Float64.max)
             elif token.value == "nan":
                 return TOMLValue(atof("nan"))
             # Bare key used as a value — treat as string

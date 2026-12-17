@@ -538,18 +538,18 @@ def test_from_integral_scalar_widths() raises:
         String(Decimal128.from_integral_scalar(Int8(-123))), "-123"
     )
     testing.assert_equal(
-        String(Decimal128.from_integral_scalar(Int8.MIN)), "-128"
+        String(Decimal128.from_integral_scalar(Int8.min)), "-128"
     )
     testing.assert_equal(
-        String(Decimal128.from_integral_scalar(UInt8.MAX)), "255"
+        String(Decimal128.from_integral_scalar(UInt8.max)), "255"
     )
     testing.assert_equal(String(Decimal128.from_integral_scalar(Int32(0))), "0")
     testing.assert_equal(
-        String(Decimal128.from_integral_scalar(Int64.MIN)),
+        String(Decimal128.from_integral_scalar(Int64.min)),
         "-9223372036854775808",
     )
     testing.assert_equal(
-        String(Decimal128.from_integral_scalar(UInt64.MAX)),
+        String(Decimal128.from_integral_scalar(UInt64.max)),
         "18446744073709551615",
     )
 
@@ -584,7 +584,7 @@ def test_from_integral_scalar_wide_types() raises:
         )
     # Int256.MIN has no positive counterpart; it must be rejected, not negated.
     with testing.assert_raises():
-        var _c = Decimal128.from_integral_scalar(Int256.MIN)
+        var _c = Decimal128.from_integral_scalar(Int256.min)
 
 
 def test_from_float_scalar_narrower_types() raises:
@@ -748,13 +748,13 @@ def test_init_from_integral_scalar() raises:
     """`Dec128(x)` takes any integral scalar."""
     testing.assert_equal(String(Dec128(Int64(-5))), "-5")
     testing.assert_equal(String(Dec128(UInt8(255))), "255")
-    testing.assert_equal(String(Dec128(UInt64.MAX)), "18446744073709551615")
+    testing.assert_equal(String(Dec128(UInt64.max)), "18446744073709551615")
     testing.assert_equal(
         String(Dec128(Int128(-12345678901234567890123))),
         "-12345678901234567890123",
     )
     with testing.assert_raises():
-        _ = Dec128(Int128.MAX)
+        _ = Dec128(Int128.max)
 
 
 def main() raises:

@@ -83,7 +83,7 @@ def _largest_magnitude(precision: Int, negative: Bool) raises -> BigFloat:
     """
     return BigFloat(
         significand=(BigInt.one() << precision) - BigInt.one(),
-        exponent=Int.MAX,
+        exponent=Int.max,
         precision=precision,
         sign=negative,
     )
@@ -112,7 +112,7 @@ def _smallest_magnitude(precision: Int, negative: Bool) raises -> BigFloat:
     """
     return BigFloat(
         significand=BigInt.one() << (precision - 1),
-        exponent=Int.MIN,
+        exponent=Int.min,
         precision=precision,
         sign=negative,
     )
@@ -193,11 +193,11 @@ def _neighbour(x: BigFloat, precision: Int, upwards: Bool) raises -> BigFloat:
     # of the sum are bounded by `MAX_PRECISION`, so the difference cannot
     # wrap; the sum can, and where it does the answer is an end of the range.
     var adjust = x.precision - precision
-    if adjust > 0 and x.exponent > Int.MAX - adjust:
+    if adjust > 0 and x.exponent > Int.max - adjust:
         if outward:
             return BigFloat.infinity(precision, x.sign)
         return _largest_magnitude(precision, x.sign)
-    if adjust < 0 and x.exponent < Int.MIN - adjust:
+    if adjust < 0 and x.exponent < Int.min - adjust:
         if outward:
             return _smallest_magnitude(precision, x.sign)
         return BigFloat.zero(precision, x.sign)
@@ -216,7 +216,7 @@ def _neighbour(x: BigFloat, precision: Int, upwards: Bool) raises -> BigFloat:
     if outward:
         magnitude = magnitude + BigInt.one()
         if magnitude.bit_length() > precision:
-            if exponent == Int.MAX:
+            if exponent == Int.max:
                 # The largest magnitude there is: an infinity is what is next.
                 return BigFloat.infinity(precision, x.sign)
             magnitude = magnitude >> 1
@@ -225,7 +225,7 @@ def _neighbour(x: BigFloat, precision: Int, upwards: Bool) raises -> BigFloat:
         # The truncation is `x` itself, so a unit comes off it.
         if trailing_zeros(magnitude) == precision - 1:
             # A power of two, so the step below it is half the step above.
-            if exponent == Int.MIN:
+            if exponent == Int.min:
                 # The smallest magnitude there is: zero is what is next.
                 return BigFloat.zero(precision, x.sign)
             magnitude = (magnitude << 1) - BigInt.one()

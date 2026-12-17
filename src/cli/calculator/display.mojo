@@ -30,7 +30,7 @@ in an expression.  Modelled after ArgMojo's colour system.
 """
 
 from std.sys import stderr
-from std.sys.defines import MOJO_VERSION
+from std.sys.defines import mojo_version
 
 from decimo import DECIMO_VERSION_TAG
 
@@ -214,11 +214,11 @@ def format_about(use_color: Bool = True) -> String:
         + "  Mojo          "
         + reset
         + "v"
-        + String(MOJO_VERSION.major)
+        + String(mojo_version.major)
         + "."
-        + String(MOJO_VERSION.minor)
+        + String(mojo_version.minor)
         + "."
-        + String(MOJO_VERSION.patch)
+        + String(mojo_version.patch)
         + "\n"
         + label_color
         + "  GitHub        "

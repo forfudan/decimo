@@ -172,7 +172,7 @@ def permutation(x: BigInt, k: Int) raises -> BigInt:
             message="Permutation k is too large to compute (must be <= 10^6).",
             function="permutation()",
         )
-    if x > BigInt(Int.MAX):
+    if x > BigInt(Int.max):
         raise ValueError(
             message=(
                 "Permutation n is too large to compute (must be <= 2^63 - 1)."
@@ -224,7 +224,7 @@ def binomial(x: BigInt, k: Int) raises -> BigInt:
             message="Binomial coefficient is not defined for a negative k.",
             function="binomial()",
         )
-    if x > BigInt(Int.MAX):
+    if x > BigInt(Int.max):
         raise ValueError(
             message=(
                 "Binomial coefficient n is too large to compute (must be <="

@@ -242,8 +242,7 @@ def expand_value(s: String) raises -> String:
         "{12345,3}"     → "123451234512345".
     """
     # Fast path: no braces means no pattern
-    var brace_pos = s.find("{")
-    if brace_pos == -1:
+    if not s.find("{"):
         return s
 
     var result = String()
@@ -255,12 +254,13 @@ def expand_value(s: String) raises -> String:
         var ch = chr(Int(s_bytes[i]))
         if ch == "{":
             # Find closing brace
-            var close = s.find("}", i)
-            if close == -1:
+            var found = s.find("}", i)
+            if not found:
                 # No closing brace, treat as literal
                 result += ch
                 i += 1
                 continue
+            var close = found.value()
 
             # Extract inner content between braces
             var inner = String(s[byte = i + 1 : close])

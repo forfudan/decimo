@@ -303,12 +303,12 @@ def _added(left: Int, right: Int) raises -> Int:
     -- that is the point of the pairing -- but the pieces are not, and a
     wrapped sum would answer a plausible wrong number instead of refusing.
     """
-    if right > 0 and left > Int.MAX - right:
+    if right > 0 and left > Int.max - right:
         raise OverflowError(
             message="This exponent is above what an Int holds.",
             function="the decimal conversion",
         )
-    if right < 0 and left < Int.MIN - right:
+    if right < 0 and left < Int.min - right:
         raise OverflowError(
             message="This exponent is below what an Int holds.",
             function="the decimal conversion",
@@ -400,12 +400,12 @@ def _dropped(mut value: BigInt, width: Int) -> Int:
     return excess
 
 
-def _where_the_rest_sits(rest: BigInt, guard: Int) raises -> Int:
+def _where_the_rest_sits(rest: BigInt, guards: Int) raises -> Int:
     """Where a fraction sits against the boundaries that decide a rounding.
 
     Args:
         rest: The fraction, in units of `2^-guard`, so below `2^guard`.
-        guard: The fractional bits it is written in.
+        guards: The fractional bits it is written in.
 
     Returns:
         `_UNREADABLE` when the fraction is within `_FIXED_POINT_SLACK` of
@@ -419,20 +419,20 @@ def _where_the_rest_sits(rest: BigInt, guard: Int) raises -> Int:
     Notes:
 
     Bit lengths, not comparisons with the half and the unit, because those
-    two would have to be built -- `guard` bits of each -- and the lengths say
+    two would have to be built -- `guards` bits of each -- and the lengths say
     the same thing. A fraction below `2^guard` reaches the half exactly when
-    its length is `guard`, and it reaches the unit when the slack added to it
+    its length is `guards`, and it reaches the unit when the slack added to it
     does.
     """
     var slack = BigInt(_FIXED_POINT_SLACK)
     if rest < slack:
         return _UNREADABLE
     var raised = rest + slack
-    if raised.bit_length() > guard:
+    if raised.bit_length() > guards:
         return _UNREADABLE
-    if raised.bit_length() == guard and (rest - slack).bit_length() < guard:
+    if raised.bit_length() == guards and (rest - slack).bit_length() < guards:
         return _UNREADABLE
-    return _ABOVE_HALF if rest.bit_length() == guard else _BELOW_HALF
+    return _ABOVE_HALF if rest.bit_length() == guards else _BELOW_HALF
 
 
 def _scaled_to_fixed_point(
@@ -440,7 +440,7 @@ def _scaled_to_fixed_point(
     binary_exponent: Int,
     decimal_shift: Int,
     integer_bits: Int,
-    guard: Int,
+    guards: Int,
 ) raises -> BigInt:
     """`significand * 2^binary_exponent * 10^decimal_shift` in fixed point.
 
@@ -450,7 +450,7 @@ def _scaled_to_fixed_point(
         decimal_shift: The power of ten to scale it by, either sign.
         integer_bits: An upper bound on the bits the answer's whole part
             takes.
-        guard: The fractional bits to keep below it.
+        guards: The fractional bits to keep below it.
 
     Returns:
         The value in units of `2^-guard`, within `_FIXED_POINT_SLACK` of
@@ -477,15 +477,15 @@ def _scaled_to_fixed_point(
     exactly: the one truncation cannot reach the unit below, because the
     overshoot it would have to cancel is a fraction of one.
     """
-    var width = integer_bits + guard + 8
+    var width = integer_bits + guards + 8
     if decimal_shift >= 0:
         var power = _five_power_truncated(decimal_shift, width)
         var scaled = significand * power[0]
         var exponent = _added(_added(binary_exponent, decimal_shift), power[1])
-        return _placed(scaled, _added(exponent, guard))
+        return _placed(scaled, _added(exponent, guards))
     var power = _five_power_truncated(-decimal_shift, width)
     var exponent = _added(_added(binary_exponent, decimal_shift), -power[1])
-    var place = _added(exponent, guard)
+    var place = _added(exponent, guards)
     if place >= 0:
         return _placed(significand, place).truncate_divide(power[0])
     return significand.truncate_divide(_placed(power[0], -place))
@@ -537,14 +537,14 @@ sooner: measured crossovers of about 300, 290, 300 and 1700 against the 261,
 
 
 def _power_is_worth_building(
-    decimal_exponent: Int, precision: Int, guard: Int
+    decimal_exponent: Int, precision: Int, guards: Int
 ) raises -> Bool:
     """Whether the whole power of ten is the quicker way to the answer.
 
     Args:
         decimal_exponent: The power of ten, never nought.
         precision: The bits the answer keeps.
-        guard: The fractional bits the scaling is working in, which is what
+        guards: The fractional bits the scaling is working in, which is what
             makes the answer change as a Ziv loop widens.
 
     Returns:
@@ -566,13 +566,13 @@ def _power_is_worth_building(
     worst case by what the whole power costs -- which is what this conversion
     used to cost for everything.
     """
-    if decimal_exponent == Int.MIN:
+    if decimal_exponent == Int.min:
         return False
     var reach = decimal_exponent if decimal_exponent > 0 else -decimal_exponent
     var limit = _POWER_LIMIT_UP if decimal_exponent > 0 else _POWER_LIMIT_DOWN
-    if precision // 2 > Int.MAX - limit - guard:
+    if precision // 2 > Int.max - limit - guards:
         return True
-    return reach <= limit + precision // 2 + guard
+    return reach <= limit + precision // 2 + guards
 
 
 def _floor_log2_of_power_of_ten(exponent: Int) raises -> Int:
@@ -603,7 +603,7 @@ def _floor_log2_of_power_of_ten(exponent: Int) raises -> Int:
     var numerator = ((BigInt(222930820) << 32) + BigInt(3167860911)) << 32
     numerator += BigInt(3834822512)
     var leading = (BigInt(exponent) * numerator) >> 90
-    if leading > BigInt(Int.MAX) or leading < BigInt(Int.MIN):
+    if leading > BigInt(Int.max) or leading < BigInt(Int.min):
         raise OverflowError(
             message=(
                 "This power of ten is past the exponents a binary float holds."
@@ -688,32 +688,32 @@ def _from_decimal_by_scaling(
     var place = _added(
         bits - precision, _floor_log2_of_power_of_ten(decimal_exponent)
     )
-    var guard = _INITIAL_GUARD
+    var guards = _INITIAL_GUARD
     var kept: BigInt
     var reaches_half: Bool
     var passes_half: Bool
     while True:
-        if _power_is_worth_building(decimal_exponent, limited, guard):
+        if _power_is_worth_building(decimal_exponent, limited, guards):
             return _from_decimal_exactly(
                 magnitude, decimal_exponent, precision, negative, rounding_mode
             )
         var scaled = _scaled_to_fixed_point(
-            magnitude, -place, decimal_exponent, precision + 2, guard
+            magnitude, -place, decimal_exponent, precision + 2, guards
         )
-        var whole = scaled >> guard
-        var rest = scaled - (whole << guard)
+        var whole = scaled >> guards
+        var rest = scaled - (whole << guards)
         var length = whole.bit_length()
         if length != precision:
             # The place was out by exactly what the bit length says, and the
             # estimate is never out by more than a bit or two.
             place = _added(place, length - precision)
-            guard = _INITIAL_GUARD
+            guards = _INITIAL_GUARD
             continue
         # The value sits on no boundary, so something is always dropped and
         # which side of the half it falls is the only question.
-        var sits = _where_the_rest_sits(rest, guard)
+        var sits = _where_the_rest_sits(rest, guards)
         if sits == _UNREADABLE:
-            guard += guard
+            guards += guards
             continue
         reaches_half = sits == _ABOVE_HALF
         passes_half = True
@@ -835,7 +835,7 @@ def _boundary_kind(
             return _NEITHER
     var twos = trailing_zeros(significand)
     var place = _added(binary_exponent, decimal_shift)
-    if place > Int.MAX - twos:
+    if place > Int.max - twos:
         return _WHOLE
     place += twos
     if place >= 0:
@@ -863,14 +863,14 @@ def _exact_expansion_bits(bits: Int, binary_exponent: Int) -> Int:
     per power, which is the bound used here.
     """
     if binary_exponent >= 0:
-        if binary_exponent > Int.MAX - bits:
-            return Int.MAX
+        if binary_exponent > Int.max - bits:
+            return Int.max
         return bits + binary_exponent
-    if binary_exponent == Int.MIN:
-        return Int.MAX
+    if binary_exponent == Int.min:
+        return Int.max
     var fives = -binary_exponent
-    if fives > (Int.MAX - bits) // 3:
-        return Int.MAX
+    if fives > (Int.max - bits) // 3:
+        return Int.max
     return bits + 3 * fives
 
 
@@ -977,25 +977,25 @@ def to_rounded_bigdecimal(
     # would be a step past `Int.MAX`. Taking the step back costs nothing: the
     # estimate is allowed to be out by one and the digit count corrects it.
     var top = bits + binary_exponent
-    if binary_exponent > Int.MAX - bits:
-        top = Int.MAX
+    if binary_exponent > Int.max - bits:
+        top = Int.max
     var shift = _added(digits - 1, -_floor_log10_of_power_of_two(top))
     var kind = _boundary_kind(significand, binary_exponent, shift)
-    var guard = _INITIAL_GUARD
+    var guards = _INITIAL_GUARD
     var coefficient: BigUInt
     var odd: Bool
     var reaches_half: Bool
     var passes_half: Bool
     while True:
-        if expansion // _EXPANSION_MARGIN <= integer_bits + guard + 8:
+        if expansion // _EXPANSION_MARGIN <= integer_bits + guards + 8:
             return _rounded_from_exact(
                 significand, binary_exponent, negative, digits, rounding_mode
             )
         var scaled = _scaled_to_fixed_point(
-            significand, binary_exponent, shift, integer_bits, guard
+            significand, binary_exponent, shift, integer_bits, guards
         )
-        var whole = scaled >> guard
-        var rest = scaled - (whole << guard)
+        var whole = scaled >> guards
+        var rest = scaled - (whole << guards)
         if kind == _WHOLE:
             # The scaling lands on a whole number of guard units exactly, so
             # the whole part is what it says and nothing is dropped.
@@ -1007,11 +1007,11 @@ def to_rounded_bigdecimal(
             reaches_half = True
             passes_half = False
         else:
-            var sits = _where_the_rest_sits(rest, guard)
+            var sits = _where_the_rest_sits(rest, guards)
             if sits == _UNREADABLE:
                 # The value is on neither boundary, so a wider guard puts the
                 # truncation out of the way.
-                guard += guard
+                guards += guards
                 continue
             reaches_half = sits == _ABOVE_HALF
             passes_half = True
@@ -1021,7 +1021,7 @@ def to_rounded_bigdecimal(
         var count = 0 if whole.is_zero() else decimals.number_of_digits()
         if count != digits:
             shift = _added(shift, digits - count)
-            guard = _INITIAL_GUARD
+            guards = _INITIAL_GUARD
             kind = _boundary_kind(significand, binary_exponent, shift)
             continue
         coefficient = decimals^

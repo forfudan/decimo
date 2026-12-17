@@ -195,18 +195,18 @@ def test_the_scans_at_the_largest_index() raises:
     that `-1` -- whose every bit is set -- had no set bit at `Int.MAX`.
     """
     assert_equal(
-        bit_scan1(BigInt("-1"), Int.MAX), Int.MAX, "every bit of -1 is set"
+        bit_scan1(BigInt("-1"), Int.max), Int.max, "every bit of -1 is set"
     )
     assert_equal(
-        bit_scan0(BigInt("255"), Int.MAX),
-        Int.MAX,
+        bit_scan0(BigInt("255"), Int.max),
+        Int.max,
         "every bit above 255 is clear",
     )
     assert_equal(
-        bit_scan1(BigInt("255"), Int.MAX), -1, "255 has no set bit up there"
+        bit_scan1(BigInt("255"), Int.max), -1, "255 has no set bit up there"
     )
     assert_equal(
-        bit_scan0(BigInt("-1"), Int.MAX), -1, "-1 has no clear bit anywhere"
+        bit_scan0(BigInt("-1"), Int.max), -1, "-1 has no clear bit anywhere"
     )
 
 

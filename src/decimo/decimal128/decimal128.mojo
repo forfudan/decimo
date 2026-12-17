@@ -698,7 +698,7 @@ struct Decimal128(
     @staticmethod
     @no_inline
     def _raise_from_string_invalid_char(
-        code: UInt8, value: StringSlice
+        code: UInt8, value: StringSpan
     ) raises -> None:
         # Non-ASCII bytes (>127) carry the raw byte hex + original input so
         # users can diagnose UTF-8 encoding issues. ASCII fall-through uses
@@ -752,7 +752,7 @@ struct Decimal128(
         return result
 
     @staticmethod
-    def from_string(value: StringSlice) raises -> Self:
+    def from_string(value: StringSpan) raises -> Self:
         """Initializes a Decimal128 from a string representation.
 
         Args:
@@ -780,7 +780,7 @@ struct Decimal128(
         - Underscore "_". It can appear anywhere between digits it is ignored.
         """
 
-        var value_string_slice = StringSlice(value)
+        var value_string_slice = StringSpan(value)
         var value_bytes = value_string_slice.as_bytes()
         var value_bytes_len = len(value_bytes)
 
@@ -1421,7 +1421,7 @@ struct Decimal128(
 
         if scale == 0:
             writer.write(
-                StringSlice(
+                StringSpan(
                     unsafe_from_utf8=Span(
                         unsafe_ptr=buf.unsafe_ptr().unsafe_offset(pos),
                         length=n_digits,
@@ -1441,7 +1441,7 @@ struct Decimal128(
                 p[unsafe_offset=i] = ZERO_ASCII
             writer.write("0.")
             writer.write(
-                StringSlice(
+                StringSpan(
                     unsafe_from_utf8=Span(
                         unsafe_ptr=buf.unsafe_ptr().unsafe_offset(frac_start),
                         length=scale,
@@ -1451,7 +1451,7 @@ struct Decimal128(
         else:
             var int_len = n_digits - scale
             writer.write(
-                StringSlice(
+                StringSpan(
                     unsafe_from_utf8=Span(
                         unsafe_ptr=buf.unsafe_ptr().unsafe_offset(pos),
                         length=int_len,
@@ -1460,7 +1460,7 @@ struct Decimal128(
             )
             writer.write(".")
             writer.write(
-                StringSlice(
+                StringSpan(
                     unsafe_from_utf8=Span(
                         unsafe_ptr=buf.unsafe_ptr().unsafe_offset(
                             pos + int_len
@@ -1543,13 +1543,13 @@ struct Decimal128(
         """
         var result = self.to_int128()
 
-        if result > Int128(Int64.MAX):
+        if result > Int128(Int64.max):
             raise OverflowError(
                 message="Decimal128 is too large to fit in Int64.",
                 function="Decimal128.to_int64()",
             )
 
-        if result < Int128(Int64.MIN):
+        if result < Int128(Int64.min):
             raise OverflowError(
                 message="Decimal128 is too small to fit in Int64.",
                 function="Decimal128.to_int64()",
@@ -3526,7 +3526,7 @@ def _insert_digit_separators(s: String, delimiter: String) -> String:
     if not delimiter:
         return s
 
-    var sb = StringSlice(s).as_bytes()
+    var sb = StringSpan(s).as_bytes()
     var n = len(sb)
     var ptr = sb.unsafe_ptr()
 

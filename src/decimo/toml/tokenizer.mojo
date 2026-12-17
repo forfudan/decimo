@@ -28,6 +28,28 @@ comptime LITERAL_QUOTE = "'"
 """Character for literal (single-quoted) strings."""
 
 
+def _hex_value(digits: String) -> Int:
+    """Returns the value of hexadecimal digits already checked as valid.
+
+    Args:
+        digits: The digits, `0-9`, `a-f` or `A-F`.
+
+    Returns:
+        Their value.
+    """
+    var value = 0
+    for byte in digits.as_bytes():
+        var digit = Int(byte)
+        value *= 16
+        if digit >= ord("0") and digit <= ord("9"):
+            value += digit - ord("0")
+        elif digit >= ord("a") and digit <= ord("f"):
+            value += digit - ord("a") + 10
+        else:
+            value += digit - ord("A") + 10
+    return value
+
+
 struct Token(Copyable, Movable):
     """Represents a token in the TOML document."""
 
@@ -547,17 +569,7 @@ struct Tokenizer:
                     return "\\u" + hex_str  # Invalid hex digit
                 hex_str += ch
                 self._advance()
-            var codepoint: Int = 0
-            for i in range(hex_str.byte_length()):
-                var ch = String(hex_str[byte=i])
-                codepoint *= 16
-                if ch >= "0" and ch <= "9":
-                    codepoint += ord(ch) - ord("0")
-                elif ch >= "a" and ch <= "f":
-                    codepoint += ord(ch) - ord("a") + 10
-                elif ch >= "A" and ch <= "F":
-                    codepoint += ord(ch) - ord("A") + 10
-            return chr(codepoint)
+            return chr(_hex_value(hex_str))
         elif esc == "U":
             # \UXXXXXXXX — 8-digit unicode codepoint
             var hex_str = String("")
@@ -573,17 +585,7 @@ struct Tokenizer:
                     return "\\U" + hex_str  # Invalid hex digit
                 hex_str += ch
                 self._advance()
-            var codepoint: Int = 0
-            for i in range(hex_str.byte_length()):
-                var ch = String(hex_str[byte=i])
-                codepoint *= 16
-                if ch >= "0" and ch <= "9":
-                    codepoint += ord(ch) - ord("0")
-                elif ch >= "a" and ch <= "f":
-                    codepoint += ord(ch) - ord("a") + 10
-                elif ch >= "A" and ch <= "F":
-                    codepoint += ord(ch) - ord("A") + 10
-            return chr(codepoint)
+            return chr(_hex_value(hex_str))
         else:
             # Unknown escape: keep as-is (backslash + char)
             return "\\" + esc

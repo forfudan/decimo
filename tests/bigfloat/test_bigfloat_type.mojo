@@ -212,7 +212,7 @@ def test_rounding_refuses_an_exponent_outside_int() raises:
     var raised = False
     try:
         _ = round_to_precision(
-            BigInt.one(), Int.MIN, 53, False, RoundingMode.ROUND_HALF_EVEN
+            BigInt.one(), Int.min, 53, False, RoundingMode.ROUND_HALF_EVEN
         )
     except:
         raised = True
@@ -222,7 +222,7 @@ def test_rounding_refuses_an_exponent_outside_int() raises:
     try:
         _ = round_to_precision(
             (BigInt.one() << 53) - BigInt.one(),
-            Int.MAX,
+            Int.max,
             4,
             False,
             RoundingMode.ROUND_HALF_EVEN,
@@ -233,9 +233,9 @@ def test_rounding_refuses_an_exponent_outside_int() raises:
 
     # One step inside the range, the same shapes are answers.
     var widened = round_to_precision(
-        BigInt.one(), Int.MIN + 52, 53, False, RoundingMode.ROUND_HALF_EVEN
+        BigInt.one(), Int.min + 52, 53, False, RoundingMode.ROUND_HALF_EVEN
     )
-    assert_equal(widened[1], Int.MIN, "widening down to the bottom is fine")
+    assert_equal(widened[1], Int.min, "widening down to the bottom is fine")
 
 
 def test_the_three_kinds() raises:
@@ -438,7 +438,7 @@ def test_float64_at_an_exponent_near_the_limits_of_int() raises:
     at `Int.MAX` converted to zero instead of an infinity.
     """
     var infinity = Float64(1) / Float64(0)
-    for exponent in [Int.MAX, Int.MAX - 100, 1024]:
+    for exponent in [Int.max, Int.max - 100, 1024]:
         var high = BigFloat(
             significand=BigInt.one() << 52,
             exponent=exponent,
@@ -454,7 +454,7 @@ def test_float64_at_an_exponent_near_the_limits_of_int() raises:
             "and its negation at " + String(exponent),
         )
 
-    for exponent in [Int.MIN, Int.MIN + 100, -3000]:
+    for exponent in [Int.min, Int.min + 100, -3000]:
         var low = BigFloat(
             significand=BigInt.one() << 52,
             exponent=exponent,

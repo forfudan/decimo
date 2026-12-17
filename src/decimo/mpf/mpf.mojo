@@ -769,7 +769,7 @@ struct MPF(Comparable, Movable, Rootable, Writable):
             )
         # The degree reaches MPFR as a `UInt32`. Without this bound a larger
         # `n` would wrap and quietly compute a different root.
-        if n > Int(UInt32.MAX):
+        if n > Int(UInt32.max):
             raise ValueError(
                 message="Root degree is too large.",
                 function="MPF.root()",

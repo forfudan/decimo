@@ -274,7 +274,7 @@ struct Rational(
         return Self(BigInt.from_integral_scalar(value))
 
     @staticmethod
-    def from_string(value: StringSlice) raises -> Self:
+    def from_string(value: StringSpan) raises -> Self:
         """Creates a Rational from a string representation.
 
         Two forms are accepted:
@@ -298,14 +298,15 @@ struct Rational(
             ConversionError: If the string is not one of the two forms above.
             ZeroDivisionError: If the denominator is zero.
         """
-        var separator = value.find("/")
+        var found = value.find("/")
 
-        if separator < 0:
+        if not found:
             # The whole string is the literal, and passing the same slice
             # twice is an alias the compiler will not allow, so say so once.
             return Self._from_decimal_literal(value)
 
-        if value.find("/", separator + 1) >= 0:
+        var separator = found.value()
+        if value.find("/", separator + 1):
             raise ConversionError(
                 function="Rational.from_string(value: String)",
                 message=(
@@ -335,7 +336,7 @@ struct Rational(
 
     @staticmethod
     def _from_decimal_literal(
-        value: StringSlice, *, literal: StringSlice = ""
+        value: StringSpan, *, literal: StringSpan = ""
     ) raises -> Self:
         """Reads one decimal literal exactly, as a Rational.
 

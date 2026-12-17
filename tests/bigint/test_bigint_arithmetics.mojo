@@ -783,9 +783,9 @@ struct _Rng(Movable):
         if pick == 1:
             return 1
         if pick == 2:
-            return UInt64.MAX - 1
+            return UInt64.max - 1
         if pick == 3:
-            return UInt64.MAX
+            return UInt64.max
         return self.next()
 
 
@@ -936,7 +936,7 @@ def test_bigint_carry_through_every_segment() raises:
     for n in _chain_sizes():
         var a = List[UInt64](capacity=n + 1)
         for _ in range(n):
-            a.append(UInt64.MAX)
+            a.append(UInt64.max)
         a.append(1)
         var b = _zeros(n + 1)
         b[0] = 1

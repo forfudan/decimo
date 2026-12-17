@@ -221,10 +221,10 @@ def _pi_computed(width: Int) raises -> BigFloat:
     # Only the leading `scale` bits of either operand outlive the division,
     # and the splitting hands back far more than that. Shifting both by the
     # same amount leaves the ratio alone to within a relative `2^-guard`.
-    var guard = scale + 64
+    var guards = scale + 64
     var shared = min(numerator.bit_length(), denominator.bit_length())
-    if shared > guard:
-        var shift = shared - guard
+    if shared > guards:
+        var shift = shared - guards
         numerator = numerator >> shift
         denominator = denominator >> shift
 

@@ -18,7 +18,7 @@ conformance is for.
 """
 
 from std import testing
-from std.hash.hasher import default_hasher
+from std.hash import DefaultHasher
 
 from decimo.bigcomplex.bigcomplex import BigComplex
 from decimo.bigdecimal.bigdecimal import BigDecimal
@@ -31,12 +31,12 @@ from decimo.rational.rational import Rational
 
 def _hash_of[T: Hashable](value: T) -> UInt64:
     """Returns the hash of `value`, naming no concrete type."""
-    var hasher = default_hasher()
+    var hasher = DefaultHasher()
     value.__hash__(hasher)
     return hasher.finish()
 
 
-def _assert_same_hash[T: Hashable](a: T, b: T, message: StringSlice) raises:
+def _assert_same_hash[T: Hashable](a: T, b: T, message: StringSpan) raises:
     """Asserts that two values the type calls equal hash alike."""
     testing.assert_equal(_hash_of(a), _hash_of(b), String(message))
 

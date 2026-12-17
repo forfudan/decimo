@@ -88,10 +88,10 @@ def _modes() -> List[RoundingMode]:
 
 
 def _parse(
-    sign: StringSlice,
-    significand: StringSlice,
-    exponent: StringSlice,
-    precision: StringSlice,
+    sign: StringSpan,
+    significand: StringSpan,
+    exponent: StringSpan,
+    precision: StringSpan,
 ) raises -> BigFloat:
     """A value from the four fields a table row spells it with.
 
@@ -366,7 +366,7 @@ def test_the_neighbours_at_the_ends_of_the_exponent_range() raises:
         var smallest = next_plus(BigFloat.zero(precision), precision)
         assert_equal(
             smallest.exponent,
-            Int.MIN,
+            Int.min,
             "the smallest positive value sits at the bottom exponent",
         )
         assert_equal(
@@ -385,7 +385,7 @@ def test_the_neighbours_at_the_ends_of_the_exponent_range() raises:
         var largest = next_minus(BigFloat.infinity(precision), precision)
         assert_equal(
             largest.exponent,
-            Int.MAX,
+            Int.max,
             "the largest finite value sits at the top exponent",
         )
         assert_equal(
@@ -532,13 +532,13 @@ def test_logb_is_the_leading_bit_position() raises:
     # one, which is why the answer is a `BigInt`.
     var high = BigFloat(
         significand=(BigInt.one() << 53) - BigInt.one(),
-        exponent=Int.MAX,
+        exponent=Int.max,
         precision=53,
         sign=False,
     )
     assert_equal(
         String(logb(high)),
-        String(BigInt(Int.MAX) + BigInt(52)),
+        String(BigInt(Int.max) + BigInt(52)),
         "a leading bit above Int.MAX is still an answer",
     )
 
@@ -636,7 +636,7 @@ def test_scaleb_is_exact_and_refuses_to_wrap() raises:
         )
 
     # The special values come back untouched, whatever `n` is.
-    for n in [0, 1, Int.MAX, Int.MIN]:
+    for n in [0, 1, Int.max, Int.min]:
         assert_true(scaleb(BigFloat.nan(), n).is_nan(), "a NaN scales to one")
         assert_true(
             scaleb(BigFloat.infinity(53, True), n).is_infinite(),
@@ -655,10 +655,10 @@ def test_scaleb_is_exact_and_refuses_to_wrap() raises:
         )
 
     var top = BigFloat(
-        significand=BigInt.one(), exponent=Int.MAX, precision=1, sign=False
+        significand=BigInt.one(), exponent=Int.max, precision=1, sign=False
     )
     var bottom = BigFloat(
-        significand=BigInt.one(), exponent=Int.MIN, precision=1, sign=False
+        significand=BigInt.one(), exponent=Int.min, precision=1, sign=False
     )
     for which in [0, 1]:
         var raised = False
@@ -756,7 +756,7 @@ def test_number_class_names_the_seven_kinds() raises:
     # No value is ever subnormal, whatever its exponent: the significand
     # always holds its full precision.
     var tiny = BigFloat(
-        significand=BigInt.one(), exponent=Int.MIN, precision=1, sign=False
+        significand=BigInt.one(), exponent=Int.min, precision=1, sign=False
     )
     assert_equal(
         number_class(tiny),
@@ -778,14 +778,14 @@ def test_is_integer_reads_the_trailing_zeros() raises:
 
     # A value far above the point, where the exponent alone answers.
     var high = BigFloat(
-        significand=BigInt.one(), exponent=Int.MAX, precision=1, sign=False
+        significand=BigInt.one(), exponent=Int.max, precision=1, sign=False
     )
     assert_true(is_integer(high), "a power of two that large is whole")
 
     # A value far below it, where negating the exponent would overflow if the
     # precision were not consulted first.
     var low = BigFloat(
-        significand=BigInt.one(), exponent=Int.MIN, precision=1, sign=False
+        significand=BigInt.one(), exponent=Int.min, precision=1, sign=False
     )
     assert_false(is_integer(low), "and one that small is not")
 
@@ -2006,10 +2006,10 @@ def test_the_two_remainders_differ_as_they_should() raises:
     # An exponent difference no shift could hold: the quotient here is
     # `2^(2^64 - 1)`, and the division is exact.
     var top = BigFloat(
-        significand=BigInt.one(), exponent=Int.MAX, precision=1, sign=False
+        significand=BigInt.one(), exponent=Int.max, precision=1, sign=False
     )
     var bottom = BigFloat(
-        significand=BigInt.one(), exponent=Int.MIN, precision=1, sign=False
+        significand=BigInt.one(), exponent=Int.min, precision=1, sign=False
     )
     assert_true(
         remainder(top, bottom, 53).is_zero(),
@@ -2155,7 +2155,7 @@ def test_a_precision_must_be_one_the_rounding_accepts() raises:
     """The four operations that take a precision refuse an absurd one."""
     var one = BigFloat.from_float64(1.0)
     var two = BigFloat.from_float64(2.0)
-    for precision in [0, -1, Int.MAX, Int.MAX // 4 + 1]:
+    for precision in [0, -1, Int.max, Int.max // 4 + 1]:
         for which in [0, 1, 2, 3, 4, 5]:
             var raised = False
             try:

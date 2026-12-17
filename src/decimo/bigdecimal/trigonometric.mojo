@@ -100,7 +100,7 @@ def budget_for(x: BigDecimal, reduced: BigDecimal, precision: Int) -> Int:
     return precision + SAFETY_DIGITS + (cancellation if cancellation > 0 else 0)
 
 
-comptime MAX_REDUCTION_DIGITS: Int = Int.MAX // 4
+comptime MAX_REDUCTION_DIGITS: Int = Int.max // 4
 """The widest reduction by pi this layer will attempt.
 
 Reducing `x` modulo `2pi` spends one digit of pi for every digit of `x`

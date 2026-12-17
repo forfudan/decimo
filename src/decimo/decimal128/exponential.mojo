@@ -152,7 +152,7 @@ def _slack_after_cancellation[
     if spread > 70:
         # Nothing of the terms survived; no rounding at this width can be
         # justified, so ask for the wider one.
-        return UInt256.MAX
+        return UInt256.max
     return units * decimal128_utility.power_of_10[DType.uint256](spread)
 
 
@@ -318,7 +318,7 @@ def _real_power_at[
     var spread = argument.exponent + WIDTH
     if spread > 0:
         if spread > 70:
-            return (result^, UInt256.MAX)
+            return (result^, UInt256.max)
         slack *= decimal128_utility.power_of_10[DType.uint256](spread)
     return (result^, slack)
 
@@ -563,7 +563,7 @@ def _root_at[
     var spread = argument.exponent + WIDTH
     if spread > 0:
         if spread > 70:
-            return (result^, UInt256.MAX)
+            return (result^, UInt256.max)
         slack *= decimal128_utility.power_of_10[DType.uint256](spread)
     return (result^, slack)
 
@@ -1055,7 +1055,7 @@ def _ln_at[
     # is exactly zero -- `ln(10)` has one, since its `m` is exactly one --
     # carries no error and no digits, and counting its exponent would claim
     # a cancellation that never happened.
-    var largest = Int.MIN
+    var largest = Int.min
     if not result.is_zero():
         largest = result.exponent
     if p != 0:
@@ -1066,7 +1066,7 @@ def _ln_at[
         var term = ln10_at[WIDTH]() * WideValue[WIDTH].from_int(q)
         largest = max(largest, term.exponent)
         result = result + term
-    if largest == Int.MIN:
+    if largest == Int.min:
         largest = result.exponent
 
     var slack = _slack_after_cancellation(

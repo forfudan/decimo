@@ -40,19 +40,19 @@ def test_int_conversion() raises:
     testing.assert_equal(i5, -9999999999)
 
     # Test Int.MAX edge case
-    var b6 = BigInt10(String(Int.MAX))
+    var b6 = BigInt10(String(Int.max))
     var i6 = b6.to_int()
-    testing.assert_equal(i6, Int.MAX)
+    testing.assert_equal(i6, Int.max)
 
     # Test Int.MIN edge case
-    var b7 = BigInt10(String(Int.MIN))
+    var b7 = BigInt10(String(Int.min))
     var i7 = b7.to_int()
-    testing.assert_equal(i7, Int.MIN)
+    testing.assert_equal(i7, Int.min)
 
 
 def test_error_cases() raises:
     # Test number larger than Int.MAX
-    var b1 = BigInt10(String(Int.MAX)) + BigInt10("1")
+    var b1 = BigInt10(String(Int.max)) + BigInt10("1")
     var exception_caught = False
     try:
         var _b1 = b1.to_int()
@@ -63,7 +63,7 @@ def test_error_cases() raises:
     )
 
     # Test number smaller than Int.MIN
-    var b2 = BigInt10(String(Int.MIN)) - BigInt10("1")
+    var b2 = BigInt10(String(Int.min)) - BigInt10("1")
     exception_caught = False
     try:
         var _b2 = b2.to_int()

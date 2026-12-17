@@ -49,16 +49,16 @@ def _csv_quote(s: String) -> String:
 
 
 def _bench_one[
-    Body: def(a: Decimal128, b: Decimal128) raises capturing[_] -> UInt64,
-](a: Decimal128, b: Decimal128, iters: Int) raises -> Float64:
-    """Run `Body(a, b)` once per inner iter; best-of-5; returns ns/op.
+    Body: def(Decimal128, Decimal128, Decimal128) thin raises -> UInt64,
+](a: Decimal128, b: Decimal128, c: Decimal128, iters: Int) raises -> Float64:
+    """Run `Body(a, b, c)` once per inner iter; best-of-5; returns ns/op.
 
     Defeats compiler precomputation of cheap kernels (notably `comparison`,
     whose result on fixed `(a, b)` is loop-invariant and would otherwise be
     constant-folded to a near-zero timing) by:
 
     1. Wrapping the operands with `black_box` so the optimiser cannot
-       hoist `Body(a, b)` out of the loop -- each iteration must reload.
+       hoist `Body(a, b, c)` out of the loop -- each iteration must reload.
     2. Passing the result through `keep` so the call cannot be deleted as
        dead code.
     3. XOR-folding the result into a sink that also incorporates the loop
@@ -70,7 +70,7 @@ def _bench_one[
     for _ in range(REPS):
         var t0 = perf_counter_ns()
         for i in range(iters):
-            var r = Body(black_box(a), black_box(b))
+            var r = Body(black_box(a), black_box(b), black_box(c))
             keep(r)
             sink = sink ^ r ^ UInt64(i)
         var dt = Int(perf_counter_ns() - t0)
@@ -157,72 +157,79 @@ def _run_case(
     var per: Float64
     if op == "add":
 
-        @__parameter
-        def _f_add(x: Decimal128, y: Decimal128) raises -> UInt64:
+        def _f_add(
+            x: Decimal128, y: Decimal128, z: Decimal128
+        ) raises -> UInt64:
             return UInt64((x + y).coefficient() & 0xFFFF_FFFF_FFFF_FFFF)
 
-        per = _bench_one[_f_add](a, b, iters)
+        per = _bench_one[_f_add](a, b, c, iters)
     elif op == "subtract":
 
-        @__parameter
-        def _f_sub(x: Decimal128, y: Decimal128) raises -> UInt64:
+        def _f_sub(
+            x: Decimal128, y: Decimal128, z: Decimal128
+        ) raises -> UInt64:
             return UInt64((x - y).coefficient() & 0xFFFF_FFFF_FFFF_FFFF)
 
-        per = _bench_one[_f_sub](a, b, iters)
+        per = _bench_one[_f_sub](a, b, c, iters)
     elif op == "multiply":
 
-        @__parameter
-        def _f_mul(x: Decimal128, y: Decimal128) raises -> UInt64:
+        def _f_mul(
+            x: Decimal128, y: Decimal128, z: Decimal128
+        ) raises -> UInt64:
             return UInt64((x * y).coefficient() & 0xFFFF_FFFF_FFFF_FFFF)
 
-        per = _bench_one[_f_mul](a, b, iters)
+        per = _bench_one[_f_mul](a, b, c, iters)
     elif op == "divide":
 
-        @__parameter
-        def _f_div(x: Decimal128, y: Decimal128) raises -> UInt64:
+        def _f_div(
+            x: Decimal128, y: Decimal128, z: Decimal128
+        ) raises -> UInt64:
             return UInt64((x / y).coefficient() & 0xFFFF_FFFF_FFFF_FFFF)
 
-        per = _bench_one[_f_div](a, b, iters)
+        per = _bench_one[_f_div](a, b, c, iters)
     elif op == "comparison":
 
-        @__parameter
-        def _f_cmp(x: Decimal128, y: Decimal128) raises -> UInt64:
+        def _f_cmp(
+            x: Decimal128, y: Decimal128, z: Decimal128
+        ) raises -> UInt64:
             return UInt64(1) if x < y else UInt64(0)
 
-        per = _bench_one[_f_cmp](a, b, iters)
+        per = _bench_one[_f_cmp](a, b, c, iters)
     elif op == "from_string":
         per = _bench_str(bc.a, iters)
     elif op == "to_string":
         per = _bench_to_str(a, iters)
     elif op == "ln":
 
-        @__parameter
-        def _f_ln(x: Decimal128, y: Decimal128) raises -> UInt64:
+        def _f_ln(x: Decimal128, y: Decimal128, z: Decimal128) raises -> UInt64:
             return UInt64(x.ln().coefficient() & 0xFFFF_FFFF_FFFF_FFFF)
 
-        per = _bench_one[_f_ln](a, b, iters)
+        per = _bench_one[_f_ln](a, b, c, iters)
     elif op == "log10":
 
-        @__parameter
-        def _f_log10(x: Decimal128, y: Decimal128) raises -> UInt64:
+        def _f_log10(
+            x: Decimal128, y: Decimal128, z: Decimal128
+        ) raises -> UInt64:
             return UInt64(x.log10().coefficient() & 0xFFFF_FFFF_FFFF_FFFF)
 
-        per = _bench_one[_f_log10](a, b, iters)
+        per = _bench_one[_f_log10](a, b, c, iters)
     elif op == "exp":
 
-        @__parameter
-        def _f_exp(x: Decimal128, y: Decimal128) raises -> UInt64:
+        def _f_exp(
+            x: Decimal128, y: Decimal128, z: Decimal128
+        ) raises -> UInt64:
             return UInt64(x.exp().coefficient() & 0xFFFF_FFFF_FFFF_FFFF)
 
-        per = _bench_one[_f_exp](a, b, iters)
+        per = _bench_one[_f_exp](a, b, c, iters)
     elif op == "fma":
-        # Capture the third operand `c` so the kernel runs the true
-        # ternary fused multiply-add per iteration.
-        @__parameter
-        def _f_fma(x: Decimal128, y: Decimal128) raises -> UInt64:
-            return UInt64(x.fma(y, c).coefficient() & 0xFFFF_FFFF_FFFF_FFFF)
+        # The third operand makes the kernel a true ternary fused
+        # multiply-add per iteration.
+        def _f_fma(
+            x: Decimal128, y: Decimal128, z: Decimal128
+        ) raises -> UInt64:
+            return UInt64(x.fma(y, z).coefficient() & 0xFFFF_FFFF_FFFF_FFFF)
 
-        per = _bench_one[_f_fma](a, b, iters)
+        per = _bench_one[_f_fma](a, b, c, iters)
     else:
         raise Error("unknown op: " + op)
 

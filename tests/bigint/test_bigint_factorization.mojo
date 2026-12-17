@@ -213,7 +213,7 @@ def test_factor_gives_up_rather_than_hangs() raises:
     )
     assert_equal(String(parts.value()), String(x), "which still rebuilds it")
     assert_true(
-        String(parts).find("unfactored") >= 0,
+        Bool(String(parts).find("unfactored")),
         "and it says so when written out",
     )
 

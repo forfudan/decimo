@@ -980,7 +980,7 @@ def integer_root(
             numerator = r.multiply(n_minus_1_bd).add(x_div_r_pow)
 
         var r_new: BigDecimal
-        if n_int <= Int(BigUInt.Word.MAX):
+        if n_int <= Int(BigUInt.Word.max):
             r_new = numerator.true_divide_inexact_by_word(
                 BigUInt.Word(n_int), iter_precision
             )
@@ -2569,10 +2569,10 @@ def _guard_digits(x: BigDecimal, precision: Int) -> Int:
         than the answer keeps, which is what the rounding needs in order to
         read a discarded remainder.
     """
-    var guard = 2
-    if precision + 2 - _significant_digits(x) > guard:
-        guard = precision + 2 - _significant_digits(x)
-    return guard
+    var guards = 2
+    if precision + 2 - _significant_digits(x) > guards:
+        guards = precision + 2 - _significant_digits(x)
+    return guards
 
 
 def _rounded_beside(
@@ -2612,13 +2612,13 @@ def _rounded_beside(
     moving off it is the whole point, since the truth is not on it.
     """
     var tight = _tightened(x)
-    var guard = _guard_digits(tight, precision)
-    var coefficient = tight.coefficient.multiply_by_power_of_ten(guard)
+    var guards = _guard_digits(tight, precision)
+    var coefficient = tight.coefficient.multiply_by_power_of_ten(guards)
     if toward_zero:
         coefficient = coefficient - BigUInt.one()
     else:
         coefficient = coefficient + BigUInt.one()
-    var moved = BigDecimal(coefficient^, tight.scale + guard, tight.sign)
+    var moved = BigDecimal(coefficient^, tight.scale + guards, tight.sign)
     moved.round_to_precision_inplace(
         precision=precision,
         rounding_mode=rounding_mode,

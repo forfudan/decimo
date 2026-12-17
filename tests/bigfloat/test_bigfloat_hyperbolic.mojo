@@ -1107,7 +1107,7 @@ def test_the_edges_of_the_exponent_range_are_answered() raises:
     # The top of the range: the answer is `Int.MAX ln 2`, near 6.39e18.
     var huge = BigFloat(
         significand=BigInt.one(),
-        exponent=Int.MAX - 1,
+        exponent=Int.max - 1,
         precision=1,
         sign=False,
     )
@@ -1121,7 +1121,7 @@ def test_the_edges_of_the_exponent_range_are_answered() raises:
     # The bottom: the cosine is one, and above it, so toward zero it is one.
     var bottom = BigFloat(
         significand=BigInt.one() << 52,
-        exponent=Int.MIN + 52,
+        exponent=Int.min + 52,
         precision=53,
         sign=False,
     )
@@ -1139,7 +1139,7 @@ def test_the_edges_of_the_exponent_range_are_answered() raises:
 
 def test_a_precision_must_fit_the_guard_bits() raises:
     """A precision has to be positive, and to leave room for guard bits."""
-    for precision in [0, -1, Int.MAX, Int.MAX // 4 + 1]:
+    for precision in [0, -1, Int.max, Int.max // 4 + 1]:
         for which in range(6):
             var argument = BigFloat.from_string("1.5", 53)
             var raised = False

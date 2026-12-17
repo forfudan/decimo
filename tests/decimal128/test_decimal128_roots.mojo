@@ -8,9 +8,9 @@ root_power TOML data files are each parsed exactly once per test (was 3
 
 from std import testing
 
-import decimo
 from decimo.decimal128.decimal128 import Dec128, Decimal128
 from decimo.decimal128.exponential import cbrt, power, root
+from decimo.decimal128.utility import power_of_10
 from decimo.rounding_mode import RoundingMode
 from decimo.tests import load_test_cases, parse_file
 from decimo.toml.parser import TOMLDocument
@@ -78,9 +78,7 @@ def test_sqrt_edge_special() raises:
     var very_small = Decimal128(1, 28)
     testing.assert_equal(String(very_small.sqrt()), "0.00000000000001")
 
-    var very_large = Decimal128.from_uint128(
-        decimo.decimal128.utility.power_of_10[DType.uint128](27)
-    )
+    var very_large = Decimal128.from_uint128(power_of_10[DType.uint128](27))
     testing.assert_true(
         String(very_large.sqrt()).startswith("31622776601683.79331998893544")
     )

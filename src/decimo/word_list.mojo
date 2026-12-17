@@ -331,7 +331,7 @@ struct WordList[dtype: DType = DType.uint32, INLINE: Int = INLINE_WORDS](
                         wanted,
                     )
         return (
-            alloc(Layout[Scalar[Self.dtype]](count=wanted)).unsafe_leak(),
+            alloc(Layout[Scalar[Self.dtype]](length=wanted)).unsafe_leak(),
             wanted,
         )
 
@@ -354,7 +354,7 @@ struct WordList[dtype: DType = DType.uint32, INLINE: Int = INLINE_WORDS](
                 return
         dealloc(
             ThinAllocation(unsafe_owned_ptr=deinit_heap).unsafe_with_layout(
-                Layout[Scalar[Self.dtype]](count=capacity)
+                Layout[Scalar[Self.dtype]](length=capacity)
             )
         )
 
@@ -579,7 +579,7 @@ struct WordList[dtype: DType = DType.uint32, INLINE: Int = INLINE_WORDS](
         Returns:
             A reference to the word.
         """
-        check_bounds(index, self._len)
+        check_bounds(index, length=self._len)
         return self.unsafe_ptr().unsafe_offset(index)[]
 
     @always_inline
@@ -590,7 +590,7 @@ struct WordList[dtype: DType = DType.uint32, INLINE: Int = INLINE_WORDS](
             idx: Which word.
             value: The value to write.
         """
-        check_bounds[cpu_default=False](idx, self._len)
+        check_bounds[cpu_default=False](idx, length=self._len)
         self.unsafe_ptr().unsafe_offset(idx).unsafe_store(value)
 
     @always_inline
@@ -603,7 +603,7 @@ struct WordList[dtype: DType = DType.uint32, INLINE: Int = INLINE_WORDS](
         Returns:
             The word.
         """
-        check_bounds[cpu_default=False](idx, self._len)
+        check_bounds[cpu_default=False](idx, length=self._len)
         return self.unsafe_ptr().unsafe_offset(idx).unsafe_load()
 
     def __iter__[

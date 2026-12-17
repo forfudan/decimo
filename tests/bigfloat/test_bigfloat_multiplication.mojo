@@ -1024,13 +1024,13 @@ def test_an_exponent_outside_int_is_refused() raises:
     """
     var huge = BigFloat(
         significand=BigInt.one(),
-        exponent=Int.MAX - 10,
+        exponent=Int.max - 10,
         precision=1,
         sign=False,
     )
     var tiny = BigFloat(
         significand=BigInt.one(),
-        exponent=Int.MIN + 10,
+        exponent=Int.min + 10,
         precision=1,
         sign=False,
     )
@@ -1071,7 +1071,7 @@ def test_a_result_the_normalization_brings_back_is_not_refused() raises:
     """
     var top = BigFloat(
         significand=BigInt.one(),
-        exponent=Int.MAX,
+        exponent=Int.max,
         precision=1,
         sign=False,
     )
@@ -1080,12 +1080,12 @@ def test_a_result_the_normalization_brings_back_is_not_refused() raises:
     )
     assert_equal(
         multiply(top, two, 2).internal_representation(),
-        "2p" + String(Int.MAX) + "@2",
+        "2p" + String(Int.max) + "@2",
         "two bits hold what one bit cannot",
     )
     assert_equal(
         multiply(top, two, 4).internal_representation(),
-        "8p" + String(Int.MAX - 2) + "@4",
+        "8p" + String(Int.max - 2) + "@4",
         "and four bits hold it further down",
     )
 
@@ -1104,7 +1104,7 @@ def test_a_result_the_normalization_brings_back_is_not_refused() raises:
     )
     assert_equal(
         divide(top, half, 2).internal_representation(),
-        "2p" + String(Int.MAX) + "@2",
+        "2p" + String(Int.max) + "@2",
         "a quotient the normalization brings back",
     )
 
@@ -1113,7 +1113,7 @@ def test_a_result_the_normalization_brings_back_is_not_refused() raises:
     # what moves an exponent down.
     var bottom = BigFloat(
         significand=BigInt.one(),
-        exponent=Int.MIN,
+        exponent=Int.min,
         precision=1,
         sign=False,
     )
@@ -1148,7 +1148,7 @@ def test_a_precision_must_fit_the_guard_bits() raises:
     loop that cannot finish. The bound is a quarter of `Int.MAX`, which no
     real precision approaches.
     """
-    for precision in [0, -1, Int.MAX, Int.MAX // 4 + 1]:
+    for precision in [0, -1, Int.max, Int.max // 4 + 1]:
         var raised = False
         try:
             _ = multiply(BigFloat.from_int(2), BigFloat.from_int(3), precision)

@@ -1625,8 +1625,8 @@ def test_the_angle_of_a_ratio_that_has_no_exponent() raises:
                 for gap in [
                     precision + 5,
                     4 * precision + 100,
-                    Int.MAX // 4,
-                    Int.MAX - 400,
+                    Int.max // 4,
+                    Int.max - 400,
                 ]:
                     for across in [False, True]:
                         assert_equal(
@@ -1665,8 +1665,8 @@ def test_the_angle_of_a_ratio_that_has_no_exponent() raises:
                 # reach this: a huge second coordinate over an ordinary first
                 # still has a quotient, and only the two ends together put
                 # the quotient's exponent past what an `Int` holds.
-                var top = Int.MAX - 400 - precision
-                var bottom = Int.MIN + 400
+                var top = Int.max - 400 - precision
+                var bottom = Int.min + 400
                 for across in [False, True]:
                     assert_equal(
                         arctan2(
@@ -1723,7 +1723,7 @@ def test_the_angle_beside_the_vertical_axis_is_the_arctangent() raises:
                     precision - 1,
                     precision + 5,
                     4 * precision + 100,
-                    Int.MAX - 400,
+                    Int.max - 400,
                 ]:
                     var y = _at(unit + gap, precision, negative)
                     assert_equal(
@@ -1797,15 +1797,15 @@ def test_an_angle_with_no_exponent_is_named() raises:
     """
     var refused = String("")
     try:
-        _ = arctan2(_at(Int.MIN, 53, False), _at(Int.MAX - 400, 53, False), 53)
+        _ = arctan2(_at(Int.min, 53, False), _at(Int.max - 400, 53, False), 53)
     except error:
         refused = String(error)
     assert_true(
-        refused.find("angle") >= 0,
+        Bool(refused.find("angle")),
         String("the refusal reads: ") + refused,
     )
     assert_true(
-        refused.find("quotient") < 0,
+        not refused.find("quotient"),
         String("the refusal reads: ") + refused,
     )
 

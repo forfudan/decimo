@@ -267,7 +267,7 @@ def split_inline_settings(
         `"1+2"` →  None.
         `":p 100"` →  None (pure meta-command, handled elsewhere).
     """
-    var bytes = StringSlice(line).as_bytes()
+    var bytes = StringSpan(line).as_bytes()
     var n = len(bytes)
 
     if n == 0:
@@ -456,7 +456,7 @@ def _parse_rounding_mode(s: String) raises -> RoundingMode:
 def _split_whitespace(s: String) -> List[String]:
     """Split a string by whitespace, returning non-empty tokens."""
     var result = List[String]()
-    var bytes = StringSlice(s).as_bytes()
+    var bytes = StringSpan(s).as_bytes()
     var n = len(bytes)
     var i = 0
 
@@ -488,7 +488,7 @@ def to_lower(s: String) -> String:
     Returns:
         A new string with all ASCII uppercase letters converted to lowercase.
     """
-    var bytes = StringSlice(s).as_bytes()
+    var bytes = StringSpan(s).as_bytes()
     var n = len(bytes)
     var result = List[UInt8](capacity=n)
     for i in range(n):

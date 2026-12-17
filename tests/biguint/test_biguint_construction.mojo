@@ -20,11 +20,11 @@ def test_from_unsigned_scalar_widths() raises:
     # 8- and 16-bit values always fit in a single base-10^9 word.
     assert_equal(String(BigUInt.from_unsigned_integral_scalar(UInt8(0))), "0")
     assert_equal(
-        String(BigUInt.from_unsigned_integral_scalar(UInt8.MAX)), "255"
+        String(BigUInt.from_unsigned_integral_scalar(UInt8.max)), "255"
     )
     assert_equal(String(BigUInt.from_unsigned_integral_scalar(UInt16(0))), "0")
     assert_equal(
-        String(BigUInt.from_unsigned_integral_scalar(UInt16.MAX)), "65535"
+        String(BigUInt.from_unsigned_integral_scalar(UInt16.max)), "65535"
     )
 
     # 32-bit values straddle the one-word/two-word boundary at 10^9.
@@ -38,43 +38,43 @@ def test_from_unsigned_scalar_widths() raises:
         "1000000000",
     )
     assert_equal(
-        String(BigUInt.from_unsigned_integral_scalar(UInt32.MAX)), "4294967295"
+        String(BigUInt.from_unsigned_integral_scalar(UInt32.max)), "4294967295"
     )
 
     # Wider values go through the peeling loop, whose word count is derived
     # at compile time from the scalar width.
     assert_equal(String(BigUInt.from_unsigned_integral_scalar(UInt64(0))), "0")
     assert_equal(
-        String(BigUInt.from_unsigned_integral_scalar(UInt64.MAX)),
+        String(BigUInt.from_unsigned_integral_scalar(UInt64.max)),
         "18446744073709551615",
     )
     assert_equal(
-        String(BigUInt.from_unsigned_integral_scalar(UInt128.MAX)),
+        String(BigUInt.from_unsigned_integral_scalar(UInt128.max)),
         "340282366920938463463374607431768211455",
     )
     assert_equal(
-        String(BigUInt.from_unsigned_integral_scalar(UInt256.MAX)),
+        String(BigUInt.from_unsigned_integral_scalar(UInt256.max)),
         (
             "115792089237316195423570985008687907853"
             "269984665640564039457584007913129639935"
         ),
     )
     assert_equal(
-        String(BigUInt.from_unsigned_integral_scalar(UInt.MAX)),
+        String(BigUInt.from_unsigned_integral_scalar(UInt.max)),
         "18446744073709551615",
     )
 
 
 def test_from_integral_scalar_unsigned() raises:
     """The general entry point agrees with the unsigned-only one."""
-    assert_equal(String(BigUInt.from_integral_scalar(UInt8.MAX)), "255")
-    assert_equal(String(BigUInt.from_integral_scalar(UInt16.MAX)), "65535")
-    assert_equal(String(BigUInt.from_integral_scalar(UInt32.MAX)), "4294967295")
+    assert_equal(String(BigUInt.from_integral_scalar(UInt8.max)), "255")
+    assert_equal(String(BigUInt.from_integral_scalar(UInt16.max)), "65535")
+    assert_equal(String(BigUInt.from_integral_scalar(UInt32.max)), "4294967295")
     assert_equal(
-        String(BigUInt.from_integral_scalar(UInt64.MAX)), "18446744073709551615"
+        String(BigUInt.from_integral_scalar(UInt64.max)), "18446744073709551615"
     )
     assert_equal(
-        String(BigUInt.from_integral_scalar(UInt128.MAX)),
+        String(BigUInt.from_integral_scalar(UInt128.max)),
         "340282366920938463463374607431768211455",
     )
 
@@ -82,14 +82,14 @@ def test_from_integral_scalar_unsigned() raises:
 def test_from_integral_scalar_signed() raises:
     """Non-negative signed scalars of every width convert correctly."""
     assert_equal(String(BigUInt.from_integral_scalar(Int8(0))), "0")
-    assert_equal(String(BigUInt.from_integral_scalar(Int8.MAX)), "127")
-    assert_equal(String(BigUInt.from_integral_scalar(Int16.MAX)), "32767")
-    assert_equal(String(BigUInt.from_integral_scalar(Int32.MAX)), "2147483647")
+    assert_equal(String(BigUInt.from_integral_scalar(Int8.max)), "127")
+    assert_equal(String(BigUInt.from_integral_scalar(Int16.max)), "32767")
+    assert_equal(String(BigUInt.from_integral_scalar(Int32.max)), "2147483647")
     assert_equal(
-        String(BigUInt.from_integral_scalar(Int64.MAX)), "9223372036854775807"
+        String(BigUInt.from_integral_scalar(Int64.max)), "9223372036854775807"
     )
     assert_equal(
-        String(BigUInt.from_integral_scalar(Int128.MAX)),
+        String(BigUInt.from_integral_scalar(Int128.max)),
         "170141183460469231731687303715884105727",
     )
     assert_equal(String(BigUInt.from_integral_scalar(Int(0))), "0")
@@ -97,7 +97,7 @@ def test_from_integral_scalar_signed() raises:
         String(BigUInt.from_integral_scalar(Int(1_000_000_000))), "1000000000"
     )
     assert_equal(
-        String(BigUInt.from_integral_scalar(Int.MAX)), "9223372036854775807"
+        String(BigUInt.from_integral_scalar(Int.max)), "9223372036854775807"
     )
 
 
@@ -118,11 +118,11 @@ def test_from_integral_scalar_negative_raises() raises:
     # The most negative value of a width is the case a naive negation would
     # get wrong, so check it explicitly.
     with assert_raises():
-        _ = BigUInt.from_integral_scalar(Int8.MIN)
+        _ = BigUInt.from_integral_scalar(Int8.min)
     with assert_raises():
-        _ = BigUInt.from_integral_scalar(Int64.MIN)
+        _ = BigUInt.from_integral_scalar(Int64.min)
     with assert_raises():
-        _ = BigUInt.from_integral_scalar(Int.MIN)
+        _ = BigUInt.from_integral_scalar(Int.min)
 
 
 def test_constructor_accepts_all_integral_widths() raises:
@@ -131,8 +131,8 @@ def test_constructor_accepts_all_integral_widths() raises:
     assert_equal(String(BigUInt(Int8(7))), "7")
     assert_equal(String(BigUInt(UInt32(4_294_967_295))), "4294967295")
     assert_equal(String(BigUInt(Int32(2_147_483_647))), "2147483647")
-    assert_equal(String(BigUInt(UInt64.MAX)), "18446744073709551615")
-    assert_equal(String(BigUInt(Int64.MAX)), "9223372036854775807")
+    assert_equal(String(BigUInt(UInt64.max)), "18446744073709551615")
+    assert_equal(String(BigUInt(Int64.max)), "9223372036854775807")
     assert_equal(String(BigUInt(Int(12345))), "12345")
     with assert_raises():
         _ = BigUInt(Int(-1))
@@ -163,7 +163,7 @@ def test_to_int_at_and_beyond_its_range() raises:
     """
     assert_equal(BigUInt("0").to_int(), 0)
     assert_equal(BigUInt("1").to_int(), 1)
-    assert_equal(BigUInt(String(Int.MAX)).to_int(), Int.MAX)
+    assert_equal(BigUInt(String(Int.max)).to_int(), Int.max)
 
     # One past the top, and far enough past it to need an extra word.
     for over in [
@@ -224,7 +224,7 @@ def test_overflow_predicates_at_their_boundaries() raises:
     let five-word values -- the only length that can overflow -- fall through
     to `False`.
     """
-    assert_true(not BigUInt(String(UInt64.MAX)).is_uint64_overflow())
+    assert_true(not BigUInt(String(UInt64.max)).is_uint64_overflow())
     assert_true(BigUInt("18446744073709551616").is_uint64_overflow())
 
     assert_true(

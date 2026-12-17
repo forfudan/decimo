@@ -350,13 +350,13 @@ def test_the_exponents_can_sit_at_the_ends_of_int() raises:
     """
     var huge = BigFloat(
         significand=BigInt.one() << 52,
-        exponent=Int.MAX - 60,
+        exponent=Int.max - 60,
         precision=53,
         sign=False,
     )
     var tiny = BigFloat(
         significand=BigInt.one() << 52,
-        exponent=Int.MIN + 60,
+        exponent=Int.min + 60,
         precision=53,
         sign=False,
     )
@@ -393,7 +393,7 @@ def test_the_bottom_of_the_exponent_range_still_adds() raises:
     """
     var floor_value = BigFloat(
         significand=BigInt.one() << 52,
-        exponent=Int.MIN,
+        exponent=Int.min,
         precision=53,
         sign=False,
     )
@@ -403,7 +403,7 @@ def test_the_bottom_of_the_exponent_range_still_adds() raises:
     )
     assert_equal(
         add(floor_value, floor_value, 53).exponent,
-        Int.MIN + 1,
+        Int.min + 1,
         "doubling it moves the exponent up, not down",
     )
     assert_equal(
@@ -430,7 +430,7 @@ def test_the_top_of_the_exponent_range_is_refused() raises:
     """
     var top = BigFloat(
         significand=BigInt.one() << 52,
-        exponent=Int.MAX,
+        exponent=Int.max,
         precision=53,
         sign=False,
     )
@@ -445,19 +445,19 @@ def test_the_top_of_the_exponent_range_is_refused() raises:
     # is about the range and not about the operands.
     var below = BigFloat(
         significand=BigInt.one() << 52,
-        exponent=Int.MAX - 1,
+        exponent=Int.max - 1,
         precision=53,
         sign=False,
     )
     assert_equal(
         add(below, below, 53).exponent,
-        Int.MAX,
+        Int.max,
         "a sum that lands exactly on the top is still an answer",
     )
 
     var narrow = BigFloat(
         significand=BigInt.one(),
-        exponent=Int.MIN,
+        exponent=Int.min,
         precision=1,
         sign=False,
     )
@@ -585,7 +585,7 @@ def test_a_precision_must_fit_the_guard_bits() raises:
     loop that cannot finish. The bound is a quarter of `Int.MAX`, which no
     real precision approaches.
     """
-    for precision in [0, -1, Int.MAX, Int.MAX // 4 + 1]:
+    for precision in [0, -1, Int.max, Int.max // 4 + 1]:
         for which in [0, 1]:
             var raised = False
             try:

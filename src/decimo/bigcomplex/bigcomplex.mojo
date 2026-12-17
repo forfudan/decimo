@@ -139,7 +139,7 @@ struct BigComplex(
         self = Self.from_string(value)
 
     @staticmethod
-    def from_string(value: StringSlice) raises -> Self:
+    def from_string(value: StringSpan) raises -> Self:
         """Reads a complex number with the syntax of Python's `complex()`.
 
         That is `1.5`, `2j`, `1.5-2j` or `(1.5-2j)`, with whitespace around

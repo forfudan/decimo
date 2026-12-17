@@ -465,8 +465,8 @@ def hypot(
     # past the midpoint and the answer is `1 + 2^-52`.
     var gap = leading_bit_position(larger) - leading_bit_position(smaller)
     var tight = tightened(larger)
-    var guard = guard_bits(tight, precision)
-    if gap + gap > BigInt(tight.precision + guard + 1):
+    var guards = guard_bits(tight, precision)
+    if gap + gap > BigInt(tight.precision + guards + 1):
         return rounded_beside(
             BigFloat(
                 significand=larger.significand,
@@ -2288,12 +2288,12 @@ def _log1p_kernel(x: BigFloat, width: Int) raises -> BigFloat:
     return _at_width(log1p_at_width(x, working_width(width)), width)
 
 
-def _square_term_is_below_a_guard_unit(x: BigFloat, guard: Int) raises -> Bool:
+def _square_term_is_below_a_guard_unit(x: BigFloat, guards: Int) raises -> Bool:
     """Whether `x^2` is small enough for a guard unit to stand in for it.
 
     Args:
         x: The argument, finite and not nought.
-        guard: How many guard bits the rounding will be given.
+        guards: How many guard bits the rounding will be given.
 
     Returns:
         True when the quadratic correction is below one guard unit of `x`,
@@ -2322,7 +2322,7 @@ def _square_term_is_below_a_guard_unit(x: BigFloat, guard: Int) raises -> Bool:
     which is the whole reason this gate exists.
     """
     var tight = tightened(x)
-    return leading_bit_position(tight) < BigInt(-(tight.precision + guard))
+    return leading_bit_position(tight) < BigInt(-(tight.precision + guards))
 
 
 def _expm1_saturation_magnitude(width: Int) raises -> BigFloat:
@@ -2759,7 +2759,7 @@ def log2(
         # bit at `k - 1`, so the power it sits beside is the one above its
         # own leading bit.
         var leading = leading_bit_position(x)
-        if leading > BigInt(Int.MIN + 1) and leading < BigInt(Int.MAX - 2):
+        if leading > BigInt(Int.min + 1) and leading < BigInt(Int.max - 2):
             for step in [0, 1]:
                 var candidate = leading + BigInt(step)
                 if candidate.is_zero():
@@ -3106,8 +3106,10 @@ def exp10(
                     ten_to_k, ten_to_k.bit_length()
                 )
                 var tight = tightened(exact)
-                var guard = guard_bits(tight, precision)
-                if _is_below_two_to_minus(pair[1], tight.precision + guard + 2):
+                var guards = guard_bits(tight, precision)
+                if _is_below_two_to_minus(
+                    pair[1], tight.precision + guards + 2
+                ):
                     return rounded_beside(
                         exact, precision, rounding_mode, pair[1].sign
                     )

@@ -973,7 +973,7 @@ struct _Rng(Movable):
         if pick == 0:
             return 0
         if pick == 1:
-            return UInt64.MAX
+            return UInt64.max
         return self.next()
 
 
@@ -988,7 +988,7 @@ def _random_magnitude(mut rng: _Rng, n: Int) -> Magnitude:
 def _all_ones(n: Int) -> Magnitude:
     var words = Magnitude(capacity=n)
     for _ in range(n):
-        words.append(UInt64.MAX)
+        words.append(UInt64.max)
     return words^
 
 
@@ -1153,10 +1153,10 @@ def test_square_zero_words_inside_and_on_top() raises:
         # A small value padded with zero words on top.
         var padded = Magnitude(capacity=n)
         padded.append(12345)
-        padded.append(UInt64.MAX)
+        padded.append(UInt64.max)
         for _ in range(n - 2):
             padded.append(0)
-        var want: Magnitude = [UInt64(12345), UInt64.MAX]
+        var want: Magnitude = [UInt64(12345), UInt64.max]
         testing.assert_true(
             _same(_square_magnitudes(padded.as_span()), _square_oracle(want)),
             "padded n=" + String(n),

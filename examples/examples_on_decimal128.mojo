@@ -8,6 +8,8 @@ def main() raises:
     var b = Decimal128(123)  # From integer
     var c = Dec128(123, 2)  # Integer with scale (1.23)
     var d = Dec128.from_float(3.14159)  # From floating-point
+    print(c)  # 1.23
+    print(d)  # 3.1415899999999998826183400524, the double held exactly
 
     # === Basic Arithmetic ===
     print(a + b)  # Addition: 246.45
