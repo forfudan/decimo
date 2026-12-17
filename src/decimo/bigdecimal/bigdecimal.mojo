@@ -3058,7 +3058,8 @@ struct BigDecimal(
             other: The abscissa of the point.
 
         Returns:
-            The angle in radians, in `(-π, π]`.
+            The angle in radians, in `[-π, π]`. It is `-π` only for a `y`
+            of `-0` and an `x` that is negative or `-0`.
 
         Raises:
             Error: If the underlying computation fails.

@@ -1,5 +1,6 @@
 """
-Test that `BigInt`, `BigDecimal`, `BigFloat` and `Decimal128` are usable
+Test that `BigInt`, `BigDecimal`, `BigFloat`, `Decimal128` and `BigComplex`
+are usable
 *through* the `Numeric` trait, not merely declared to conform to it.
 
 The helpers below are written once, against the trait alone. They can only
@@ -14,6 +15,7 @@ value, which is the case the `Movable` supertrait exists to serve.
 
 from std import testing
 
+from decimo.bigcomplex.bigcomplex import BigComplex
 from decimo.bigdecimal.bigdecimal import BigDecimal
 from decimo.bigfloat.bigfloat import BigFloat
 from decimo.bigint.bigint import BigInt
@@ -190,3 +192,37 @@ def test_decimal128_through_numeric() raises:
 
 def main() raises:
     testing.TestSuite.discover_tests[__functions_in_module()]().run()
+
+
+def test_bigcomplex_through_numeric() raises:
+    """`BigComplex` used through the trait: the same helpers, off the real
+    line."""
+    testing.assert_true(BigComplex.zero() == BigComplex("0j"), "zero()")
+    testing.assert_true(BigComplex.one() == BigComplex("1"), "one()")
+
+    var values: List[BigComplex] = [
+        BigComplex("0.1+0.2j"),
+        BigComplex("0.2-0.1j"),
+        BigComplex("0.3j"),
+    ]
+    testing.assert_true(_sum(values) == BigComplex("0.3+0.4j"), "sum")
+
+    # 1*i^2 + 0*i + 1 is zero.
+    testing.assert_true(
+        _horner(
+            BigComplex("1"), BigComplex("0"), BigComplex("1"), BigComplex("1j")
+        )
+        == BigComplex("0"),
+        "x^2 + 1 at i",
+    )
+    testing.assert_true(
+        _negated_difference(BigComplex("3+1j"), BigComplex("10-1j"))
+        == BigComplex("7-2j"),
+        "-(a - b)",
+    )
+    # (1+2j) / (1-2j) is (-3+4j) / 5; plus one is (2+4j) / 5.
+    testing.assert_true(
+        _ratio_plus_one(BigComplex("1+2j"), BigComplex("1-2j"))
+        == BigComplex("0.4+0.8j"),
+        "a / b + 1",
+    )

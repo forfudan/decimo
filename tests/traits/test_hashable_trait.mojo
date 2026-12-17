@@ -20,6 +20,7 @@ conformance is for.
 from std import testing
 from std.hash.hasher import default_hasher
 
+from decimo.bigcomplex.bigcomplex import BigComplex
 from decimo.bigdecimal.bigdecimal import BigDecimal
 from decimo.bigfloat.bigfloat import BigFloat
 from decimo.bigint.bigint import BigInt, Magnitude
@@ -200,6 +201,23 @@ def test_rational_hash_follows_equality() raises:
     _assert_same_hash(Rational(0, 5), Rational(0, 1), "0/5 and 0/1")
     _assert_same_hash(
         Rational(String("3/7")), Rational(3, 7), "3/7 from text and from parts"
+    )
+
+
+# ===----------------------------------------------------------------------=== #
+# BigComplex
+# ===----------------------------------------------------------------------=== #
+
+
+def test_bigcomplex_hash_follows_equality() raises:
+    """Each part hashes as its `BigDecimal` does, so trailing zeros and the
+    sign of a zero part do not count."""
+    _assert_same_hash(
+        BigComplex("1.0+2.00j"), BigComplex("1+2j"), "trailing zeros"
+    )
+    _assert_same_hash(BigComplex("-0-0j"), BigComplex("0j"), "signed zeros")
+    _assert_same_hash(
+        BigComplex("(1e2-3j)"), BigComplex("100-3i"), "two spellings"
     )
 
 

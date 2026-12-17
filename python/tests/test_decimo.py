@@ -1017,6 +1017,13 @@ for _y, _x in [(1, 1), (1, -1), (-1, -1), (-1, 1), (0, -1), (1, 0), (-1, 0)]:
     with decimo.localcontext(prec=25):
         _ours = float(decimo.Decimal(_y).arctan2(decimo.Decimal(_x)))
     assert math.isclose(_ours, math.atan2(_y, _x), rel_tol=1e-15), (_y, _x)
+
+# On the x-axis the sign of a zero picks the answer, as in `math.atan2`.
+for _y, _x in [("0", "0"), ("-0", "0"), ("0", "-0"), ("-0", "-0"), ("-0", "1")]:
+    _ours = float(decimo.Decimal(_y).arctan2(decimo.Decimal(_x)))
+    _theirs = math.atan2(float(_y), float(_x))
+    assert _ours == _theirs, (_y, _x)
+    assert math.copysign(1, _ours) == math.copysign(1, _theirs), (_y, _x)
 print("[PASS] arcsin, arccos and arctan2 by identity and quadrant")
 
 # All sixteen against `math` at float precision, which is the cheapest check

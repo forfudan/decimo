@@ -63,7 +63,7 @@ The items themselves are tracked in `docs/internal/todo.md`. This section keeps 
 
 - **Phase 0 — the elementary set.** Done.
 - **Phase 1 — the foundation.** Done; see prerequisites 2 and 3.
-- **Phase 2 — complex.** `BigComplex` over two `BigDecimal`s: arithmetic, comparison, parsing, formatting, then the elementary set over it.
+- **Phase 2 — complex.** `BigComplex` over two `BigDecimal`s: arithmetic, comparison, parsing, formatting, then the elementary set over it. Decisions in `big_complex.md`.
 - **Phase 3 — special functions, by value.** `gamma` and `lgamma` by Lanczos or Spouge with a rigorous bound, after which a non-integer `factorial` follows. `erf` and `erfc` by series for small arguments and continued fraction for large. `beta` and incomplete gamma. `digamma` and `zeta` by Euler-Maclaurin, one engine for both. Then decide on a `pFq` evaluator: Bessel, Airy and elliptic are cheaper on top of one than written out separately, which is how mpmath covers them.
 - **Phase 4 — numerics.** `findroot` (Newton with a bracketing fallback), tanh-sinh quadrature (the right default at high precision), and the series acceleration the above need.
 

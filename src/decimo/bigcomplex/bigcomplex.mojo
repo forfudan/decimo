@@ -1,0 +1,813 @@
+# ===----------------------------------------------------------------------=== #
+# Copyright 2025-2026 Yuhao Zhu
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+# ===----------------------------------------------------------------------=== #
+"""Implements `BigComplex`, a complex number with two `BigDecimal` parts."""
+
+from std.hash.hasher import Hasher
+
+import decimo.bigcomplex.conversion as bigcomplex_conversion
+from decimo.bigdecimal.bigdecimal import PRECISION, BigDecimal
+from decimo.biguint.biguint import BigUInt
+from decimo.errors import ZeroDivisionError
+from decimo.rounding_mode import RoundingMode
+from decimo.traits import Numeric, Parsable
+
+
+struct BigComplex(
+    Copyable,
+    Equatable,
+    Hashable,
+    Movable,
+    Numeric,
+    Parsable,
+    Writable,
+):
+    """A complex number whose real and imaginary parts are `BigDecimal`s.
+
+    The parts hold exactly what they are given, so `0.1+0.2j` is held as
+    written. The operators round each part as `BigDecimal`'s do: `+`, `-`,
+    `*` and `/` to `PRECISION` significant digits. `add()`, `subtract()` and
+    `multiply()` are exact unless given a precision, and `true_divide()`
+    takes one. A product or a quotient is worked out exactly and rounded
+    once, so each part is correctly rounded.
+
+    Text follows Python: `str()` gives `(1.5-2j)`, and the constructor reads
+    what `complex()` reads, with `i` as well as `j`.
+
+    Examples:
+
+    ```mojo
+    from decimo import BigComplex, BigDecimal
+    var z = BigComplex("1.5-2j")
+    var w = BigComplex(BigDecimal("0.5"), BigDecimal("1"))
+    print(z * w)  # (2.75+0.5j)
+    print(z.abs())  # 2.5
+    ```
+    """
+
+    var real: BigDecimal
+    """The real part."""
+    var imag: BigDecimal
+    """The imaginary part."""
+
+    # ===------------------------------------------------------------------=== #
+    # Constants
+    # ===------------------------------------------------------------------=== #
+
+    @staticmethod
+    def zero() -> Self:
+        """Returns zero, `0j`.
+
+        Returns:
+            Zero.
+        """
+        return Self(BigDecimal(), BigDecimal())
+
+    @staticmethod
+    def one() -> Self:
+        """Returns one, `(1+0j)`.
+
+        Returns:
+            One.
+        """
+        return Self(BigDecimal(1), BigDecimal())
+
+    # ===------------------------------------------------------------------=== #
+    # Constructors
+    # ===------------------------------------------------------------------=== #
+
+    def __init__(out self):
+        """Initializes to zero."""
+        self.real = BigDecimal()
+        self.imag = BigDecimal()
+
+    def __init__(out self, real: BigDecimal, imag: BigDecimal):
+        """Initializes from the two parts, exactly.
+
+        Args:
+            real: The real part.
+            imag: The imaginary part.
+        """
+        self.real = real.copy()
+        self.imag = imag.copy()
+
+    @implicit
+    def __init__(out self, real: BigDecimal):
+        """Initializes a real number, with an imaginary part of `+0`.
+
+        Implicit, since it loses nothing: `z + x` works for a `BigDecimal`
+        `x`.
+
+        Args:
+            real: The real part.
+        """
+        self.real = real.copy()
+        self.imag = BigDecimal()
+
+    @implicit
+    def __init__(out self, value: Int):
+        """Initializes an integer, with an imaginary part of `+0`.
+
+        Args:
+            value: The real part.
+        """
+        self.real = BigDecimal(value)
+        self.imag = BigDecimal()
+
+    def __init__(out self, value: String) raises:
+        """Initializes from text; see `from_string()`.
+
+        Args:
+            value: The text.
+
+        Raises:
+            ConversionError: If the text is not a complex number.
+            OverflowError: If an exponent is beyond what `BigDecimal` holds.
+        """
+        self = Self.from_string(value)
+
+    @staticmethod
+    def from_string(value: StringSlice) raises -> Self:
+        """Reads a complex number with the syntax of Python's `complex()`.
+
+        That is `1.5`, `2j`, `1.5-2j` or `(1.5-2j)`, with whitespace around
+        the number or inside the brackets but not between its parts. `i` may
+        stand for `j`, in either case. The syntax is limited to ASCII, and
+        there is no infinity or NaN.
+
+        Args:
+            value: The text.
+
+        Returns:
+            The complex number, held exactly as written.
+
+        Raises:
+            ConversionError: If the text is not a complex number.
+            OverflowError: If an exponent is beyond what `BigDecimal` holds.
+        """
+        return bigcomplex_conversion.parse(value)
+
+    # ===------------------------------------------------------------------=== #
+    # Text
+    # ===------------------------------------------------------------------=== #
+
+    def write_to[W: Writer](self, mut writer: W):
+        """Writes the number as Python's `repr(complex)` does.
+
+        Parameters:
+            W: A type conforming to the `Writer` interface.
+
+        Args:
+            writer: Where the text goes.
+        """
+        bigcomplex_conversion.write(self, writer)
+
+    @no_inline
+    def __str__(self) -> String:
+        """Returns the number as Python writes it: `(1.5-2j)`, or `2j`.
+
+        Returns:
+            The text.
+        """
+        return String(self)
+
+    # ===------------------------------------------------------------------=== #
+    # Comparison and hashing
+    # ===------------------------------------------------------------------=== #
+
+    def __eq__(self, other: Self) -> Bool:
+        """Returns whether both parts are equal in value.
+
+        As in Python, `-0` equals `0`, and `1.0` equals `1.00`.
+
+        Args:
+            other: The value to compare with.
+
+        Returns:
+            Whether the two numbers are equal.
+        """
+        return self.real == other.real and self.imag == other.imag
+
+    def __ne__(self, other: Self) -> Bool:
+        """Returns whether either part differs in value.
+
+        Args:
+            other: The value to compare with.
+
+        Returns:
+            Whether the two numbers differ.
+        """
+        return not (self == other)
+
+    def __hash__[H: Hasher](self, mut hasher: H):
+        """Hashes the number, so that equal numbers hash alike.
+
+        Parameters:
+            H: The hasher to use.
+
+        Args:
+            hasher: The hasher to feed.
+        """
+        self.real.__hash__(hasher)
+        self.imag.__hash__(hasher)
+
+    # ===------------------------------------------------------------------=== #
+    # Arithmetic
+    # ===------------------------------------------------------------------=== #
+
+    def __neg__(self) -> Self:
+        """Returns the number with both parts negated, zeros included.
+
+        Returns:
+            `-self`.
+        """
+        return Self(self.real.copy_negate(), self.imag.copy_negate())
+
+    def __pos__(self) -> Self:
+        """Returns a copy.
+
+        Returns:
+            `self`.
+        """
+        return self.copy()
+
+    def __add__(self, other: Self) raises -> Self:
+        """Adds, rounding each part to `PRECISION` digits.
+
+        Args:
+            other: The value to add.
+
+        Returns:
+            The sum.
+
+        Raises:
+            Error: Propagated from the `BigDecimal` arithmetic.
+        """
+        return self.add(other, precision=PRECISION)
+
+    def __sub__(self, other: Self) raises -> Self:
+        """Subtracts, rounding each part to `PRECISION` digits.
+
+        Args:
+            other: The value to subtract.
+
+        Returns:
+            The difference.
+
+        Raises:
+            Error: Propagated from the `BigDecimal` arithmetic.
+        """
+        return self.subtract(other, precision=PRECISION)
+
+    def __mul__(self, other: Self) raises -> Self:
+        """Multiplies, rounding each part to `PRECISION` digits.
+
+        Args:
+            other: The value to multiply by.
+
+        Returns:
+            The product.
+
+        Raises:
+            Error: Propagated from the `BigDecimal` arithmetic.
+        """
+        return self.multiply(other, precision=PRECISION)
+
+    def __truediv__(self, other: Self) raises -> Self:
+        """Divides, rounding each part to `PRECISION` digits.
+
+        Args:
+            other: The divisor.
+
+        Returns:
+            The quotient.
+
+        Raises:
+            ZeroDivisionError: If the divisor is zero.
+        """
+        return self.true_divide(other, precision=PRECISION)
+
+    def __radd__(self, other: Self) raises -> Self:
+        """Adds with the number on the right, as in `1 + z`.
+
+        Args:
+            other: The left operand.
+
+        Returns:
+            The sum.
+
+        Raises:
+            Error: Propagated from the `BigDecimal` arithmetic.
+        """
+        return other.add(self, precision=PRECISION)
+
+    def __rsub__(self, other: Self) raises -> Self:
+        """Subtracts with the number on the right, as in `1 - z`.
+
+        Args:
+            other: The left operand.
+
+        Returns:
+            The difference.
+
+        Raises:
+            Error: Propagated from the `BigDecimal` arithmetic.
+        """
+        return other.subtract(self, precision=PRECISION)
+
+    def __rmul__(self, other: Self) raises -> Self:
+        """Multiplies with the number on the right, as in `2 * z`.
+
+        Args:
+            other: The left operand.
+
+        Returns:
+            The product.
+
+        Raises:
+            Error: Propagated from the `BigDecimal` arithmetic.
+        """
+        return other.multiply(self, precision=PRECISION)
+
+    def __rtruediv__(self, other: Self) raises -> Self:
+        """Divides with the number on the right, as in `1 / z`.
+
+        Args:
+            other: The dividend.
+
+        Returns:
+            The quotient.
+
+        Raises:
+            ZeroDivisionError: If `self` is zero.
+        """
+        return other.true_divide(self, precision=PRECISION)
+
+    def __iadd__(mut self, other: Self) raises:
+        """Adds in place, rounding each part to `PRECISION` digits.
+
+        Args:
+            other: The value to add.
+
+        Raises:
+            Error: Propagated from the `BigDecimal` arithmetic.
+        """
+        self = self + other
+
+    def __isub__(mut self, other: Self) raises:
+        """Subtracts in place, rounding each part to `PRECISION` digits.
+
+        Args:
+            other: The value to subtract.
+
+        Raises:
+            Error: Propagated from the `BigDecimal` arithmetic.
+        """
+        self = self - other
+
+    def __imul__(mut self, other: Self) raises:
+        """Multiplies in place, rounding each part to `PRECISION` digits.
+
+        Args:
+            other: The value to multiply by.
+
+        Raises:
+            Error: Propagated from the `BigDecimal` arithmetic.
+        """
+        self = self * other
+
+    def __itruediv__(mut self, other: Self) raises:
+        """Divides in place, rounding each part to `PRECISION` digits.
+
+        Args:
+            other: The divisor.
+
+        Raises:
+            ZeroDivisionError: If the divisor is zero.
+        """
+        self = self / other
+
+    def add(
+        self,
+        other: Self,
+        precision: Int = 0,
+        rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
+    ) raises -> Self:
+        """Adds, exactly unless a precision is given.
+
+        Args:
+            other: The value to add.
+            precision: The significant digits of each part; `0`, the default,
+                keeps the exact sum.
+            rounding_mode: How to round when `precision` is positive.
+
+        Returns:
+            The sum.
+
+        Raises:
+            Error: Propagated from the `BigDecimal` arithmetic.
+        """
+        return Self(
+            self.real.add(other.real, precision, rounding_mode),
+            self.imag.add(other.imag, precision, rounding_mode),
+        )
+
+    def subtract(
+        self,
+        other: Self,
+        precision: Int = 0,
+        rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
+    ) raises -> Self:
+        """Subtracts, exactly unless a precision is given.
+
+        Args:
+            other: The value to subtract.
+            precision: The significant digits of each part; `0`, the default,
+                keeps the exact difference.
+            rounding_mode: How to round when `precision` is positive.
+
+        Returns:
+            The difference.
+
+        Raises:
+            Error: Propagated from the `BigDecimal` arithmetic.
+        """
+        return Self(
+            self.real.subtract(other.real, precision, rounding_mode),
+            self.imag.subtract(other.imag, precision, rounding_mode),
+        )
+
+    def multiply(
+        self,
+        other: Self,
+        precision: Int = 0,
+        rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
+    ) raises -> Self:
+        """Multiplies, exactly unless a precision is given.
+
+        `(a + bi)(c + di)` is `(ac - bd) + (ad + bc)i`. The four products
+        are exact, and each part is rounded once, at the end.
+
+        Args:
+            other: The value to multiply by.
+            precision: The significant digits of each part; `0`, the default,
+                keeps the exact product.
+            rounding_mode: How to round when `precision` is positive.
+
+        Returns:
+            The product.
+
+        Raises:
+            Error: Propagated from the `BigDecimal` arithmetic.
+        """
+        var ac = self.real.multiply(other.real)
+        var bd = self.imag.multiply(other.imag)
+        var ad = self.real.multiply(other.imag)
+        var bc = self.imag.multiply(other.real)
+        return Self(
+            ac.subtract(bd, precision, rounding_mode),
+            ad.add(bc, precision, rounding_mode),
+        )
+
+    def true_divide(
+        self,
+        other: Self,
+        precision: Int = PRECISION,
+        rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
+    ) raises -> Self:
+        """Divides, rounding each part to `precision` digits.
+
+        `(a + bi) / (c + di)` is `((ac + bd) + (bc - ad)i) / (c^2 + d^2)`.
+        Both numerators and the denominator are exact, so each part is one
+        `BigDecimal` division, rounded once. A real divisor divides each
+        part by it directly.
+
+        When the terms of a sum are far apart, as in `1E+1000000 + 1`, the
+        exact sum would be that many digits long. The sums are then rounded
+        and each part decided; see `_decided_quotient()`.
+
+        Args:
+            other: The divisor.
+            precision: The significant digits of each part.
+            rounding_mode: How to round.
+
+        Returns:
+            The quotient.
+
+        Raises:
+            ZeroDivisionError: If the divisor is zero.
+            Error: Propagated from the `BigDecimal` arithmetic.
+        """
+        if other.is_zero():
+            raise ZeroDivisionError(
+                function="BigComplex.true_divide()",
+                message="The divisor is zero.",
+            )
+        if other.imag.is_zero():
+            return Self(
+                self.real.true_divide(other.real, precision, rounding_mode),
+                self.imag.true_divide(other.real, precision, rounding_mode),
+            )
+        var ac = self.real.multiply(other.real)
+        var bd = self.imag.multiply(other.imag)
+        var bc = self.imag.multiply(other.real)
+        var ad = self.real.multiply(other.imag)
+        var cc = other.real.multiply(other.real)
+        var dd = other.imag.multiply(other.imag)
+        var spread = max(_spread(cc, dd), _spread(ac, bd), _spread(bc, ad))
+        if spread <= precision + _EXACT_SPREAD:
+            var denominator = cc.add(dd)
+            return Self(
+                ac.add(bd).true_divide(denominator, precision, rounding_mode),
+                bc.subtract(ad).true_divide(
+                    denominator, precision, rounding_mode
+                ),
+            )
+        return Self(
+            _decided_quotient(ac, bd, False, cc, dd, precision, rounding_mode),
+            _decided_quotient(bc, ad, True, cc, dd, precision, rounding_mode),
+        )
+
+    # ===------------------------------------------------------------------=== #
+    # Parts, size and angle
+    # ===------------------------------------------------------------------=== #
+
+    def conjugate(self) -> Self:
+        """Returns the number with its imaginary part negated, exactly.
+
+        Returns:
+            `a - bi` for `a + bi`.
+        """
+        return Self(self.real.copy(), self.imag.copy_negate())
+
+    def abs(
+        self,
+        precision: Int = PRECISION,
+        rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
+    ) raises -> BigDecimal:
+        """Returns the modulus `sqrt(a^2 + b^2)`, correctly rounded.
+
+        This is `BigDecimal.hypot()`, which takes one square root of the
+        exact sum of squares, decided under every rounding mode, and leaves
+        out a part too small to reach the last digit rather than square it.
+
+        Args:
+            precision: The significant digits of the result.
+            rounding_mode: How to round.
+
+        Returns:
+            The distance from zero.
+
+        Raises:
+            Error: Propagated from the `BigDecimal` arithmetic.
+        """
+        return self.real.hypot(precision, rounding_mode, other=self.imag)
+
+    def arg(
+        self,
+        precision: Int = PRECISION,
+        rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
+    ) raises -> BigDecimal:
+        """Returns the angle from the positive real axis, in `[-π, π]`.
+
+        This is `arctan2(imag, real)`, so the sign of a zero part picks the
+        side, as in Python's `cmath.phase()`: `-1+0j` gives `π` and `-1-0j`
+        gives `-π`.
+
+        Args:
+            precision: The significant digits of the result.
+            rounding_mode: How to round.
+
+        Returns:
+            The angle in radians.
+
+        Raises:
+            Error: Propagated from `BigDecimal.arctan2()`.
+        """
+        return self.imag.arctan2(precision, rounding_mode, other=self.real)
+
+    def is_zero(self) -> Bool:
+        """Returns whether both parts are zero, of either sign.
+
+        Returns:
+            Whether the number is zero.
+        """
+        return self.real.is_zero() and self.imag.is_zero()
+
+
+comptime BComplex = BigComplex
+"""A short name for `BigComplex`."""
+
+
+# ===----------------------------------------------------------------------=== #
+# Division with far-apart terms
+# ===----------------------------------------------------------------------=== #
+
+comptime _EXACT_SPREAD = 1000
+"""Digits two terms of a sum may lie apart, beyond the precision, and still
+be added exactly.
+
+Past this, `true_divide()` rounds its sums: `1E+1000000 + 1` exact is a
+million digits long.
+"""
+
+comptime _QUOTIENT_SLACK = 16
+"""Units in the last place a quotient of two rounded sums may be off.
+
+Each sum and the division round once, by half a unit relative to the
+value. Together that is under one and a half units of the leading digit,
+which can be fifteen of the last place.
+"""
+
+
+def _spread(x: BigDecimal, y: BigDecimal) -> Int:
+    """Returns how many digits apart the leading digits of two terms are.
+
+    Args:
+        x: One term.
+        y: The other.
+
+    Returns:
+        The distance between their adjusted exponents, or `0` if either is
+        zero, since adding zero costs nothing.
+    """
+    if x.is_zero() or y.is_zero():
+        return 0
+    return abs(x.adjusted() - y.adjusted())
+
+
+def _power_of_ten(exponent: Int, scale_by: Int = 1) -> BigDecimal:
+    """Returns `scale_by * 10^exponent`.
+
+    Args:
+        exponent: The power of ten.
+        scale_by: A small positive multiplier.
+
+    Returns:
+        The value, exactly.
+    """
+    return BigDecimal(
+        BigUInt.from_word_unsafe(BigUInt.Word(scale_by)), -exponent, False
+    )
+
+
+def _rounded(
+    value: BigDecimal, precision: Int, mode: RoundingMode
+) raises -> BigDecimal:
+    """Returns `value` rounded to `precision` significant digits.
+
+    Args:
+        value: The value.
+        precision: The significant digits.
+        mode: How to round.
+
+    Returns:
+        The rounded value.
+
+    Raises:
+        Error: Propagated from the rounding.
+    """
+    var out = value.copy()
+    out.round_to_precision_inplace(
+        precision=precision,
+        rounding_mode=mode,
+        remove_extra_digit_due_to_rounding=True,
+        fill_zeros_to_precision=False,
+    )
+    return out^
+
+
+def _sign_of_sum(var terms: List[BigDecimal]) raises -> Int:
+    """Returns the sign of the exact sum, without adding far-apart terms.
+
+    The terms are added from the largest down. Once the next term starts two
+    places below the last digit of what has been added, the rest, at most
+    three terms, cannot reach that last digit, so a nonzero sum so far has
+    the sign of the whole.
+
+    Args:
+        terms: Up to four terms.
+
+    Returns:
+        `1`, `-1` or `0`.
+
+    Raises:
+        Error: Propagated from the `BigDecimal` arithmetic.
+    """
+    var live = List[BigDecimal]()
+    for term in terms:
+        if not term.is_zero():
+            live.append(term.copy())
+    # Largest first. Four terms at most, so a plain insertion sort.
+    for i in range(1, len(live)):
+        var j = i
+        while j > 0 and live[j - 1].adjusted() < live[j].adjusted():
+            live.swap_elements(j - 1, j)
+            j -= 1
+
+    var sum = BigDecimal()
+    var last = 0
+    for term in live:
+        if sum.is_zero():
+            sum = term.copy()
+            last = -term.scale
+        elif term.adjusted() < last - 1:
+            break
+        else:
+            sum = sum.add(term)
+            last = min(last, -term.scale)
+    if sum.is_zero():
+        return 0
+    return -1 if sum.sign else 1
+
+
+def _decided_quotient(
+    p: BigDecimal,
+    q: BigDecimal,
+    minus: Bool,
+    r: BigDecimal,
+    s: BigDecimal,
+    precision: Int,
+    rounding_mode: RoundingMode,
+) raises -> BigDecimal:
+    """Returns `(p + q) / (r + s)`, or `(p - q) / (r + s)`, correctly
+    rounded, without forming the exact sums.
+
+    The sums and the quotient are rounded a few digits wider, and the answer
+    is taken if every value within the error bound rounds to it. Otherwise a
+    rounding boundary `B` lies within the bound, and the side the quotient
+    is on is the sign of `p ± q - B r - B s`, which `_sign_of_sum()` finds
+    exactly. `(1+1j) / (1E+1000000+1j)` rounded down needs this: its real
+    part is a hair above `1E-1000000`.
+
+    Args:
+        p: The first term of the numerator.
+        q: The second term.
+        minus: Whether `q` is subtracted rather than added.
+        r: The first term of the denominator; `r + s` is positive.
+        s: The second term.
+        precision: The significant digits of the result.
+        rounding_mode: How to round.
+
+    Returns:
+        The quotient.
+
+    Raises:
+        Error: Propagated from the `BigDecimal` arithmetic.
+    """
+    var second = q.copy_negate() if minus else q.copy()
+    var width = precision + 3
+    var top = p.add(second, width)
+    if top.is_zero():
+        # Only an exact zero rounds to zero, and then `|p| = |q|`, so the
+        # exact sum is short.
+        return p.add(second).true_divide(r.add(s), precision, rounding_mode)
+
+    var wide = top.true_divide(r.add(s, width), width)
+    var reach = _power_of_ten(wide.adjusted() - width + 1, _QUOTIENT_SLACK)
+    var low = wide.subtract(reach)
+    var high = wide.add(reach)
+    var low_rounded = _rounded(low, precision, rounding_mode)
+    var high_rounded = _rounded(high, precision, rounding_mode)
+    if low_rounded == high_rounded and low_rounded.scale == high_rounded.scale:
+        return low_rounded^
+
+    # The boundary between the two answers: one of them in a directed mode,
+    # the point halfway in a half mode. The bound is far narrower than the
+    # gap between them, so only the boundary lies inside it.
+    var candidates: List[BigDecimal] = [
+        low_rounded.copy(),
+        high_rounded.copy(),
+        low_rounded.add(high_rounded).multiply(BigDecimal("0.5")),
+    ]
+    for boundary in candidates:
+        if boundary < low or boundary > high:
+            continue
+        var terms: List[BigDecimal] = [
+            p.copy(),
+            second.copy(),
+            boundary.multiply(r).copy_negate(),
+            boundary.multiply(s).copy_negate(),
+        ]
+        var side = _sign_of_sum(terms^)
+        if side == 0:
+            return _rounded(boundary, precision, rounding_mode)
+        var hair = _power_of_ten(boundary.adjusted() - width - 5)
+        if side > 0:
+            return _rounded(boundary.add(hair), precision, rounding_mode)
+        return _rounded(boundary.subtract(hair), precision, rounding_mode)
+
+    # Not reached: some boundary separates the two answers.
+    return p.add(second).true_divide(r.add(s), precision, rounding_mode)

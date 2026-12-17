@@ -15,6 +15,7 @@ sum below rather than merely lose a digit somewhere invisible.
 
 from std import testing
 
+from decimo.bigcomplex.bigcomplex import BigComplex
 from decimo.bigdecimal.bigdecimal import BigDecimal
 from decimo.bigfloat.bigfloat import BigFloat
 from decimo.bigint.bigint import BigInt
@@ -91,6 +92,17 @@ def test_decimal128_through_parsable() raises:
         values[0] + values[1], Decimal128("0.3"), "0.1 + 0.2 is exactly 0.3"
     )
     testing.assert_equal(values[2], Decimal128("-7.25"), "-7.25")
+
+
+def test_bigcomplex_through_parsable() raises:
+    """`BigComplex` parsed through the trait, with the digits kept exactly."""
+    var tokens: List[String] = ["0.1+0.2j", "(0.2-0.2j)", "1e-3j"]
+    var values = _parse_all[BigComplex](tokens)
+
+    testing.assert_true(
+        values[0] + values[1] == BigComplex("0.3"), "the parts add exactly"
+    )
+    testing.assert_true(values[2] == BigComplex("0.001j"), "1e-3j")
 
 
 def test_parsable_rejects_nonsense() raises:

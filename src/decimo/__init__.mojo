@@ -47,6 +47,7 @@ from .biguint.biguint import BigUInt, BUInt
 from .bigdecimal.bigdecimal import BigDecimal, BDec, Decimal, PRECISION
 from .bigfloat.bigfloat import BigFloat, BFlt
 from .rational.rational import Frac, Rational
+from .bigcomplex.bigcomplex import BigComplex, BComplex
 from .rounding_mode import (
     RoundingMode,
     ROUND_DOWN,

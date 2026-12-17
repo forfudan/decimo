@@ -165,9 +165,24 @@ def test_arctan2_on_the_axes() raises:
     )
 
 
-def test_arctan2_of_the_origin_is_zero() raises:
-    """The origin carries no angle; zero is what `math.atan2` answers too."""
+def test_arctan2_of_the_origin_follows_the_signs() raises:
+    """Two zeros give what IEEE `atan2` gives: `±0` for `x = +0`, `±π` for
+    `x = -0`, with the sign of `y`. `BigComplex.arg()` relies on it."""
+    var whole_pi = pi(WIDTH + 2)
     assert_equal(String(arctan2(BDec("0"), BDec("0"), WIDTH)), "0")
+    assert_equal(String(arctan2(BDec("-0"), BDec("0"), WIDTH)), "-0")
+    assert_close(
+        whole_pi, arctan2(BDec("0"), BDec("-0"), WIDTH), "arctan2(0, -0)"
+    )
+    assert_close(
+        -whole_pi, arctan2(BDec("-0"), BDec("-0"), WIDTH), "arctan2(-0, -0)"
+    )
+    # The method rounds through the deciding loop, which must keep both.
+    assert_equal(
+        String(BDec("-0").arctan2(other=BDec("-0"))),
+        "-3.141592653589793238462643383",
+    )
+    assert_equal(String(BDec("-0").arctan2(other=BDec("0"))), "-0")
 
 
 def test_arctan2_crosses_the_negative_x_axis_continuously() raises:
