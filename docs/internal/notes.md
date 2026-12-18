@@ -888,7 +888,8 @@ with no warning: the `-1` becomes an `Optional` holding `-1`, so `== -1` is
 always False and `!= -1` always True. `>= 0` is a compile error, so only the
 equality forms slip through. Write `if s.find(x):` and `.value()`, and keep in
 mind that a match at index 0 is truthy. The migration checked every call
-site; a grep for `find(` with `-1` near it finds any new one.
+site; a grep for `find(` with `-1` near it finds any new one (skip the
+`.or_else(-1)` calls, which are correct).
 
 **`IntLiteral` arithmetic that leaves the literal type.**
 

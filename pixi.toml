@@ -226,7 +226,7 @@ python = "3.14.*"
 # `MACOSX_DEPLOYMENT_TARGET` decides the oldest macOS the wheel says it runs
 # on, and the wheel is tagged to match (see `hatch_build.py`); without it the
 # tag is the build machine's own version and the wheel is refused everywhere
-# older. Eleven, because that is what the three Mojo runtime libraries the
+# older. Eleven, because that is what the four Mojo runtime libraries the
 # wheel carries are built for (`otool -l` says `minos 11.0`), because the
 # extension itself calls nothing newer than `dlopen` and `stat`, and because
 # macOS 11 is where Apple silicon starts. A higher floor is not free: pixi

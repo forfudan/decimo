@@ -4,7 +4,7 @@ This is a list of changes for the Decimo package (formerly DeciMojo).
 
 ## 20261218 (v0.17.0)
 
-Decimo v0.17.0 adds `BigComplex`, a complex number with `BigDecimal` parts that reads and writes text as Python's `complex` does. `BigFloat` gets constructors and its functions as methods, every type takes an integer literal of any size, `BigInt` reads and writes text in bases 2 to 36, and `Rational` is complete. Large multiplications are about 1.6x faster, and several rounding and overflow defects are fixed.
+Decimo v0.17.0 adds `BigComplex`, a complex number with `BigDecimal` parts that reads and writes text in the form of Python's `complex`. `BigFloat` gets constructors and its functions as methods, every type takes an integer literal of any size, `BigInt` reads and writes text in bases 2 to 36, and `Rational` gets `//`, `%` and `divmod` with an `Int` or a `BigInt` on either side. Large multiplications are about 1.6x faster, and several rounding and overflow defects are fixed.
 
 Decimo v0.17.0 requires **Mojo v1.3.0**.
 
@@ -54,6 +54,7 @@ Decimo v0.17.0 requires **Mojo v1.3.0**.
 1. A `Decimal128` string with more than 38 digits is read correctly. Digits past the 38th before the point were dropped, so `"1" + 40 zeros + "e-20"` gave `1e17`. A nonzero digit past the 38th is no longer ignored when it breaks a tie (PR #404).
 1. A `Decimal128` string is rounded once. A number with a very small exponent was rounded twice, so `0.000…45|4999|5` ended in `46` instead of `45` (PR #404).
 1. A `Decimal128` string whose coefficient times its exponent exceeds 128 bits raises. It wrapped around, so `"3402823669209384635e20"` gave `36625392568231788544` (PR #404).
+1. A `Rational` from an integer literal wider than `Int` lost its high bits. `Rational` and `BigComplex` now keep every digit, as the other types do (PR #414).
 
 ### 💥 Breaking in v0.17.0
 

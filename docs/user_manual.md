@@ -1537,10 +1537,9 @@ print((a + b).precision)                      # 200: an operator takes the wider
 <!-- mdbook: page file="bigfloat/construction.md" -->
 ### Construction (BigFloat)
 
-`BigFloat(...)` takes text, an `Int`, a `Float64`, a literal or a `BigInt`,
-and operators take a literal on either side. The named forms
-`from_string()`, `from_int()`, `from_float64()`, `from_bigint()` and
-`from_bigint_exactly()` work too.
+`BigFloat(...)` takes text, an `Int`, a `Float64`, a literal or a `BigInt`.
+The named forms `from_string()`, `from_int()`, `from_float64()`,
+`from_bigint()` and `from_bigint_exactly()` work too.
 
 ```mojo
 from decimo import BigDecimal, BigFloat
@@ -1993,6 +1992,7 @@ print(Rational(3, 4))                      # 3/4
 print(Rational(BigInt(6), BigInt(8)))      # 3/4, reduced on the way in
 print(Rational("22/7"))                    # 22/7
 print(Rational("0.25"))                    # 1/4, a decimal literal
+print(Rational(10**30))                    # 1000000000000000000000000000000, a literal of any size
 print(Rational.from_float_scalar(0.1))     # 3602879701896397/36028797018963968
 ```
 
@@ -2136,7 +2136,7 @@ from decimo import BigComplex
 
 var z = BigComplex("1.5-2j")                    # from text
 var w = BigComplex(Decimal("0.5"), Decimal(1))  # from two parts
-var x: BigComplex = 3                           # an Int or a Decimal converts
+var x: BigComplex = 3                           # a literal, Int or Decimal converts
 print(z, w, x)              # (1.5-2j) (0.5+1j) (3+0j)
 print(BigComplex("-j"))     # -1j
 print(z.real, z.imag)       # 1.5 -2

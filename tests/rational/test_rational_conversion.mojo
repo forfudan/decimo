@@ -520,6 +520,22 @@ def test_from_float_scalar_narrower_subnormals_and_non_finite() raises:
     assert_true(raised, "a Float16 NaN is not a rational")
 
 
+def test_from_a_wide_integer_literal() raises:
+    """A literal wider than `Int` keeps every digit, as a numerator and in
+    arithmetic."""
+    var r: Rational = 123456789012345678901234567890
+    assert_equal(String(r), "123456789012345678901234567890")
+    assert_equal(
+        String(Rational(-340282366920938463463374607431768211456)),
+        "-340282366920938463463374607431768211456",
+    )
+    assert_equal(
+        String(Rational(1, 3) + 100000000000000000000000000000),
+        "300000000000000000000000000001/3",
+    )
+    assert_equal(String(Rational(7)), "7")
+
+
 def test_from_integral_scalar() raises:
     """Every integral width lands on an exact integer with denominator 1."""
     assert_equal(String(Rational.from_integral_scalar(Int8(-5))), "-5")

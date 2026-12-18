@@ -117,6 +117,25 @@ struct BigComplex(
         self.imag = BigDecimal()
 
     @implicit
+    def __init__[
+        v: __mlir_type.`!pop.int_literal`
+    ](out self, value: IntLiteral[v]):
+        """Initializes an integer literal of any size, with an imaginary part
+        of `+0`.
+
+        Without it a literal wider than `Int` would go through the `Int`
+        constructor and lose its high bits.
+
+        Parameters:
+            v: The literal's compile-time value.
+
+        Args:
+            value: The integer literal.
+        """
+        self.real = BigDecimal(value)
+        self.imag = BigDecimal()
+
+    @implicit
     def __init__(out self, value: Int):
         """Initializes an integer, with an imaginary part of `+0`.
 

@@ -46,7 +46,7 @@ The same library is packaged for Python as a near drop-in for the standard libra
 ![Decimo library](https://raw.githubusercontent.com/forfudan/forfudan-github-data/main/decimo/library.webp)  
 *Base-ten arithmetic, integers with no width limit, and an expression evaluator*
 
-Decimo provides arbitrary-precision integer, decimal, binary floating-point and rational types for Mojo. Its decimal types give exact results for financial modeling, scientific computing, and applications where floating-point approximation errors are unacceptable. Beyond basic arithmetic, the library has the exponential, logarithmic, trigonometric and hyperbolic functions.
+Decimo provides arbitrary-precision integer, decimal, binary floating-point, rational and complex types for Mojo. Its decimal types give exact results for financial modeling, scientific computing, and applications where floating-point approximation errors are unacceptable. Beyond basic arithmetic, the library has the exponential, logarithmic, trigonometric and hyperbolic functions.
 
 For Pythonistas, `decimo.BigInt` to Mojo is like `int` to Python, `decimo.BigDecimal` to Mojo is like `decimal.Decimal` to Python, and `decimo.Rational` to Mojo is like `fractions.Fraction` to Python. `decimo.BigFloat` to Mojo is like MPFR to C, and `decimo.Decimal128` to Mojo is like `System.Decimal` to C# or `rust_decimal` to Rust.
 
@@ -57,7 +57,7 @@ The core types are[^auxiliary]:
 - A 128-bit fixed-point decimal implementation (`Decimal128`) (alias `Dec128`) supporting up to 29 significant digits with a maximum of 28 decimal places[^fixed], which is a Mojo-native equivalent of C#'s `System.Decimal` or Rust's `rust_decimal`.
 - An arbitrary-precision binary floating-point implementation (`BigFloat`) (alias `BFlt`), correctly rounded in all seven rounding modes, which is a Mojo-native equivalent of MPFR's `mpfr_t`[^mpf].
 - An exact rational implementation (`Rational`) (alias `Frac`), a pair of `BigInt` kept in lowest terms, which is a Mojo-native equivalent of Python's `fractions.Fraction`.
-- An arbitrary-precision complex implementation (`BigComplex`) (alias `BComplex`), whose real and imaginary parts are `BigDecimal`s, reading and writing text as Python's `complex` does.
+- An arbitrary-precision complex implementation (`BigComplex`) (alias `BComplex`), whose real and imaginary parts are `BigDecimal`s, reading and writing text in the form of Python's `complex`.
 
 The [user manual](https://decimo.mojo-lang.com) covers each type in detail.
 

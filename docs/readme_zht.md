@@ -33,7 +33,7 @@ C#/.NET 的 `System.Decimal`。
 ![Decimo 庫](https://raw.githubusercontent.com/forfudan/forfudan-github-data/main/decimo/library.webp)  
 *十進制算術、沒有位寬上限的整數，以及一個表達式求值器*
 
-Decimo 爲 Mojo 提供任意精度的整數、小數、二進制浮點數和有理數類型。其中小數類型爲金融建模、科學計算以及浮點近似誤差不可接受的應用提供精確計算。除了基本算術運算外，該庫還包括指數、對數、三角和雙曲函數。
+Decimo 爲 Mojo 提供任意精度的整數、小數、二進制浮點數、有理數和複數類型。其中小數類型爲金融建模、科學計算以及浮點近似誤差不可接受的應用提供精確計算。除了基本算術運算外，該庫還包括指數、對數、三角和雙曲函數。
 
 對於 Python 用戶，`decimo.BInt` 之於 Mojo 就如同 `int` 之於 Python，`decimo.Decimal` 之於 Mojo 就如同 `decimal.Decimal` 之於 Python，`decimo.Rational` 之於 Mojo 就如同 `fractions.Fraction` 之於 Python。`decimo.BigFloat` 之於 Mojo 就如同 MPFR 之於 C，`decimo.Decimal128` 之於 Mojo 就如同 `System.Decimal` 之於 C# 或 `rust_decimal` 之於 Rust。
 
@@ -46,7 +46,7 @@ Decimo 爲 Mojo 提供任意精度的整數、小數、二進制浮點數和有�
   位數字[^fixed]。
 - 任意精度二進制浮點數實現 (`BigFloat`，別名 `BFlt`)，七種捨入模式下都正確捨入，是 MPFR `mpfr_t` 的 Mojo 原生等價實現[^mpf]。
 - 精確有理數實現 (`Rational`，別名 `Frac`)，由一對約分到最簡的 `BigInt` 組成，是 Python `fractions.Fraction` 的 Mojo 原生等價實現。
-- 任意精度複數實現 (`BigComplex`，別名 `BComplex`)，實部與虛部都是 `BigDecimal`，文本讀寫方式與 Python 的 `complex` 相同。
+- 任意精度複數實現 (`BigComplex`，別名 `BComplex`)，實部與虛部都是 `BigDecimal`，文本讀寫採用 Python `complex` 的格式。
 
 各類型的詳細用法見[用戶手冊](https://decimo.mojo-lang.com)（英文）。
 
@@ -57,7 +57,7 @@ Decimo 爲 Mojo 提供任意精度的整數、小數、二進制浮點數和有�
 | `BigFloat`   | `BFlt`            | 等價於 MPFR 的 `mpfr_t`                                        | Base-2^64         |
 | `Rational`   | `Frac`            | 精確有理數類型，等價於 Python 的 `fractions.Fraction`          | 兩個 `BigInt`     |
 | `Decimal128` | `Dec128`          | 128 位定點精度小數類型，等價於 C#/.NET 的 `System.Decimal`     | 三個 32 位字      |
-| `BigComplex` | `BComplex`        | 實部與虛部為 `BigDecimal` 的複數類型，類似 Python 的 `complex` | 兩個 `BigDecimal` |
+| `BigComplex` | `BComplex`        | 實部與虛部爲 `BigDecimal` 的複數類型，類似 Python 的 `complex` | 兩個 `BigDecimal` |
 
 輔助類型包括基於 10 進制的任意精度有符號整數類型 (`BigInt10`)
 和任意精度無符號整數類型 (`BigUInt`)，支持無限位數[^bigint10]。`BigUInt` 是
