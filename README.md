@@ -1,13 +1,13 @@
 # Decimo (formerly DeciMojo) <!-- omit from toc -->
 
-An arbitrary-precision integer, decimal, binary floating-point, and rational library for [Mojo](https://www.modular.com/mojo), written in **pure Mojo**, with a 128-bit fixed-point decimal type as well. Inspired by Python's `int`, `Decimal` and `Fraction`, MPFR, and C#/.NET's `System.Decimal`. Install it with `pixi add decimo`.
+An arbitrary-precision integer, decimal, binary floating-point, rational, and complex library for [Mojo](https://www.modular.com/mojo), written in **pure Mojo**, with a 128-bit fixed-point decimal type as well. Inspired by Python's `int`, `Decimal` and `Fraction`, MPFR, and C#/.NET's `System.Decimal`. Install it with `pixi add decimo`.
 
 Comes with an interactive arbitrary-precision calculator (REPL + one-shot mode) powered by [ArgMojo](https://github.com/forfudan/argmojo). Install it with `brew install forfudan/tap/decimo`.
 
 The same library is packaged for Python as a near drop-in for the standard library's `decimal`, and a superset of it: the whole of its method surface, plus `pi()`, `e()` and a 128-bit decimal type. Install it with `pip install decimo`.
 
-[![Version](https://img.shields.io/badge/version-v0.16.0-blue)](https://github.com/forfudan/decimo/releases/tag/v0.16.0)
-[![Mojo](https://img.shields.io/badge/mojo-1.2.0-orange)](https://docs.modular.com/mojo/manual/)
+[![Version](https://img.shields.io/badge/version-v0.17.0-blue)](https://github.com/forfudan/decimo/releases/tag/v0.17.0)
+[![Mojo](https://img.shields.io/badge/mojo-1.3.0-orange)](https://docs.modular.com/mojo/manual/)
 [![License](https://img.shields.io/github/license/forfudan/decimo)](https://github.com/forfudan/decimo/blob/main/LICENSE)
 [![Manual](https://img.shields.io/badge/user%20manual-decimo.mojo--lang.com-green)](https://decimo.mojo-lang.com)
 
@@ -15,13 +15,14 @@ The same library is packaged for Python as a near drop-in for the standard libra
 [![PyPI](https://img.shields.io/badge/pip%20install-decimo-blue)](https://pypi.org/project/decimo/)
 [![Homebrew](https://img.shields.io/badge/brew%20install-forfudan%2Ftap%2Fdecimo-orange)](https://github.com/forfudan/homebrew-tap)
 
-| Type         | Alias             | Information                                                                             | Layout       |
-| ------------ | ----------------- | --------------------------------------------------------------------------------------- | ------------ |
-| `BigInt`     | `BInt`            | Arbitrary-precision binary integer type, equivalent to Python's `int` and GMP's `mpz`   | Base-2^64    |
-| `BigDecimal` | `BDec`, `Decimal` | Arbitrary-precision decimal type, equivalent to Python's `decimal.Decimal` and libmpdec | Base-10^18   |
-| `BigFloat`   | `BFlt`            | Arbitrary-precision binary float type, equivalent to MPFR's `mpfr_t`                    | Base-2^64    |
-| `Rational`   | `Frac`            | Exact rational number type, equivalent to Python's `fractions.Fraction`                 | Two `BigInt` |
-| `Decimal128` | `Dec128`          | 128-bit fixed-precision decimal type, equivalent to C#/.NET's `System.Decimal`          | 32-bit words |
+| Type         | Alias             | Information                                                                             | Layout           |
+| ------------ | ----------------- | --------------------------------------------------------------------------------------- | ---------------- |
+| `BigInt`     | `BInt`            | Arbitrary-precision binary integer type, equivalent to Python's `int` and GMP's `mpz`   | Base-2^64        |
+| `BigDecimal` | `BDec`, `Decimal` | Arbitrary-precision decimal type, equivalent to Python's `decimal.Decimal` and libmpdec | Base-10^18       |
+| `BigFloat`   | `BFlt`            | Arbitrary-precision binary float type, equivalent to MPFR's `mpfr_t`                    | Base-2^64        |
+| `Rational`   | `Frac`            | Exact rational number type, equivalent to Python's `fractions.Fraction`                 | Two `BigInt`     |
+| `Decimal128` | `Dec128`          | 128-bit fixed-precision decimal type, equivalent to C#/.NET's `System.Decimal`          | 32-bit words     |
+| `BigComplex` | `BComplex`        | Arbitrary-precision complex type with `BigDecimal` parts, like Python's `complex`       | Two `BigDecimal` |
 
 <!--
 [![CI](https://img.shields.io/github/actions/workflow/status/forfudan/decimo/run_tests.yaml?branch=main&label=tests)](https://github.com/forfudan/decimo/actions/workflows/run_tests.yaml)
@@ -45,7 +46,7 @@ The same library is packaged for Python as a near drop-in for the standard libra
 ![Decimo library](https://raw.githubusercontent.com/forfudan/forfudan-github-data/main/decimo/library.webp)  
 *Base-ten arithmetic, integers with no width limit, and an expression evaluator*
 
-Decimo provides arbitrary-precision integer, decimal, binary floating-point and rational types for Mojo. Its decimal types give exact results for financial modeling, scientific computing, and applications where floating-point approximation errors are unacceptable. Beyond basic arithmetic, the library has the exponential, logarithmic, trigonometric and hyperbolic functions.
+Decimo provides arbitrary-precision integer, decimal, binary floating-point, rational and complex types for Mojo. Its decimal types give exact results for financial modeling, scientific computing, and applications where floating-point approximation errors are unacceptable. Beyond basic arithmetic, the library has the exponential, logarithmic, trigonometric and hyperbolic functions.
 
 For Pythonistas, `decimo.BigInt` to Mojo is like `int` to Python, `decimo.BigDecimal` to Mojo is like `decimal.Decimal` to Python, and `decimo.Rational` to Mojo is like `fractions.Fraction` to Python. `decimo.BigFloat` to Mojo is like MPFR to C, and `decimo.Decimal128` to Mojo is like `System.Decimal` to C# or `rust_decimal` to Rust.
 
@@ -56,6 +57,7 @@ The core types are[^auxiliary]:
 - A 128-bit fixed-point decimal implementation (`Decimal128`) (alias `Dec128`) supporting up to 29 significant digits with a maximum of 28 decimal places[^fixed], which is a Mojo-native equivalent of C#'s `System.Decimal` or Rust's `rust_decimal`.
 - An arbitrary-precision binary floating-point implementation (`BigFloat`) (alias `BFlt`), correctly rounded in all seven rounding modes, which is a Mojo-native equivalent of MPFR's `mpfr_t`[^mpf].
 - An exact rational implementation (`Rational`) (alias `Frac`), a pair of `BigInt` kept in lowest terms, which is a Mojo-native equivalent of Python's `fractions.Fraction`.
+- An arbitrary-precision complex implementation (`BigComplex`) (alias `BComplex`), whose real and imaginary parts are `BigDecimal`s, reading and writing text in the form of Python's `complex`.
 
 The [user manual](https://decimo.mojo-lang.com) covers each type in detail.
 
@@ -137,10 +139,10 @@ Then, you can install Decimo using any of these methods:
 1. From the `pixi` CLI, run the command ```pixi add decimo```. This fetches the
    latest version and makes it immediately available for import.
 
-1. In the `mojoproject.toml` file of your project, add the following dependency:
+1. In the `pixi.toml` file of your project, add the following dependency:
 
     ```toml
-    decimo = ">=0.16.0, <0.17.0"
+    decimo = ">=0.17.0, <0.18.0"
     ```
 
     Then run `pixi install` to download and install the package.
@@ -176,6 +178,7 @@ versions:
 | `decimo`   | v0.14.0 | >=1.0.0, <1.1.0 | pixi            |
 | `decimo`   | v0.15.0 | >=1.1.0, <1.2.0 | pixi            |
 | `decimo`   | v0.16.0 | >=1.2.0, <1.3.0 | pixi            |
+| `decimo`   | v0.17.0 | >=1.3.0, <1.4.0 | pixi            |
 
 </details>
 
@@ -815,7 +818,7 @@ If you find Decimo useful, consider listing it in your citations.
     year         = {2026},
     title        = {Decimo: An arbitrary-precision integer and decimal library for Mojo},
     url          = {https://github.com/forfudan/decimo},
-    version      = {0.16.0},
+    version      = {0.17.0},
     note         = {Computer Software}
 }
 ```

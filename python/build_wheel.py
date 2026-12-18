@@ -13,11 +13,12 @@ packaged for Python, so the two carry the same number, and PyPI, which
 refuses the same version twice, still takes every development build.
 
 The interesting part is the vendoring. `_decimo.so` does not stand alone: it
-loads three Mojo runtime libraries through an `@rpath` that points at the pixi
+loads the Mojo runtime libraries through an `@rpath` that points at the pixi
 environment on the machine that built it. A wheel with that path in it works
 only here. So the libraries are copied in next to the extension and every
 `@rpath` is rewritten to `@loader_path`, which means "the directory I am in".
-Together they come to about 1.6 MB.
+Since Mojo 1.3 they come to about 6 MB, and one of them ends in `.so`
+rather than `.dylib`.
 
 On Linux that job belongs to `auditwheel repair`: it copies the libraries
 in, rewrites the rpath with patchelf, and retags the wheel `manylinux` so
@@ -110,7 +111,7 @@ def vendor_runtime():
     # Start from a clean package directory. Leaving last run's libraries in
     # place would skip them here and, worse, leave them unsigned after the
     # extension beside them was rebuilt.
-    for stale in PACKAGE.glob("*.dylib"):
+    for stale in [*PACKAGE.glob("*.dylib"), *PACKAGE.glob("lib*.so")]:
         stale.unlink()
 
     copied = []

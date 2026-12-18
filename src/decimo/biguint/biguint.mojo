@@ -823,6 +823,9 @@ struct BigUInt(
         written as a plain number, every power up to `10^(18 * 65536)` was
         computed on each compile, which took two minutes.
 
+        Recheck on each Mojo release. If `base**h` keeps the `IntLiteral`
+        type again, the chain can go back to one line, `B**(C // 2)`.
+
         Parameters:
             v: The literal's compile-time value.
             c: The word count, a power of two from 2.

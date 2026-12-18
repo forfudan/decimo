@@ -282,6 +282,12 @@ def test_constructors() raises:
         String(BigComplex(BigDecimal("1"), BigDecimal("-1"))), "(1-1j)"
     )
     testing.assert_equal(String(BigComplex(String("(1-1j)"))), "(1-1j)")
+    var wide: BigComplex = 123456789012345678901234567890
+    testing.assert_equal(String(wide), "(123456789012345678901234567890+0j)")
+    testing.assert_equal(
+        String(BigComplex(-100000000000000000000000000000)),
+        "(-100000000000000000000000000000+0j)",
+    )
     testing.assert_equal(String(BigComplex.zero()), "0j")
     testing.assert_equal(String(BigComplex.one()), "(1+0j)")
     testing.assert_equal(

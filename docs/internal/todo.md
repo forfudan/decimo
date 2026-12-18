@@ -2,13 +2,13 @@
 
 Decided work only, one item each with the reason. Measurements and settled questions are in `notes.md`; designs for larger work are in `plans/`; finished plans are in `archived/`. Updated at each release.
 
-Last updated 2026-12-13.
+Last updated 2026-12-18.
 
 ## Order of work
 
 Work goes down this list. A release follows Mojo's release, not this list: when Mojo releases, decimo releases what is done.
 
-1. `BigComplex`, then the special functions.
+1. The `BigComplex` functions, then the special functions.
 2. `BigInt.to_bytes()` and `from_bytes()`.
 3. Random big numbers.
 4. The small API items: `signum()` and `clamp()`, `is_integer()`, `exponent()` and `significand()`, `is_close()`.
@@ -52,6 +52,10 @@ The order and the reasons are in `plans/math_functions.md`.
 
 - **`continued_fraction()` and `mediant()`.**
 - **Benchmarks.** There are none yet.
+
+## Mojo
+
+- **Recheck the Mojo 1.3 traps at each Mojo release:** `find()` compared with `-1`, and `IntLiteral` powers that become `Int`. They look like Mojo bugs; the workarounds can go once they are fixed. Details in `notes.md`.
 
 ## CLI and limo
 

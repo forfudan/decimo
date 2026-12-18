@@ -220,7 +220,7 @@ jobs:
             done
 
             # Strip the build-time absolute rpath and add a relocatable one.
-            for f in "${STAGE}/bin/decimo" "${STAGE}/lib/"*.dylib; do
+            for f in "${STAGE}/bin/decimo" "${STAGE}/lib/"*.dylib "${STAGE}/lib/"lib*.so; do
               [[ -f "$f" ]] || continue
               while IFS= read -r r; do
                 install_name_tool -delete_rpath "$r" "$f" 2>/dev/null || true

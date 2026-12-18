@@ -185,6 +185,25 @@ struct Rational(
         self.denominator = BigInt(UInt32(1))
 
     @implicit
+    def __init__[
+        v: __mlir_type.`!pop.int_literal`
+    ](out self, value: IntLiteral[v]):
+        """Initializes a rational number from an integer literal of any size
+        (denominator = 1).
+
+        Without it a literal wider than `Int` would go through the `Scalar`
+        constructor and lose its high bits.
+
+        Parameters:
+            v: The literal's compile-time value.
+
+        Args:
+            value: The integer literal.
+        """
+        self.numerator = BigInt(value)
+        self.denominator = BigInt(UInt32(1))
+
+    @implicit
     def __init__(out self, value: Scalar) where value.dtype.is_integral():
         """Initializes a rational number from an integral scalar
         (denominator = 1). This includes all SIMD integral types, such as
