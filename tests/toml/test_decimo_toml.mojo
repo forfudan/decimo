@@ -214,6 +214,49 @@ smile = "\\u0041"
     assert_true(doc.get("smile").as_string() == "A", "unicode \\u0041 = A")
 
 
+def test_escapes_outside_unicode_raise() raises:
+    """An escape that is not a Unicode scalar value raises: past `0x10FFFF`,
+    or a surrogate. It used to abort the process in `chr()`."""
+    var ok = parse_string('a = "\\U0010FFFF\\uD7FF\\uE000"')
+    assert_true(
+        ok.get("a").as_string() == chr(0x10FFFF) + chr(0xD7FF) + chr(0xE000),
+        "the edges of the valid range",
+    )
+    var bad: List[String] = [
+        'a = "\\U00110000"',
+        'a = "\\uD800"',
+        'a = "\\uDFFF"',
+        'a = """\\U7FFFFFFF"""',
+    ]
+    for text in bad:
+        var caught = False
+        try:
+            _ = parse_string(text)
+        except e:
+            caught = True
+            assert_true(
+                "Unicode scalar value" in String(e), "the message: " + String(e)
+            )
+        assert_true(caught, text + " should raise")
+
+
+def test_tokenizer_errors_raise() raises:
+    """A string the tokenizer cannot read raises, rather than ending the
+    document there."""
+    var bad: List[String] = [
+        'a = 1\nk = "unterminated\nb = 2',
+        'a = 1\nk = "x\ny"\nb = 2',
+    ]
+    for text in bad:
+        var caught = False
+        try:
+            _ = parse_string(text)
+        except e:
+            caught = True
+            assert_true("line 2" in String(e), "the line: " + String(e))
+        assert_true(caught, text + " should raise")
+
+
 # ---------------------------------------------------------------------------
 # 13. Integer bases: hex, octal, binary
 # ---------------------------------------------------------------------------

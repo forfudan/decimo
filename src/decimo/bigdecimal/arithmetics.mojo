@@ -61,6 +61,30 @@ def checked_scale(scale: Int, function: String) raises -> Int:
     return scale
 
 
+@always_inline
+def _sign_of_zero_sum(
+    x1_sign: Bool, x2_sign: Bool, rounding_mode: RoundingMode
+) -> Bool:
+    """Returns the sign of a sum that is exactly zero.
+
+    This is the IEEE 754 rule, which Python's `decimal` follows: two zeros of
+    the same sign keep it, `-0 + -0 = -0`. Any other zero sum, such as
+    `0 + -0` or `x - x`, is `+0`, or `-0` when rounding toward negative
+    infinity.
+
+    Args:
+        x1_sign: The sign of the first operand.
+        x2_sign: The sign of the second operand, as it is added.
+        rounding_mode: The rounding mode of the operation.
+
+    Returns:
+        True for `-0`.
+    """
+    if x1_sign == x2_sign:
+        return x1_sign
+    return rounding_mode == RoundingMode.ROUND_FLOOR
+
+
 def add(
     x1: BigDecimal,
     x2: BigDecimal,
@@ -77,7 +101,7 @@ def add(
             sum. When `>0` the exact sum is computed and then rounded
             to `precision` significant digits with `rounding_mode`.
         rounding_mode: How to round when `precision > 0`. HALF_EVEN by
-            default.
+            default. It also decides the sign of a zero result.
 
     Returns:
         The sum of x1 and x2 (exact when `precision == 0`, otherwise
@@ -88,7 +112,9 @@ def add(
     Rules for addition:
     - When `precision == 0`, the result is exact and its scale is the
       maximum of the two operands' scales.
-    - The result's sign is determined by the signs of the operands.
+    - A zero sum keeps the sign of two zeros of the same sign. Any other
+      zero sum is `+0`, or `-0` with `ROUND_FLOOR`, as in Python's
+      `decimal`.
 
     Raises:
         Error: If an arithmetic error occurs during computation.
@@ -99,7 +125,7 @@ def add(
         )
         if shortcut:
             return shortcut.take()
-        var result = add(x1, x2, precision=0)
+        var result = add(x1, x2, 0, rounding_mode)
         round_to_precision_inplace(
             result,
             precision,
@@ -111,13 +137,10 @@ def add(
 
     # Hot path: same scale and same sign → straight coefficient add.
     # Skips scale alignment, zero-operand probes, and sign branch entirely.
+    # A zero sum here is two zeros of the same sign, which keeps it.
     if x1.scale == x2.scale and x1.sign == x2.sign:
         var coef = x1.coefficient + x2.coefficient
-        return BigDecimal(
-            coefficient=coef^,
-            scale=x1.scale,
-            sign=False if coef.is_zero() else x1.sign,
-        )
+        return BigDecimal(coefficient=coef^, scale=x1.scale, sign=x1.sign)
 
     # Cold tail: differing scale and/or differing sign.
     var max_scale = max(x1.scale, x2.scale)
@@ -130,7 +153,7 @@ def add(
             return BigDecimal(
                 coefficient=BigUInt.zero(),
                 scale=max_scale,
-                sign=False,
+                sign=_sign_of_zero_sum(x1.sign, x2.sign, rounding_mode),
             )
         else:
             return x2.extend_precision(scale_factor2)
@@ -151,6 +174,7 @@ def add(
             x1.sign,
             x2.sign,
             max_scale,
+            rounding_mode,
         )
     return _combine_scaled_coefficients(
         x2.coefficient.multiply_by_power_of_ten(scale_factor2),
@@ -158,6 +182,7 @@ def add(
         x2.sign,
         x1.sign,
         max_scale,
+        rounding_mode,
     )
 
 
@@ -299,6 +324,7 @@ def _combine_scaled_coefficients(
     scaled_sign: Bool,
     other_sign: Bool,
     scale: Int,
+    rounding_mode: RoundingMode,
 ) raises -> BigDecimal:
     """Combines a coefficient we own with one we only borrow.
 
@@ -313,6 +339,7 @@ def _combine_scaled_coefficients(
         scaled_sign: Sign of the operand `scaled` came from.
         other_sign: Sign of the operand `other` came from.
         scale: Scale shared by both coefficients, and of the result.
+        rounding_mode: Decides the sign of a zero result.
 
     Returns:
         The combined value.
@@ -333,7 +360,11 @@ def _combine_scaled_coefficients(
         )
 
     # Equal magnitudes with opposite signs.
-    return BigDecimal(coefficient=BigUInt.zero(), scale=scale, sign=False)
+    return BigDecimal(
+        coefficient=BigUInt.zero(),
+        scale=scale,
+        sign=_sign_of_zero_sum(scaled_sign, other_sign, rounding_mode),
+    )
 
 
 def subtract(
@@ -353,7 +384,7 @@ def subtract(
             and then rounded to `precision` significant digits with
             `rounding_mode`.
         rounding_mode: How to round when `precision > 0`. HALF_EVEN by
-            default.
+            default. It also decides the sign of a zero result.
 
     Returns:
         The difference of x1 and x2 (x1 - x2). Exact when
@@ -363,7 +394,9 @@ def subtract(
 
     - When `precision == 0`, the result is exact and its scale is the
       maximum of the two operands' scales.
-    - The result's sign is determined by the signs of the operands.
+    - A zero difference is `-0` for `-0 - 0`. Any other zero difference,
+      such as `x - x`, is `+0`, or `-0` with `ROUND_FLOOR`, as in Python's
+      `decimal`.
 
     Raises:
         Error: If an arithmetic error occurs during computation.
@@ -374,7 +407,7 @@ def subtract(
         )
         if shortcut:
             return shortcut.take()
-        var result = subtract(x1, x2, precision=0)
+        var result = subtract(x1, x2, 0, rounding_mode)
         round_to_precision_inplace(
             result,
             precision,
@@ -389,12 +422,10 @@ def subtract(
     # - Same sign: subtract smaller magnitude from larger.
     if x1.scale == x2.scale:
         if x1.sign != x2.sign:
+            # A zero result here is `-0 - 0` or `0 - -0`, which keeps the
+            # sign of `x1`.
             var coef = x1.coefficient + x2.coefficient
-            return BigDecimal(
-                coefficient=coef^,
-                scale=x1.scale,
-                sign=False if coef.is_zero() else x1.sign,
-            )
+            return BigDecimal(coefficient=coef^, scale=x1.scale, sign=x1.sign)
         # Same sign: actual subtraction. The comparison below settles which
         # way round it goes, so `subtract_greater()` is told rather than asked
         # -- `-` would compare the pair a second time to decide whether to
@@ -412,9 +443,11 @@ def subtract(
                 coefficient=coef^, scale=x1.scale, sign=not x1.sign
             )
         else:
-            # |x1| == |x2|, result is +0
+            # |x1| == |x2| with the same sign: +0, or -0 with ROUND_FLOOR.
             return BigDecimal(
-                coefficient=BigUInt.zero(), scale=x1.scale, sign=False
+                coefficient=BigUInt.zero(),
+                scale=x1.scale,
+                sign=_sign_of_zero_sum(x1.sign, not x2.sign, rounding_mode),
             )
 
     # Cold tail: differing scale.
@@ -428,7 +461,7 @@ def subtract(
             return BigDecimal(
                 coefficient=BigUInt.zero(),
                 scale=max_scale,
-                sign=False,
+                sign=_sign_of_zero_sum(x1.sign, not x2.sign, rounding_mode),
             )
         else:
             return x1.extend_precision(scale_factor1)
@@ -448,6 +481,7 @@ def subtract(
             x1.sign,
             not x2.sign,
             max_scale,
+            rounding_mode,
         )
     return _combine_scaled_coefficients(
         x2.coefficient.multiply_by_power_of_ten(scale_factor2),
@@ -455,6 +489,7 @@ def subtract(
         not x2.sign,
         x1.sign,
         max_scale,
+        rounding_mode,
     )
 
 
@@ -574,7 +609,7 @@ def add_inplace(
             When `>0` the exact sum is computed and then rounded in
             place to `precision` significant digits with `rounding_mode`.
         rounding_mode: How to round when `precision > 0`. HALF_EVEN by
-            default.
+            default. It also decides the sign of a zero result.
 
     Raises:
         Error: If an arithmetic error occurs during computation.
@@ -603,7 +638,8 @@ def add_inplace_signed(
         x2_sign: The sign to treat `x2` as having.
         precision: Optional target significant-digit precision. When `0`
             the in-place sum is exact; when `>0` it is rounded in place.
-        rounding_mode: How to round when `precision > 0`.
+        rounding_mode: How to round when `precision > 0`. It also decides
+            the sign of a zero result.
 
     Raises:
         Error: If an arithmetic error occurs during computation.
@@ -624,7 +660,7 @@ def add_inplace_signed(
     if x1.coefficient.is_zero():
         if x2.coefficient.is_zero():
             x1.scale = max_scale
-            x1.sign = False
+            x1.sign = _sign_of_zero_sum(x1.sign, x2_sign, rounding_mode)
         else:
             x1.coefficient = x2.coefficient.multiply_by_power_of_ten(
                 scale_factor2
@@ -670,7 +706,7 @@ def add_inplace_signed(
             else:
                 x1.coefficient = BigUInt.zero()
                 x1.scale = max_scale
-                x1.sign = False
+                x1.sign = _sign_of_zero_sum(x1.sign, x2_sign, rounding_mode)
 
     if precision > 0:
         round_to_precision_inplace(
@@ -701,7 +737,7 @@ def subtract_inplace(
             then rounded in place to `precision` significant digits
             with `rounding_mode`.
         rounding_mode: How to round when `precision > 0`. HALF_EVEN by
-            default.
+            default. It also decides the sign of a zero result.
 
     Raises:
         Error: If an arithmetic error occurs during computation.

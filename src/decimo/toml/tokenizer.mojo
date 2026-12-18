@@ -28,6 +28,21 @@ comptime LITERAL_QUOTE = "'"
 """Character for literal (single-quoted) strings."""
 
 
+def _is_scalar_value(codepoint: Int) -> Bool:
+    """Returns whether a codepoint is a Unicode scalar value.
+
+    TOML's `\\u` and `\\U` escapes must name one: at most `0x10FFFF`, and
+    not a surrogate, `0xD800` to `0xDFFF`. `chr()` aborts on anything else.
+
+    Args:
+        codepoint: The codepoint.
+
+    Returns:
+        Whether it is a Unicode scalar value.
+    """
+    return codepoint <= 0x10FFFF and not (0xD800 <= codepoint <= 0xDFFF)
+
+
 def _hex_value(digits: String) -> Int:
     """Returns the value of hexadecimal digits already checked as valid.
 
@@ -494,7 +509,15 @@ struct Tokenizer:
                         ):
                             self._advance()
                         continue
-                    chars.append(self._read_escape_sequence())
+                    var escaped = self._read_escape_sequence()
+                    if not escaped:
+                        return Token(
+                            TokenType.ERROR,
+                            "Escape is not a Unicode scalar value",
+                            start_line,
+                            start_column,
+                        )
+                    chars.append(escaped.take())
                 else:
                     chars.append(self.current_char)
                     self._advance()
@@ -519,7 +542,15 @@ struct Tokenizer:
                     )
                 if not is_literal and self.current_char == "\\":
                     # Process escape sequence
-                    chars.append(self._read_escape_sequence())
+                    var escaped = self._read_escape_sequence()
+                    if not escaped:
+                        return Token(
+                            TokenType.ERROR,
+                            "Escape is not a Unicode scalar value",
+                            start_line,
+                            start_column,
+                        )
+                    chars.append(escaped.take())
                 else:
                     chars.append(self.current_char)
                     self._advance()
@@ -528,11 +559,16 @@ struct Tokenizer:
             TokenType.ERROR, "Unterminated string", start_line, start_column
         )
 
-    def _read_escape_sequence(mut self) -> String:
+    def _read_escape_sequence(mut self) -> Optional[String]:
         """Read and return the character for a backslash escape sequence.
 
         Assumes current_char is '\\'. Advances past the full sequence.
-        Handles: \\, \", \', \n, \t, \r, \b, \f.
+        Handles the escapes TOML defines, `\\uXXXX` and `\\UXXXXXXXX`
+        included.
+
+        Returns:
+            The character, or None for a `\\u` or `\\U` escape that is not a
+            Unicode scalar value, which is an error.
         """
         self._advance()  # skip the backslash
         var esc = self.current_char
@@ -569,7 +605,10 @@ struct Tokenizer:
                     return "\\u" + hex_str  # Invalid hex digit
                 hex_str += ch
                 self._advance()
-            return chr(_hex_value(hex_str))
+            var codepoint = _hex_value(hex_str)
+            if not _is_scalar_value(codepoint):
+                return None
+            return chr(codepoint)
         elif esc == "U":
             # \UXXXXXXXX — 8-digit unicode codepoint
             var hex_str = String("")
@@ -585,7 +624,10 @@ struct Tokenizer:
                     return "\\U" + hex_str  # Invalid hex digit
                 hex_str += ch
                 self._advance()
-            return chr(_hex_value(hex_str))
+            var codepoint = _hex_value(hex_str)
+            if not _is_scalar_value(codepoint):
+                return None
+            return chr(codepoint)
         else:
             # Unknown escape: keep as-is (backslash + char)
             return "\\" + esc
@@ -895,8 +937,7 @@ struct Tokenizer:
             tokens.append(token^)
             token = self.next_token()
 
-        # Add EOF token
-        if token.type == TokenType.EOF:
-            tokens.append(token^)
+        # The last token is the EOF, or the error that stopped the tokenizer.
+        tokens.append(token^)
 
         return tokens^

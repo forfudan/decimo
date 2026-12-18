@@ -927,7 +927,6 @@ def integer_root(
     r.scale -= exponent_decades
 
     # BigDecimal constants
-    var n_bd = BigDecimal.from_integral_scalar(n_int)
     var n_minus_1_bd = BigDecimal.from_integral_scalar(n_int - 1)
     var n_minus_1_int = n_int - 1
 
@@ -979,13 +978,10 @@ def integer_root(
         else:
             numerator = r.multiply(n_minus_1_bd).add(x_div_r_pow)
 
-        var r_new: BigDecimal
-        if n_int <= Int(BigUInt.Word.max):
-            r_new = numerator.true_divide_inexact_by_word(
-                BigUInt.Word(n_int), iter_precision
-            )
-        else:
-            r_new = numerator.true_divide_inexact(n_bd, iter_precision)
+        # `n` is at most 1000 here, so it is one word.
+        var r_new = numerator.true_divide_inexact_by_word(
+            BigUInt.Word(n_int), iter_precision
+        )
 
         # Check convergence
         if i >= 1:

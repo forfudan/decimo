@@ -1228,7 +1228,7 @@ print(Decimal("100").log(base=Decimal("10")))  # 2
 print(Decimal("8").log(base=2))                # 3.000000000000000000000000000
 ```
 
-`log`, `power`, `arctan2` and `hypot` take the other value by keyword: `x.log(base=b)`, `x.power(exponent=e)`, `y.arctan2(other=x)` and `x.hypot(other=y)`. An `Int` converts to a `Decimal`, so a positional `x.log(100)` would read as base 100 while `x.ln(100)` means 100 digits; the keyword keeps the two apart. The positional form still works, with a deprecation warning, and goes in v0.18.0.
+`log`, `power`, `arctan2` and `hypot` take the other value by keyword: `x.log(base=b)`, `x.power(exponent=e)`, `y.arctan2(other=x)` and `x.hypot(other=y)`. An `Int` converts to a `Decimal`, so a positional `x.log(100)` would read as base 100 while `x.ln(100)` means 100 digits; the keyword keeps the two apart. v0.17.0 still takes the positional form, with a deprecation warning. *To be in v0.18.0:* <!-- [forthcoming] --> the positional form is gone.
 
 #### Base-10 logarithm <!-- omit from toc -->
 
@@ -1675,7 +1675,7 @@ print(BigFloat.from_int(27, 53).log(base=BigFloat.from_int(3, 53)))  # 3
 print(BigFloat.from_int(27, 53).log(200, base=3).precision)  # 200
 ```
 
-The four methods of two values, `log`, `power`, `hypot` and `arctan2`, take the other value by keyword: `x.log(base=b)`, `x.power(exponent=e)`, `x.hypot(other=y)` and `y.arctan2(other=x)`. That keeps one rule for every method: a positional `Int` is a precision. Without a precision they keep the wider of the two precisions. The positional form, `x.log(b)`, still works in v0.17.0 with a deprecation warning, and goes in v0.18.0.
+The four methods of two values, `log`, `power`, `hypot` and `arctan2`, take the other value by keyword: `x.log(base=b)`, `x.power(exponent=e)`, `x.hypot(other=y)` and `y.arctan2(other=x)`. That keeps one rule for every method: a positional `Int` is a precision. Without a precision they keep the wider of the two precisions. v0.17.0 still takes the positional form, `x.log(b)`, with a deprecation warning. *To be in v0.18.0:* <!-- [forthcoming] --> the positional form is gone.
 
 <!-- mdbook: page file="bigfloat/bases.md" -->
 ### Other Bases and Exact Results (BigFloat)
