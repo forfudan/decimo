@@ -3,19 +3,17 @@ name: Rebuild the online book
 # The book at decimo.mojo-lang.com is built by a Cloudflare Worker from the
 # decimo-docs repository, which reads docs/user_manual.md from here. A push to
 # this repository does not reach Cloudflare by itself, so this job calls the
-# Worker's deploy hook when the manual changes on main.
+# Worker's deploy hook when a release is published. The site shows the
+# manual of the tag set in decimo-docs' scripts/build.sh, so a change on main
+# does not reach it until the next release.
 #
 # It needs the repository secret CLOUDFLARE_DEPLOY_HOOK: the URL from the
 # Worker, Settings > Builds > Deploy Hooks. Without the secret, the job does
 # nothing.
-#
-# When the site moves from main to the latest release tag, trigger this on
-# `release: types: [published]` instead of on a push.
 
 on:
-  push:
-    branches: [main]
-    paths: [docs/user_manual.md]
+  release:
+    types: [published]
   workflow_dispatch:
 
 permissions: {}
