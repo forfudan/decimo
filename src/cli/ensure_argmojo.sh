@@ -11,11 +11,8 @@
 #   2. Fallback: the upstream git repository, pinned at $ARGMOJO_COMMIT
 #      (= release v0.11.0).  The sources are cloned into temp/argmojo and
 #      precompiled to temp/argmojo.mojoc, which the CLI build picks up
-#      through its `-I temp` include path.
-#
-#      This is the path in use: the modular-community channel has no
-#      argmojo build for mojo-compiler 1.3 yet, so the dependency in
-#      pixi.toml is commented out and source 1 cannot satisfy the import.
+#      through its `-I temp` include path. Use it when the channel has
+#      no argmojo build for the Mojo version in pixi.toml yet.
 #
 # Usage:
 #   bash src/cli/ensure_argmojo.sh          # auto-detect (used by `pixi run buildcli`)

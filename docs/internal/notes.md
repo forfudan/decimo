@@ -877,6 +877,36 @@ differently for each residue of the dividend length mod 4. Two samples cannot
 cross that. `test_biguint_divide_across_the_dispatch_boundaries_against_python`
 now walks divisor 1-40 digits against dividend up to 90.
 
+### Mojo 1.3: two traps that look like bugs (20261218)
+
+Recheck both at each Mojo release. If Mojo fixes them, simplify the code
+that works around them.
+
+**`find()` compared with `-1`.** `String.find()` and `rfind()` return
+`Optional[Int]` since Mojo 1.3. `s.find(x) == -1` and `!= -1` still compile,
+with no warning: the `-1` becomes an `Optional` holding `-1`, so `== -1` is
+always False and `!= -1` always True. `>= 0` is a compile error, so only the
+equality forms slip through. Write `if s.find(x):` and `.value()`, and keep in
+mind that a match at index 0 is truthy. The migration checked every call
+site; a grep for `find(` with `-1` near it finds any new one.
+
+**`IntLiteral` arithmetic that leaves the literal type.**
+
+1. `B ** h` has the type `Int`, not `IntLiteral`, when the exponent `h`
+   depends on a parameter. `*` and `//` with the same dependent value stay
+   literals, and so does `**` with a dependent base and a plain exponent.
+   With `h = 30`, `comptime q = (10 ** 40) // 10 ** h` gives `-1`.
+2. A literal too large for `Int` is cut to 64 bits without an error:
+   `var x: Int = 1000000000000000000000000000000` prints
+   `5076944270305263616`. Point 1 is dangerous because of this one.
+3. A power of two plain numbers is worked out when it is seen, even in a
+   `comptime if` branch that is never taken. `10^(18 × 65536)` written out
+   made every compile from source two minutes longer.
+
+`BigUInt._literal_words_split()` works around all three: each exponent is
+written out, and the base comes in as a parameter. If `B ** h` keeps the
+literal type again, it can go back to one line, `B ** (C // 2)`.
+
 ## Test suite timing
 
 ### The harness prints milliseconds, not seconds

@@ -121,7 +121,7 @@ The source is on [GitHub](https://github.com/forfudan/decimo), and the
 
 Decimo is a [pixi](https://pixi.sh) package in the
 [modular-community](https://repo.prefix.dev/modular-community) channel. It
-needs Mojo 1.2.
+needs Mojo 1.3.
 
 To start a new project with Decimo:
 
@@ -145,7 +145,7 @@ Then run `pixi add decimo`, or add the dependency by hand and run
 `pixi install`:
 
 ```toml
-decimo = ">=0.16.0, <0.17.0"
+decimo = ">=0.17.0, <0.18.0"
 ```
 
 To check that it works, save this as `hello.mojo`:
@@ -250,8 +250,6 @@ to `BInt` where expected.
 
 #### From an integer literal of any size <!-- omit from toc -->
 
-*To be in v0.17.0.* <!-- [forthcoming] -->
-
 ```mojo
 var a: BInt = 12345678901234567890123456789012345678901234567890
 var b: BInt = -340282366920938463463374607431768211457
@@ -279,8 +277,6 @@ var f = BInt("1991_10,18")            # Mixed separators (= 19911018)
 > The string must represent an integer. `BInt("1.5")` raises an error. Scientific notation like `"1.23e5"` is accepted only if the result is an integer.
 
 #### From text in another base <!-- omit from toc -->
-
-*To be in v0.17.0.* <!-- [forthcoming] -->
 
 ```mojo
 var a = BInt("ff", base=16)                  # 255
@@ -833,7 +829,7 @@ var z: Decimal = 123456789012345678901234567890  # Wider than Int, still exact
 var w = Decimal(2**200)  # Worked out exactly at compile time
 ```
 
-*To be in v0.17.0:* <!-- [forthcoming] --> an integer literal of any size is exact, as `decimal.Decimal(int)` is in
+An integer literal of any size is exact, as `decimal.Decimal(int)` is in
 Python. A run-time `Int` is 64 bits, so `Decimal(n << 100)` for an `Int` `n`
 has already lost its high bits before `Decimal` sees it.
 
@@ -1232,7 +1228,7 @@ print(Decimal("100").log(base=Decimal("10")))  # 2
 print(Decimal("8").log(base=2))                # 3.000000000000000000000000000
 ```
 
-`log`, `power`, `arctan2` and `hypot` take the other value by keyword: `x.log(base=b)`, `x.power(exponent=e)`, `y.arctan2(other=x)` and `x.hypot(other=y)`. An `Int` converts to a `Decimal`, so a positional `x.log(100)` would read as base 100 while `x.ln(100)` means 100 digits; the keyword keeps the two apart. *To be in v0.17.0:* <!-- [forthcoming] --> the positional form still works, with a deprecation warning, and goes in v0.18.0.
+`log`, `power`, `arctan2` and `hypot` take the other value by keyword: `x.log(base=b)`, `x.power(exponent=e)`, `y.arctan2(other=x)` and `x.hypot(other=y)`. An `Int` converts to a `Decimal`, so a positional `x.log(100)` would read as base 100 while `x.ln(100)` means 100 digits; the keyword keeps the two apart. The positional form still works, with a deprecation warning, and goes in v0.18.0.
 
 #### Base-10 logarithm <!-- omit from toc -->
 
@@ -1278,7 +1274,7 @@ is its distance from the origin. Pass the other value by keyword.
 
 On the x-axis the sign of a zero counts, as in IEEE `atan2`: `y = 0` gives `0`
 for a positive `x` or `+0` and `π` for a negative `x` or `-0`, and `y = -0`
-gives `-0` or `-π`. *To be in v0.17.0.* <!-- [forthcoming] --> Before, two
+gives `-0` or `-π`. Before v0.17.0, two
 zeros gave `0` whatever their signs, and `arctan2(0, 1)` gave a zero with an
 exponent, such as `0E-43`.
 
@@ -1541,10 +1537,10 @@ print((a + b).precision)                      # 200: an operator takes the wider
 <!-- mdbook: page file="bigfloat/construction.md" -->
 ### Construction (BigFloat)
 
-*To be in v0.17.0:* <!-- [forthcoming] --> the constructors `BigFloat(...)` from text, an `Int`, a `Float64`, a
-literal or a `BigInt`, `from_bigint_exactly()`, and operators that take a
-literal. v0.16.0 has the named forms `from_string()`, `from_int()`,
-`from_float64()` and `from_bigint()`.
+`BigFloat(...)` takes text, an `Int`, a `Float64`, a literal or a `BigInt`,
+and operators take a literal on either side. The named forms
+`from_string()`, `from_int()`, `from_float64()`, `from_bigint()` and
+`from_bigint_exactly()` work too.
 
 ```mojo
 from decimo import BigDecimal, BigFloat
@@ -1668,7 +1664,7 @@ bits of pi, so the number of bits grows with the argument. `sin(2^300)` uses
 about 300 bits of pi. An argument with more integer bits than the largest
 allowed precision raises an error.
 
-*To be in v0.17.0:* <!-- [forthcoming] --> each function except the constants and the four arithmetic ones is also a method. `fma`, `remainder` and `fmod` always take a precision, as they do as functions. The rest come in two forms. Without a precision it keeps this value's own precision and rounds half to even. With a precision, and optionally a rounding mode, it behaves like the free function asked for those:
+Each function except the constants and the four arithmetic ones is also a method. `fma`, `remainder` and `fmod` always take a precision, as they do as functions. The rest come in two forms. Without a precision it keeps this value's own precision and rounds half to even. With a precision, and optionally a rounding mode, it behaves like the free function asked for those:
 
 ```mojo
 var x = BigFloat.from_int(2, 53)
@@ -1680,7 +1676,7 @@ print(BigFloat.from_int(27, 53).log(base=BigFloat.from_int(3, 53)))  # 3
 print(BigFloat.from_int(27, 53).log(200, base=3).precision)  # 200
 ```
 
-*To be in v0.17.0:* <!-- [forthcoming] --> the four methods of two values, `log`, `power`, `hypot` and `arctan2`, take the other value by keyword: `x.log(base=b)`, `x.power(exponent=e)`, `x.hypot(other=y)` and `y.arctan2(other=x)`. That keeps one rule for every method: a positional `Int` is a precision. Without a precision they keep the wider of the two precisions. The positional form, `x.log(b)`, still works in v0.17.0 with a deprecation warning, and goes in v0.18.0.
+The four methods of two values, `log`, `power`, `hypot` and `arctan2`, take the other value by keyword: `x.log(base=b)`, `x.power(exponent=e)`, `x.hypot(other=y)` and `y.arctan2(other=x)`. That keeps one rule for every method: a positional `Int` is a precision. Without a precision they keep the wider of the two precisions. The positional form, `x.log(b)`, still works in v0.17.0 with a deprecation warning, and goes in v0.18.0.
 
 <!-- mdbook: page file="bigfloat/bases.md" -->
 ### Other Bases and Exact Results (BigFloat)
@@ -2119,8 +2115,6 @@ exact.
 <!-- mdbook: page file="bigcomplex/index.md" -->
 ## Part V — BigComplex (`BComplex`)
 
-*To be in v0.17.0.* <!-- [forthcoming] -->
-
 A complex number whose real and imaginary parts are each a `Decimal`. The
 parts are held exactly as written, so `0.1+0.2j` is one tenth plus two tenths
 times `i`, and they round as a `Decimal` rounds.
@@ -2305,8 +2299,8 @@ problem, such as an `OverflowError`.
 
 An integer scalar other than `Int`, such as `Int64` or `UInt128`, goes through
 `from_integral_scalar()`. It raises `OverflowError` above `Dec128.MAX()`,
-which only 128-bit and 256-bit scalars can reach. *To be in v0.17.0:* <!-- [forthcoming] -->
-`Dec128(Int64(-5))` does the same.
+which only 128-bit and 256-bit scalars can reach. `Dec128(Int64(-5))` does
+the same.
 
 #### From an integer literal <!-- omit from toc -->
 
@@ -2315,8 +2309,7 @@ var a: Dec128 = 123
 var b: Dec128 = -79228162514264337593543950335   # Dec128.MIN()
 ```
 
-*To be in v0.17.0:* <!-- [forthcoming] --> a literal wider than `Int` works
-directly, up to `Dec128.MAX()` (v0.16.0 silently gets it wrong). A literal
+A literal wider than `Int` works directly, up to `Dec128.MAX()`. A literal
 beyond that is a compile-time error, which suggests `BigDecimal` instead:
 
 ```text

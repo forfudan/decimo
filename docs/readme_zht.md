@@ -1,7 +1,7 @@
 # Decimo（原名 DeciMojo） <!-- omit from toc -->
 
 以純 Mojo 寫成、由 [Mojo 程序設計語言 🔥](https://www.modular.com/mojo)
-實現的任意精度整數、小數、二進制浮點數與有理數運算庫，另有 128
+實現的任意精度整數、小數、二進制浮點數、有理數與複數運算庫，另有 128
 位定點小數類型。靈感來源自 Python 的 `int`、`Decimal` 和 `Fraction`、MPFR，以及
 C#/.NET 的 `System.Decimal`。
 
@@ -46,16 +46,18 @@ Decimo 爲 Mojo 提供任意精度的整數、小數、二進制浮點數和有�
   位數字[^fixed]。
 - 任意精度二進制浮點數實現 (`BigFloat`，別名 `BFlt`)，七種捨入模式下都正確捨入，是 MPFR `mpfr_t` 的 Mojo 原生等價實現[^mpf]。
 - 精確有理數實現 (`Rational`，別名 `Frac`)，由一對約分到最簡的 `BigInt` 組成，是 Python `fractions.Fraction` 的 Mojo 原生等價實現。
+- 任意精度複數實現 (`BigComplex`，別名 `BComplex`)，實部與虛部都是 `BigDecimal`，文本讀寫方式與 Python 的 `complex` 相同。
 
 各類型的詳細用法見[用戶手冊](https://decimo.mojo-lang.com)（英文）。
 
-| 類型         | 別名              | 信息                                      | 內部表示     |
-| ------------ | ----------------- | ----------------------------------------- | ------------ |
-| `BigInt`     | `BInt`            | 等價於 Python 的 `int` 和 GMP 的 `mpz`    | Base-2^64    |
-| `BigDecimal` | `BDec`, `Decimal` | 等價於 Python 的 `decimal.Decimal` 和 libmpdec | Base-10^18 |
-| `BigFloat`   | `BFlt`            | 等價於 MPFR 的 `mpfr_t`                   | Base-2^64    |
-| `Rational`   | `Frac`            | 精確有理數類型，等價於 Python 的 `fractions.Fraction` | 兩個 `BigInt` |
-| `Decimal128` | `Dec128`          | 128 位定點精度小數類型，等價於 C#/.NET 的 `System.Decimal` | 三個 32 位字 |
+| 類型         | 別名              | 信息                                                           | 內部表示          |
+| ------------ | ----------------- | -------------------------------------------------------------- | ----------------- |
+| `BigInt`     | `BInt`            | 等價於 Python 的 `int` 和 GMP 的 `mpz`                         | Base-2^64         |
+| `BigDecimal` | `BDec`, `Decimal` | 等價於 Python 的 `decimal.Decimal` 和 libmpdec                 | Base-10^18        |
+| `BigFloat`   | `BFlt`            | 等價於 MPFR 的 `mpfr_t`                                        | Base-2^64         |
+| `Rational`   | `Frac`            | 精確有理數類型，等價於 Python 的 `fractions.Fraction`          | 兩個 `BigInt`     |
+| `Decimal128` | `Dec128`          | 128 位定點精度小數類型，等價於 C#/.NET 的 `System.Decimal`     | 三個 32 位字      |
+| `BigComplex` | `BComplex`        | 實部與虛部為 `BigDecimal` 的複數類型，類似 Python 的 `complex` | 兩個 `BigDecimal` |
 
 輔助類型包括基於 10 進制的任意精度有符號整數類型 (`BigInt10`)
 和任意精度無符號整數類型 (`BigUInt`)，支持無限位數[^bigint10]。`BigUInt` 是
@@ -138,10 +140,10 @@ channels = ["https://conda.modular.com/max", "https://repo.prefix.dev/modular-co
 1. 從 `pixi`
    CLI，運行命令 ```pixi add decimo```。這會獲取最新版本並使其立即可用於導入。
 
-1. 在您項目的 `mojoproject.toml` 文件中，添加以下依賴：
+1. 在您項目的 `pixi.toml` 文件中，添加以下依賴：
 
     ```toml
-    decimo = ">=0.16.0, <0.17.0"
+    decimo = ">=0.17.0, <0.18.0"
     ```
 
     然後運行 `pixi install` 來下載並安裝包。
@@ -152,25 +154,26 @@ channels = ["https://conda.modular.com/max", "https://repo.prefix.dev/modular-co
 
 下表總結了包版本及其對應的 Mojo 版本：
 
-| 包名       | 版本    | Mojo 版本     | 包管理器 |
-| ---------- | ------- | ------------- | -------- |
-| `decimojo` | v0.1.0  | ==25.1        | magic    |
-| `decimojo` | v0.2.0  | ==25.2        | magic    |
-| `decimojo` | v0.3.0  | ==25.2        | magic    |
-| `decimojo` | v0.3.1  | >=25.2, <25.4 | pixi     |
-| `decimojo` | v0.4.x  | ==25.4        | pixi     |
-| `decimojo` | v0.5.0  | ==25.5        | pixi     |
-| `decimojo` | v0.6.0  | ==0.25.7      | pixi     |
-| `decimojo` | v0.7.0  | ==0.26.1      | pixi     |
-| `decimo`   | v0.8.0  | ==0.26.1      | pixi     |
-| `decimo`   | v0.9.0  | ==0.26.2      | pixi     |
-| `decimo`   | v0.10.0 | ==1.0.0b1     | pixi     |
-| `decimo`   | v0.11.0 | ==1.0.0b2     | pixi     |
-| `decimo`   | v0.12.0 | ==1.0.0       | pixi     |
-| `decimo`   | v0.13.0 | ==1.0.0       | pixi     |
-| `decimo`   | v0.14.0 | ==1.0.0       | pixi     |
-| `decimo`   | v0.15.0 | ==1.1.0       | pixi     |
-| `decimo`   | v0.16.0 | >=1.2.0,<1.3.0 | pixi     |
+| 包名       | 版本    | Mojo 版本       | 包管理器 |
+| ---------- | ------- | --------------- | -------- |
+| `decimojo` | v0.1.0  | ==25.1          | magic    |
+| `decimojo` | v0.2.0  | ==25.2          | magic    |
+| `decimojo` | v0.3.0  | ==25.2          | magic    |
+| `decimojo` | v0.3.1  | >=25.2, <25.4   | pixi     |
+| `decimojo` | v0.4.x  | ==25.4          | pixi     |
+| `decimojo` | v0.5.0  | ==25.5          | pixi     |
+| `decimojo` | v0.6.0  | ==0.25.7        | pixi     |
+| `decimojo` | v0.7.0  | ==0.26.1        | pixi     |
+| `decimo`   | v0.8.0  | ==0.26.1        | pixi     |
+| `decimo`   | v0.9.0  | ==0.26.2        | pixi     |
+| `decimo`   | v0.10.0 | ==1.0.0b1       | pixi     |
+| `decimo`   | v0.11.0 | ==1.0.0b2       | pixi     |
+| `decimo`   | v0.12.0 | >=1.0.0, <1.1.0 | pixi     |
+| `decimo`   | v0.13.0 | >=1.0.0, <1.1.0 | pixi     |
+| `decimo`   | v0.14.0 | >=1.0.0, <1.1.0 | pixi     |
+| `decimo`   | v0.15.0 | >=1.1.0, <1.2.0 | pixi     |
+| `decimo`   | v0.16.0 | >=1.2.0, <1.3.0 | pixi     |
+| `decimo`   | v0.17.0 | >=1.3.0, <1.4.0 | pixi     |
 
 ### 安裝命令行計算器
 
@@ -529,7 +532,7 @@ Python 遷移到 Mojo 時，我需要一個可靠的、能够正確捨入的、�
     year         = {2026},
     title        = {Decimo: An arbitrary-precision integer and decimal library for Mojo},
     url          = {https://github.com/forfudan/decimo},
-    version      = {0.16.0},
+    version      = {0.17.0},
     note         = {Computer Software}
 }
 ```

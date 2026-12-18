@@ -2,7 +2,11 @@
 
 This is a list of changes for the Decimo package (formerly DeciMojo).
 
-## Unreleased (v0.17.0)
+## 20261218 (v0.17.0)
+
+Decimo v0.17.0 adds `BigComplex`, a complex number with `BigDecimal` parts that reads and writes text as Python's `complex` does. `BigFloat` gets constructors and its functions as methods, every type takes an integer literal of any size, `BigInt` reads and writes text in bases 2 to 36, and `Rational` is complete. Large multiplications are about 1.6x faster, and several rounding and overflow defects are fixed.
+
+Decimo v0.17.0 requires **Mojo v1.3.0**.
 
 ### ⭐️ New in v0.17.0
 
@@ -33,7 +37,7 @@ This is a list of changes for the Decimo package (formerly DeciMojo).
 ### 🩹 Fixed in v0.17.0
 
 1. An integer literal wider than `Int` was cut to 64 bits without an error, so `var x: BInt = 2**100` was wrong (PR #398).
-1. A `BigDecimal` scale could overflow `Int` and wrap: `BigDecimal("1E18446744073709551916")` read as `1E+300`. The parser, `multiply`, `true_divide` and `power` raise `OverflowError` beyond `MAX_SCALE`, a quarter of `Int.MAX`. `BigInt` and `BigFloat` share the parser (PR #395).
+1. A `BigDecimal` scale could overflow `Int` and wrap: `BigDecimal("1E18446744073709551916")` read as `1E+300`. The parser, `multiply`, `true_divide` and `power` raise `OverflowError` beyond `MAX_SCALE`, a quarter of `Int.max`. `BigInt` and `BigFloat` share the parser (PR #395).
 1. `1E+9223372036854775807 + 1` aborted the process. A rounded `BigDecimal` sum of far-apart operands no longer builds the exact sum (PR #395).
 1. `2 ** 1E+12` is right in its last digit, and `(-1) ** n` and `10 ** n` answer for a whole `n` of 1e9 or more (PR #395).
 1. `BigFloat`'s `hypot`, `exp10`, and `arctan2` with a very small ratio gave a wrong last digit in the directed modes (PR #396).
@@ -54,7 +58,7 @@ This is a list of changes for the Decimo package (formerly DeciMojo).
 ### 💥 Breaking in v0.17.0
 
 1. Decimo requires Mojo v1.3.0 (`>=1.3.0,<1.4.0`). The CLI needs `argmojo` v0.11.0 (PR #413).
-1. `BigFloat.zero(precision, sign)` requires the precision. `BigFloat.zero()` without arguments gives 53 bits (PR #391).
+1. `BigFloat.zero()` with a sign needs a precision as well: `BigFloat.zero(53, True)`. Without arguments it gives a 53-bit zero (PR #391).
 
 ## 20261024 (v0.16.0)
 

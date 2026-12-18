@@ -1,18 +1,18 @@
 [workspace]
 authors = ["ZHU Yuhao (朱宇浩) <dr.yuhao.zhu@outlook.com>"]
 channels = ["https://conda.modular.com/max", "https://repo.prefix.dev/modular-community", "conda-forge"]
-description = "An arbitrary-precision integer, decimal, binary floating-point, and rational library for Mojo, written in pure Mojo, with a 128-bit fixed-point decimal type as well."
+description = "An arbitrary-precision integer, decimal, binary floating-point, rational, and complex library for Mojo, written in pure Mojo, with a 128-bit fixed-point decimal type as well."
 license = "Apache-2.0"
 name = "decimo"
 platforms = ["osx-arm64", "linux-64", "linux-aarch64"]
 readme = "README.md"
-version = "0.16.0"
+version = "0.17.0"
 
 [dependencies]
 # CLI argument parsing for the Decimo calculator. `pixi run buildcli`
 # falls back to the pinned upstream commit (see src/cli/ensure_argmojo.sh)
 # if the following line is commented out.
-# argmojo = ">=0.11.0,<0.12.0" # back once 0.11.0 is on the conda channel
+argmojo = ">=0.11.0,<0.12.0"
 mojo = ">=1.3.0,<1.4.0" # Mojo language compiler and runtime
 python = ">=3.13" # For Python bindings and tests
 ruff = ">=0.15.0" # Python code formatter
