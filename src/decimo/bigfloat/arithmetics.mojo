@@ -85,10 +85,10 @@ def _difference_at_most(left: Int, right: Int, bound: Int) -> Bool:
     added to `Int.MAX` is negative in both.
     """
     if left >= right:
-        if right < 0 and left > Int.MAX + right:
+        if right < 0 and left > Int.max + right:
             return False
         return left - right <= bound
-    if left < 0 and right > Int.MAX + left:
+    if left < 0 and right > Int.max + left:
         return True
     return left - right <= bound
 
@@ -107,14 +107,14 @@ def _checked_sum(left: Int, right: Int, what: String) raises -> Int:
     Raises:
         OverflowError: If the sum is outside `Int`.
     """
-    if right > 0 and left > Int.MAX - right:
+    if right > 0 and left > Int.max - right:
         raise OverflowError(
             message=(
                 "The exponent of the " + what + " is above what an Int holds."
             ),
             function="_checked_sum()",
         )
-    if right < 0 and left < Int.MIN - right:
+    if right < 0 and left < Int.min - right:
         raise OverflowError(
             message=(
                 "The exponent of the " + what + " is below what an Int holds."
@@ -176,12 +176,12 @@ def _checked_difference(left: Int, right: Int) raises -> Int:
     Raises:
         OverflowError: If the difference is outside `Int`.
     """
-    if right < 0 and left > Int.MAX + right:
+    if right < 0 and left > Int.max + right:
         raise OverflowError(
             message="The exponent of the quotient is above what an Int holds.",
             function="_checked_difference()",
         )
-    if right > 0 and left < Int.MIN + right:
+    if right > 0 and left < Int.min + right:
         raise OverflowError(
             message="The exponent of the quotient is below what an Int holds.",
             function="_checked_difference()",
@@ -301,7 +301,7 @@ def _combine(
         # and `small.exponent` is at least `Int.MIN` with a precision of at
         # least one bit, so `big.exponent` is above `Int.MIN + stretch`.
         debug_assert(
-            big.exponent > Int.MIN + stretch,
+            big.exponent > Int.min + stretch,
             "the far case lowered an exponent below Int.MIN",
         )
         return BigFloat.from_rounded_parts(

@@ -507,7 +507,7 @@ def test_from_float_scalar_narrower_subnormals_and_non_finite() raises:
 
     var raised = False
     try:
-        _ = Rational.from_float_scalar(Float32.MAX * Float32(2.0))
+        _ = Rational.from_float_scalar(Float32.max * Float32(2.0))
     except:
         raised = True
     assert_true(raised, "an infinite Float32 is not a rational")
@@ -523,15 +523,15 @@ def test_from_float_scalar_narrower_subnormals_and_non_finite() raises:
 def test_from_integral_scalar() raises:
     """Every integral width lands on an exact integer with denominator 1."""
     assert_equal(String(Rational.from_integral_scalar(Int8(-5))), "-5")
-    assert_equal(String(Rational.from_integral_scalar(Int8.MIN)), "-128")
-    assert_equal(String(Rational.from_integral_scalar(UInt8.MAX)), "255")
+    assert_equal(String(Rational.from_integral_scalar(Int8.min)), "-128")
+    assert_equal(String(Rational.from_integral_scalar(UInt8.max)), "255")
     assert_equal(String(Rational.from_integral_scalar(Int32(0))), "0")
     assert_equal(
-        String(Rational.from_integral_scalar(Int64.MIN)),
+        String(Rational.from_integral_scalar(Int64.min)),
         "-9223372036854775808",
     )
     assert_equal(
-        String(Rational.from_integral_scalar(UInt64.MAX)),
+        String(Rational.from_integral_scalar(UInt64.max)),
         "18446744073709551615",
     )
 

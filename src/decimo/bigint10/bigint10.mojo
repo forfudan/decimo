@@ -311,7 +311,7 @@ struct BigInt10(
         )
 
     @staticmethod
-    def from_string(value: StringSlice) raises -> Self:
+    def from_string(value: StringSpan) raises -> Self:
         """Initializes a BigInt10 from a string representation.
         The string is normalized with `decimo_str.parse_numeric_string()`.
 
@@ -486,8 +486,8 @@ struct BigInt10(
         # Intermediate variables made due to a bug in Mojo compiler, see:
         # https://github.com/modular/modular/issues/5931
         # TODO: Remove these intermediate variables after the bug is fixed.
-        var int_min = Int.MIN
-        var int_max = Int.MAX
+        var int_min = Int.min
+        var int_max = Int.max
         if value < Int128(int_min) or value > Int128(int_max):
             raise OverflowError(
                 message="The number exceeds the size of Int.",

@@ -81,7 +81,7 @@ def test_force_plain_never_shows_an_exponent() raises:
     for value in sweep_values():
         var text = value.to_string(force_plain=True)
         assert_true(
-            text.find("E") == -1 and text.find("e") == -1,
+            not text.find("E") and not text.find("e"),
             "force_plain produced an exponent: " + text,
         )
         assert_true(

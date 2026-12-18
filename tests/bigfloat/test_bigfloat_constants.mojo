@@ -734,7 +734,7 @@ def test_a_precision_must_fit_the_guard_bits() raises:
     the series carry more on top of that, so a precision near `Int.MAX` would
     wrap rather than round.
     """
-    for precision in [0, -1, Int.MAX, Int.MAX // 4 + 1]:
+    for precision in [0, -1, Int.max, Int.max // 4 + 1]:
         for which in [0, 1, 2]:
             var raised = False
             try:

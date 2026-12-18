@@ -112,9 +112,9 @@ def _shorten_path(full_path: String) -> String:
 
 @no_inline
 def _shorten_path_implementation(full_path: String) -> String:
-    var src_idx = full_path.rfind("src/")
-    var tests_idx = full_path.rfind("tests/")
-    var benches_idx = full_path.rfind("benches/")
+    var src_idx = full_path.rfind("src/").or_else(-1)
+    var tests_idx = full_path.rfind("tests/").or_else(-1)
+    var benches_idx = full_path.rfind("benches/").or_else(-1)
 
     # We need to handle the cases like the following paths:
     # .../tests/.../src/...
@@ -128,8 +128,8 @@ def _shorten_path_implementation(full_path: String) -> String:
     if idx >= 0:
         return "./" + String(full_path[byte=idx:])
     var last_slash = full_path.rfind("/")
-    if last_slash >= 0:
-        return String(full_path[byte = last_slash + 1 :])
+    if last_slash:
+        return String(full_path[byte = last_slash.value() + 1 :])
     return full_path
 
 

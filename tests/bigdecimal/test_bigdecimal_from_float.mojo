@@ -128,7 +128,7 @@ def test_non_finite_raises() raises:
     with assert_raises():
         _ = BigDecimal.from_float_scalar(Float64("1e400") - Float64("1e400"))
     with assert_raises():
-        _ = BigDecimal.from_float_scalar(Float32.MAX * Float32(2.0))
+        _ = BigDecimal.from_float_scalar(Float32.max * Float32(2.0))
 
 
 def test_agrees_with_rational() raises:

@@ -199,7 +199,7 @@ def _is_space(byte: UInt8) -> Bool:
 # ===----------------------------------------------------------------------=== #
 
 
-def parse(text: StringSlice, base: Int) raises -> BigInt:
+def parse(text: StringSpan, base: Int) raises -> BigInt:
     """Reads an integer in `base` with the syntax of Python's `int()`.
 
     It works in two passes. The first checks the syntax and collects the

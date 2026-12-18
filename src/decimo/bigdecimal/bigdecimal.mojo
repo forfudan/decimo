@@ -263,7 +263,7 @@ struct BigDecimal(
         else:
             self = Self(BigUInt(L), scale=0, sign=False)
 
-    def __init__(out self, value: StringSlice) raises:
+    def __init__(out self, value: StringSpan) raises:
         """Constructs a BigDecimal from a string representation.
 
         Args:
@@ -628,7 +628,7 @@ struct BigDecimal(
         )
 
     @staticmethod
-    def from_string(value: StringSlice) raises -> Self:
+    def from_string(value: StringSpan) raises -> Self:
         """Initializes a BigDecimal from a string representation.
         The string is normalized with `decimo.str.parse_numeric_string()`.
 
@@ -1006,7 +1006,7 @@ struct BigDecimal(
             # preserve all digits so that __str__ stays round-trip safe.
             var coef = coefficient_string
             if scientific:
-                var coef_byte = StringSlice(coef).as_bytes()
+                var coef_byte = StringSpan(coef).as_bytes()
                 var clen = len(coef_byte)
                 var cptr = coef_byte.unsafe_ptr()
                 while (
@@ -1185,7 +1185,7 @@ struct BigDecimal(
                 digits,
             )
             return String(
-                StringSlice(
+                StringSpan(
                     unsafe_from_utf8=Span(
                         unsafe_ptr=buffer.unsafe_ptr(), length=length
                     )
@@ -1239,7 +1239,7 @@ struct BigDecimal(
                 digits,
             )
             writer.write(
-                StringSlice(
+                StringSpan(
                     unsafe_from_utf8=Span(
                         unsafe_ptr=buffer.unsafe_ptr(), length=length
                     )
@@ -1252,7 +1252,7 @@ struct BigDecimal(
             digits,
         )
         writer.write(
-            StringSlice(
+            StringSpan(
                 unsafe_from_utf8=Span(
                     unsafe_ptr=buffer.unsafe_ptr(), length=length
                 )
@@ -3708,7 +3708,7 @@ struct BigDecimal(
         instead of a `Tuple[int]` for better performance in Mojo.
         """
         var coef_str = self.coefficient.to_string()
-        var coef_byte = StringSlice(coef_str).as_bytes()
+        var coef_byte = StringSpan(coef_str).as_bytes()
         var n = len(coef_byte)
         var ptr = coef_byte.unsafe_ptr()
         var digits = List[UInt8](capacity=n)
@@ -4233,7 +4233,7 @@ def _insert_digit_separators(s: String, delimiter: String) -> String:
     if not delimiter:
         return s
 
-    var sb = StringSlice(s).as_bytes()
+    var sb = StringSpan(s).as_bytes()
     var n = len(sb)
     var ptr = sb.unsafe_ptr()
 
@@ -4360,7 +4360,7 @@ def _multiply_by_power_of_two(mut x: BigUInt, n: Int):
         )
 
 
-def _from_plain_string(value: StringSlice) raises -> Optional[BigDecimal]:
+def _from_plain_string(value: StringSpan) raises -> Optional[BigDecimal]:
     """Reads `[-+]?digits[.digits]` into words without an intermediate list.
 
     Args:

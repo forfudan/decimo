@@ -203,7 +203,7 @@ trait Parsable:
     """
 
     @staticmethod
-    def from_string(value: StringSlice) raises -> Self:
+    def from_string(value: StringSpan) raises -> Self:
         """Returns the value the decimal literal `value` denotes.
 
         Args:

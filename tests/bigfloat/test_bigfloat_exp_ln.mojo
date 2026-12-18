@@ -875,7 +875,7 @@ def test_the_range_ends_exactly_where_the_exponent_does() raises:
 
 
 def test_a_precision_must_fit_the_guard_bits() raises:
-    for precision in [0, -1, Int.MAX, Int.MAX // 4 + 1]:
+    for precision in [0, -1, Int.max, Int.max // 4 + 1]:
         for which in [0, 1]:
             var raised = False
             try:
@@ -907,7 +907,7 @@ def test_an_argument_at_the_top_of_the_range_is_refused() raises:
     """
     var huge = BigFloat(
         significand=BigInt("129"),
-        exponent=Int.MAX - 100,
+        exponent=Int.max - 100,
         precision=8,
         sign=False,
     )

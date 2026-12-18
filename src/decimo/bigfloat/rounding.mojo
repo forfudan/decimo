@@ -36,7 +36,7 @@ from decimo.errors import OverflowError, ValueError
 from decimo.rounding_mode import RoundingMode
 
 
-comptime MAX_PRECISION: Int = Int.MAX // 4
+comptime MAX_PRECISION: Int = Int.max // 4
 """The widest precision this layer accepts.
 
 Every operation adds guard bits before it rounds -- two for an addition, a
@@ -100,7 +100,7 @@ def _lowered(exponent: Int, by: Int) raises -> Int:
     nowhere to go. Wrapping round would answer with the largest exponent
     there is, so the answer is a refusal instead.
     """
-    if exponent < Int.MIN + by:
+    if exponent < Int.min + by:
         raise OverflowError(
             message=(
                 "Normalizing to this precision needs an exponent below what"
@@ -131,7 +131,7 @@ def _raised(exponent: Int, by: Int) raises -> Int:
     the top of the range sum to one whose exponent is a step above it, and a
     step above the top is a refusal rather than the bottom.
     """
-    if exponent > Int.MAX - by:
+    if exponent > Int.max - by:
         raise OverflowError(
             message=(
                 "Normalizing to this precision needs an exponent above what"
@@ -522,12 +522,12 @@ def tightened(x: BigFloat) raises -> BigFloat:
     )
 
 
-def cubic_term_is_below_a_guard_unit(x: BigFloat, guard: Int) raises -> Bool:
+def cubic_term_is_below_a_guard_unit(x: BigFloat, guards: Int) raises -> Bool:
     """Whether `x^3` is small enough for a guard unit to stand in for it.
 
     Args:
         x: The argument, finite and not zero.
-        guard: How many guard bits the rounding will be given.
+        guards: How many guard bits the rounding will be given.
 
     Returns:
         True when the cubic correction is below one guard unit of `x`, which
@@ -554,7 +554,7 @@ def cubic_term_is_below_a_guard_unit(x: BigFloat, guard: Int) raises -> Bool:
     """
     var tight = tightened(x)
     var leading = leading_bit_position(tight)
-    return (leading + leading) < BigInt(-(tight.precision + guard + 1))
+    return (leading + leading) < BigInt(-(tight.precision + guards + 1))
 
 
 def guard_bits(x: BigFloat, precision: Int) raises -> Int:
@@ -578,10 +578,10 @@ def guard_bits(x: BigFloat, precision: Int) raises -> Int:
     declares: see `tightened()` for why the difference matters.
     """
     var bits = tightened(x).precision
-    var guard = 2
-    if precision + 2 - bits > guard:
-        guard = precision + 2 - bits
-    return guard
+    var guards = 2
+    if precision + 2 - bits > guards:
+        guards = precision + 2 - bits
+    return guards
 
 
 def rounded_beside(
@@ -628,8 +628,8 @@ def rounded_beside(
     and the answer is `1/8`.
     """
     var tight = tightened(x)
-    var guard = guard_bits(tight, precision)
-    if tight.exponent < Int.MIN + guard:
+    var guards = guard_bits(tight, precision)
+    if tight.exponent < Int.min + guards:
         raise OverflowError(
             message=(
                 "This argument sits too low in the exponent range to leave"
@@ -637,12 +637,12 @@ def rounded_beside(
             ),
             function="rounded_beside()",
         )
-    var magnitude = tight.significand << guard
+    var magnitude = tight.significand << guards
     if toward_zero:
         magnitude = magnitude - BigInt.one()
     return BigFloat.from_rounded_parts(
         magnitude,
-        tight.exponent - guard,
+        tight.exponent - guards,
         precision,
         tight.sign,
         rounding_mode,

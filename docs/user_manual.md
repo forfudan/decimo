@@ -1517,7 +1517,7 @@ rounded, and every function here rounds correctly.
 | Alias          | `BFlt`                                               |
 | Value          | `(-1)^sign * significand * 2^exponent`               |
 | Significand    | A `BigInt`, exactly `precision` bits when non-zero   |
-| Exponent       | An `Int`, so from `Int.MIN` to `Int.MAX`             |
+| Exponent       | An `Int`, so from `Int.min` to `Int.max`             |
 | Precision      | A field on the value, in bits, chosen per call       |
 | Special values | `NaN`, `+Infinity`, `-Infinity`, `+0` and `-0`       |
 | Rounding       | All seven [rounding modes](#roundingmode), correctly |
@@ -1901,7 +1901,7 @@ Two of these differ from a double. `number_class` never gives `+Subnormal` or
 `-Subnormal`, because the significand always has its full precision, so every
 finite non-zero value is normal. And `next_plus` and `next_minus` work in an
 exponent range as wide as an `Int`: `next_plus(BigFloat.zero(), 53)` is
-`2^(Int.MIN + 52)`, where a double gives `2^-1074`. Inside a double's range
+`2^(Int.min + 52)`, where a double gives `2^-1074`. Inside a double's range
 they agree bit for bit.
 
 `logb` returns a `BigInt`, because the position of the leading bit,
@@ -2279,7 +2279,7 @@ any integer scalar, or its raw parts.
 | `Dec128(s)`, `Dec128.from_string(s)`           | `Dec128("1.50")`                             | `1.50`                 |
 | `Dec128(f)`                                    | `Dec128(2.5)`                                | `2.5`                  |
 | `Dec128.from_int(n, scale)`                    | `Dec128.from_int(-5, 3)`                     | `-0.005`               |
-| `Dec128.from_integral_scalar(v)`               | `Dec128.from_integral_scalar(UInt64.MAX)`    | `18446744073709551615` |
+| `Dec128.from_integral_scalar(v)`               | `Dec128.from_integral_scalar(UInt64.max)`    | `18446744073709551615` |
 | `Dec128.from_float_scalar(v)`                  | `Dec128.from_float_scalar(Float32(0.5))`     | `0.5`                  |
 | `Dec128.from_uint128(c, scale, sign)`          | `Dec128.from_uint128(314, 2)`                | `3.14`                 |
 | `Dec128.from_components(l, m, h, scale, sign)` | `Dec128.from_components(150, 0, 0, 2, True)` | `-1.50`                |
@@ -2950,7 +2950,7 @@ any hash; the dictionary then tells them apart with `==`.
 
 Every type also supports `String(x)` and `repr(x)`. `String(x)` and
 `print(x)` come from `Writable`, and `repr(x)` from the type's own
-`__repr__`. Mojo 1.2 has no `Stringable` or `Representable` trait, so generic
+`__repr__`. Mojo has no `Stringable` or `Representable` trait, so generic
 code that prints a value should ask for `Writable`.
 
 #### BigInt <!-- omit from toc -->

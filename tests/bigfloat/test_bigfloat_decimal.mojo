@@ -474,7 +474,7 @@ def _both_ways(
                 negative,
                 digits,
                 rounding_mode,
-                Int.MAX,
+                Int.max,
             )
         ),
         String(
@@ -655,7 +655,7 @@ def test_the_power_of_five_keeps_within_its_slack() raises:
 
 
 def _scaled_exactly(
-    significand: BigInt, binary_exponent: Int, shift: Int, guard: Int
+    significand: BigInt, binary_exponent: Int, shift: Int, guards: Int
 ) raises -> BigInt:
     """`significand * 2^binary_exponent * 10^shift` in units of `2^-guard`.
 
@@ -663,7 +663,7 @@ def _scaled_exactly(
         significand: The significand, never negative.
         binary_exponent: The power of two it is scaled by.
         shift: The power of ten to scale it by, either sign.
-        guard: The fractional bits to keep.
+        guards: The fractional bits to keep.
 
     Returns:
         The value, truncated toward nought, with whole powers of five and no
@@ -672,7 +672,7 @@ def _scaled_exactly(
     Raises:
         Error: Propagated from the arithmetic.
     """
-    var place = binary_exponent + shift + guard
+    var place = binary_exponent + shift + guards
     if shift >= 0:
         var value = significand * BigInt(5).power(shift)
         return value << place if place >= 0 else value >> (-place)
@@ -700,17 +700,17 @@ def test_the_scaled_fixed_point_keeps_within_its_slack() raises:
         )
         for shift in [-600, -100, -30, -3, 0, 3, 30, 100, 600]:
             for integer_bits in [20, 40, 100]:
-                for guard in [32, 64]:
+                for guards in [32, 64]:
                     # The value is put near the top of the room it has, which
                     # is where the bound is tightest.
                     var exponent = (
                         integer_bits - 8 - bits - (shift * 10 + 2) // 3
                     )
                     var scaled = _scaled_to_fixed_point(
-                        significand, exponent, shift, integer_bits, guard
+                        significand, exponent, shift, integer_bits, guards
                     )
                     var exact = _scaled_exactly(
-                        significand, exponent, shift, guard
+                        significand, exponent, shift, guards
                     )
                     var label = (
                         String(bits)
@@ -719,10 +719,10 @@ def test_the_scaled_fixed_point_keeps_within_its_slack() raises:
                         + " at "
                         + String(integer_bits)
                         + " and "
-                        + String(guard)
+                        + String(guards)
                     )
                     assert_true(
-                        (scaled >> guard).bit_length() <= integer_bits,
+                        (scaled >> guards).bit_length() <= integer_bits,
                         label + " does not fit the room it was given",
                     )
                     var difference = (
@@ -755,18 +755,18 @@ def test_a_boundary_scaling_lands_on_the_nose() raises:
             for digits in [1, 2, 7, 17, 25]:
                 var integer_bits = (digits * 10 + 2) // 3 + 8
                 var wanted = digits - 1 - leading
-                for guard in [32, 64, 128]:
+                for guards in [32, 64, 128]:
                     for shift in range(wanted - 2, wanted + 3):
                         var kind = _boundary_kind(significand, power, shift)
                         if kind == _NEITHER:
                             continue
                         var scaled = _scaled_to_fixed_point(
-                            significand, power, shift, integer_bits, guard
+                            significand, power, shift, integer_bits, guards
                         )
-                        var rest = scaled - ((scaled >> guard) << guard)
+                        var rest = scaled - ((scaled >> guards) << guards)
                         var expected = (
                             BigInt.zero() if kind
-                            == _WHOLE else BigInt.one() << (guard - 1)
+                            == _WHOLE else BigInt.one() << (guards - 1)
                         )
                         held = True
                         assert_equal(
@@ -780,7 +780,7 @@ def test_a_boundary_scaling_lands_on_the_nose() raises:
                                 + " shifted by "
                                 + String(shift)
                                 + " at guard "
-                                + String(guard)
+                                + String(guards)
                             ),
                         )
     assert_true(
@@ -958,7 +958,7 @@ def test_either_way_to_the_digits_gives_the_same_answer() raises:
                 False,
                 digits,
                 RoundingMode.ROUND_HALF_EVEN,
-                Int.MAX,
+                Int.max,
             )
             var expansion = to_rounded_bigdecimal(
                 significand,
@@ -1162,13 +1162,13 @@ def test_the_ends_of_the_exponent_range_print() raises:
     """
     var smallest = BigFloat(
         significand=BigInt.one() << 52,
-        exponent=Int.MIN + 52,
+        exponent=Int.min + 52,
         precision=53,
         sign=False,
     )
     var largest = BigFloat(
         significand=BigInt.one() << 52,
-        exponent=Int.MAX - 52,
+        exponent=Int.max - 52,
         precision=53,
         sign=True,
     )
@@ -1466,7 +1466,7 @@ def test_either_route_to_the_significand_agrees() raises:
                 precision,
                 False,
                 RoundingMode.ROUND_HALF_EVEN,
-                Int.MAX,
+                Int.max,
             )
             var whole = _from_decimal_exactly(
                 magnitude,

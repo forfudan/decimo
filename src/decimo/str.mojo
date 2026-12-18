@@ -55,7 +55,7 @@ def ljust(s: String, width: Int, fillchar: String = " ") -> String:
     return s + fillchar * (width - n)
 
 
-def shortened(text: StringSlice) -> String:
+def shortened(text: StringSpan) -> String:
     """Returns the text, cut to about 200 bytes for an error message.
 
     Python cuts the text in its error the same way, so that a bad
@@ -94,7 +94,7 @@ def shortened(text: StringSlice) -> String:
 
 
 @no_inline
-def _raise_invalid_char(c: UInt8, value: StringSlice) raises -> None:
+def _raise_invalid_char(c: UInt8, value: StringSpan) raises -> None:
     # Non-ASCII bytes (>127) are typically a stray UTF-8 lead/continuation
     # byte; surfacing them via `chr()` produces garbled output that is not
     # actionable. Include the raw byte value (hex) AND the original input so
@@ -114,7 +114,7 @@ def _raise_invalid_char(c: UInt8, value: StringSlice) raises -> None:
     )
 
 
-comptime MAX_SCALE: Int = Int.MAX // 4
+comptime MAX_SCALE: Int = Int.max // 4
 """The largest scale, in either direction, that a parsed number may have.
 
 `Int` wraps silently, so without a bound `1E18446744073709551916` would come
@@ -125,7 +125,7 @@ can check a result's scale after it is formed.
 
 
 def parse_numeric_string(
-    value: StringSlice,
+    value: StringSpan,
 ) raises -> Tuple[List[UInt8], Int, Bool]:
     """Parse the string of a number into normalized parts.
 

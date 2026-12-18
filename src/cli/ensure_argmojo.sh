@@ -9,12 +9,12 @@
 #      provides argmojo, nothing else is done.
 #
 #   2. Fallback: the upstream git repository, pinned at $ARGMOJO_COMMIT
-#      (= release v0.10.0).  The sources are cloned into temp/argmojo and
+#      (= release v0.11.0).  The sources are cloned into temp/argmojo and
 #      precompiled to temp/argmojo.mojoc, which the CLI build picks up
 #      through its `-I temp` include path.
 #
 #      This is the path in use: the modular-community channel has no
-#      argmojo build for mojo-compiler 1.2 yet, so the dependency in
+#      argmojo build for mojo-compiler 1.3 yet, so the dependency in
 #      pixi.toml is commented out and source 1 cannot satisfy the import.
 #
 # Usage:
@@ -30,8 +30,8 @@
 set -euo pipefail
 
 ARGMOJO_REPO="${ARGMOJO_REPO:-https://github.com/forfudan/argmojo.git}"
-# https://github.com/forfudan/argmojo/releases#release-v0.10.0
-ARGMOJO_COMMIT="${ARGMOJO_COMMIT:-fa41f835d68105e4b2cf36b80c1ad75a61dc1faf}"
+# https://github.com/forfudan/argmojo/releases#release-v0.11.0
+ARGMOJO_COMMIT="${ARGMOJO_COMMIT:-72b16527e8661d5ce8268fabed19678e7ffc8a37}"
 MODE="${DECIMO_ARGMOJO:-auto}"
 
 REPO_ROOT="$(cd "$(dirname "$0")/../.." && pwd)"

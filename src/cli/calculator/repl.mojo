@@ -260,7 +260,7 @@ def _eval_line(
 
 def _is_meta_command(line: String) -> Bool:
     """Check if a line is a meta-command (starts with `:` after whitespace)."""
-    var bytes = StringSlice(line).as_bytes()
+    var bytes = StringSpan(line).as_bytes()
     var n = len(bytes)
     var i = 0
     while i < n and (bytes[i] == 32 or bytes[i] == 9):
@@ -270,7 +270,7 @@ def _is_meta_command(line: String) -> Bool:
 
 def _strip_colon_prefix(line: String) -> String:
     """Strip leading whitespace and the `:` prefix from a meta-command."""
-    var bytes = StringSlice(line).as_bytes()
+    var bytes = StringSpan(line).as_bytes()
     var n = len(bytes)
     var i = 0
     while i < n and (bytes[i] == 32 or bytes[i] == 9):
@@ -294,7 +294,7 @@ def _parse_assignment(line: String) -> Optional[Tuple[String, String]]:
     is a function name followed by `(`, it is not an assignment (e.g.
     `sqrt(2)` is not `sqrt = ...`).
     """
-    var line_bytes = StringSlice(line).as_bytes()
+    var line_bytes = StringSpan(line).as_bytes()
     var n = len(line_bytes)
 
     # Skip leading whitespace to find the identifier start

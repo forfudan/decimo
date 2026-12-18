@@ -169,7 +169,7 @@ def permutation(x: BigDecimal, k: Int, precision: Int = 0) raises -> BigDecimal:
             message="Permutation k is too large to compute (must be <= 10^6).",
             function="permutation()",
         )
-    if x > BigDecimal(Int.MAX):
+    if x > BigDecimal(Int.max):
         raise ValueError(
             message="Permutation n is too large to fit in an Int.",
             function="permutation()",

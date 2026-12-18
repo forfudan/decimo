@@ -569,7 +569,7 @@ struct BigInt(
         return Self(raw_words=words^, sign=sign)
 
     @staticmethod
-    def from_string(value: StringSlice) raises -> Self:
+    def from_string(value: StringSpan) raises -> Self:
         """Creates a BigInt from a string representation.
         The string is normalized with `decimo.str.parse_numeric_string()`.
 
@@ -665,7 +665,7 @@ struct BigInt(
         return result^
 
     @staticmethod
-    def from_string(value: StringSlice, *, base: Int) raises -> Self:
+    def from_string(value: StringSpan, *, base: Int) raises -> Self:
         """Creates a BigInt from text in a base from 2 to 36.
 
         Reads what Python's `int(value, base)` reads, limited to ASCII:
@@ -848,7 +848,7 @@ struct BigInt(
                     function="BigInt.to_int()",
                 )
             if magnitude == UInt64(9_223_372_036_854_775_808):
-                return Int.MIN
+                return Int.min
             return -Int(magnitude)
         else:
             # Positive: check against Int.MAX (2^63 - 1)

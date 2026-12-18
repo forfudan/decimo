@@ -208,7 +208,7 @@ def reduce(x: Decimal128) raises -> Tuple[Extended, Int, UInt256]:
         var spread = largest - remainder.exponent
         if spread > 0:
             if spread > 70:
-                slack = UInt256.MAX
+                slack = UInt256.max
             else:
                 slack *= decimal128_utility.power_of_10[DType.uint256](spread)
     return (remainder^, quadrant, slack)

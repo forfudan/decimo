@@ -338,7 +338,7 @@ struct BigFloat(
         """
         self = Self.from_float64(value, precision, rounding_mode)
 
-    def __init__(out self, value: StringSlice) raises:
+    def __init__(out self, value: StringSpan) raises:
         """Parses decimal text at the default precision.
 
         Args:
@@ -351,7 +351,7 @@ struct BigFloat(
 
     def __init__(
         out self,
-        value: StringSlice,
+        value: StringSpan,
         precision: Int,
         rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
     ) raises:
@@ -2745,7 +2745,7 @@ struct BigFloat(
         )
 
     @staticmethod
-    def from_string(value: StringSlice) raises -> Self:
+    def from_string(value: StringSpan) raises -> Self:
         """Parses decimal text at the default precision.
 
         Args:
@@ -2768,7 +2768,7 @@ struct BigFloat(
 
     @staticmethod
     def from_string(
-        text: StringSlice,
+        text: StringSpan,
         precision: Int,
         rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
     ) raises -> Self:

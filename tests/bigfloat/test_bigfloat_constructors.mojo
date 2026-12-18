@@ -55,10 +55,10 @@ def test_int_keeps_every_bit() raises:
     _same(BigFloat(wide), BigFloat.from_int(wide, 61), "2^60 + 1")
     # Trailing zeros are not significant bits.
     testing.assert_equal(BigFloat(1 << 62).precision, 53)
-    _same(BigFloat(Int.MIN), BigFloat.from_int(Int.MIN, 53), "Int.MIN")
+    _same(BigFloat(Int.min), BigFloat.from_int(Int.min, 53), "Int.MIN")
     _same(BigFloat(-wide), BigFloat.from_int(-wide, 61), "-(2^60 + 1)")
-    testing.assert_equal(BigFloat(Int.MAX).precision, 63)
-    _same(BigFloat(Int.MAX), BigFloat.from_int(Int.MAX, 63), "Int.MAX")
+    testing.assert_equal(BigFloat(Int.max).precision, 63)
+    _same(BigFloat(Int.max), BigFloat.from_int(Int.max, 63), "Int.MAX")
 
 
 def test_int_at_a_precision() raises:
@@ -87,8 +87,8 @@ def test_float64() raises:
     var negative_zero = BigFloat(-0.0)
     testing.assert_true(negative_zero.is_zero() and negative_zero.sign)
     testing.assert_false(BigFloat(0).sign)
-    testing.assert_true(BigFloat(Float64.MAX * 2).is_infinite())
-    testing.assert_true(BigFloat(Float64.MAX * 2 - Float64.MAX * 2).is_nan())
+    testing.assert_true(BigFloat(Float64.max * 2).is_infinite())
+    testing.assert_true(BigFloat(Float64.max * 2 - Float64.max * 2).is_nan())
     _same(
         BigFloat(0.1, 10, RoundingMode.ROUND_UP),
         BigFloat.from_float64(0.1, 10, RoundingMode.ROUND_UP),

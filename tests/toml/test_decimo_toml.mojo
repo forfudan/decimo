@@ -243,8 +243,8 @@ neg_inf = -inf
 not_a_number = nan
 """
     )
-    assert_true(doc.get("pos_inf").as_float() == Float64.MAX, "inf")
-    assert_true(doc.get("neg_inf").as_float() == -Float64.MAX, "-inf")
+    assert_true(doc.get("pos_inf").as_float() == Float64.max, "inf")
+    assert_true(doc.get("neg_inf").as_float() == -Float64.max, "-inf")
 
 
 # ---------------------------------------------------------------------------
@@ -288,7 +288,7 @@ port = 1314
 def test_duplicate_key_detection() raises:
     var caught = False
     try:
-        var doc = parse_string(
+        _ = parse_string(
             """
 name = "first"
 name = "second"

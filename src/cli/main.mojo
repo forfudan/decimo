@@ -275,7 +275,6 @@ def _run_file_mode(
     except e:
         print_error("cannot read file '" + path + "': " + String(e))
         exit(1)
-        return  # Unreachable; the compiler cannot see that exit() never returns
 
     var expressions = filter_expression_lines(split_into_lines(text))
     var had_error = False

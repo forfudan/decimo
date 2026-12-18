@@ -981,7 +981,7 @@ def test_a_precision_must_fit_the_guard_bits() raises:
     loop that cannot finish. The bound is a quarter of `Int.MAX`, which no
     real precision approaches.
     """
-    for precision in [0, -1, Int.MAX, Int.MAX // 4 + 1]:
+    for precision in [0, -1, Int.max, Int.max // 4 + 1]:
         var raised = False
         try:
             _ = sqrt(BigFloat.from_int(2), precision)

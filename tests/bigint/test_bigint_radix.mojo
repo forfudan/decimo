@@ -233,7 +233,7 @@ def test_values_match_python_in_every_base() raises:
         for length in lengths:
             var text = _random_digits(rng, base, length)
             if rng.below(2) == 0:
-                text = "-" + text
+                text = String("-", text)
             var expected = String(builtins.str(builtins.int(text, base)))
             var got = String(BigInt.from_string(text, base=base))
             if got != expected:

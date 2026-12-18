@@ -419,7 +419,7 @@ def test_number_of_digits_whole_range() raises:
         assert_equal(number_of_digits(power + UInt256(1)), k + 1)
         if k > 0:
             assert_equal(number_of_digits(power - UInt256(1)), k)
-    assert_equal(number_of_digits(UInt256.MAX), 78)
+    assert_equal(number_of_digits(UInt256.max), 78)
 
     for k in range(0, 39):
         var power = power_of_10[DType.uint128](k)
@@ -427,7 +427,7 @@ def test_number_of_digits_whole_range() raises:
         assert_equal(number_of_digits(power + UInt128(1)), k + 1)
         if k > 0:
             assert_equal(number_of_digits(power - UInt128(1)), k)
-    assert_equal(number_of_digits(UInt128.MAX), 39)
+    assert_equal(number_of_digits(UInt128.max), 39)
 
 
 def test_reciprocal_divider_wide_range() raises:
@@ -448,8 +448,8 @@ def test_reciprocal_divider_wide_range() raises:
             value // power_of_10[DType.uint256](k),
         )
         assert_equal(
-            udiv_u256_by_pow10_gm(UInt256.MAX, k),
-            UInt256.MAX // power_of_10[DType.uint256](k),
+            udiv_u256_by_pow10_gm(UInt256.max, k),
+            UInt256.max // power_of_10[DType.uint256](k),
         )
 
 
@@ -472,7 +472,7 @@ def test_divider_by_a_wide_divisor() raises:
             for divisor_shift in range(0, 120, 13):
                 var numerator = state >> UInt256(numerator_shift)
                 var divisor = UInt128(
-                    (state >> UInt256(divisor_shift)) & UInt256(UInt128.MAX)
+                    (state >> UInt256(divisor_shift)) & UInt256(UInt128.max)
                 )
                 if divisor == UInt128(0):
                     continue
@@ -486,8 +486,8 @@ def test_divider_by_a_wide_divisor() raises:
     assert_true(checked > 10000, "the sweep should be a wide one")
 
     # The two boundaries by hand.
-    var just_inside = UInt128(UInt64.MAX)
-    var just_outside = UInt128(UInt64.MAX) + UInt128(1)
+    var just_inside = UInt128(UInt64.max)
+    var just_outside = UInt128(UInt64.max) + UInt128(1)
     for divisor in [just_inside, just_outside]:
         var numerator = UInt256(10) ** 58 + UInt256(12345)
         var pair = udiv_u256_by_u128(numerator, divisor)

@@ -183,7 +183,7 @@ def strip_comment(line: String) -> String:
     if n == 0:
         return String("")
 
-    var bytes = StringSlice(line).as_bytes()
+    var bytes = StringSpan(line).as_bytes()
     var ptr = bytes.unsafe_ptr()
 
     for i in range(n):
@@ -209,7 +209,7 @@ def is_blank(line: String) -> Bool:
     if n == 0:
         return True
 
-    var bytes = StringSlice(line).as_bytes()
+    var bytes = StringSpan(line).as_bytes()
     var ptr = bytes.unsafe_ptr()
 
     for i in range(n):
@@ -248,7 +248,7 @@ def strip(s: String) -> String:
     Returns:
         The string with leading and trailing whitespace removed.
     """
-    var bytes = StringSlice(s).as_bytes()
+    var bytes = StringSpan(s).as_bytes()
     var ptr = bytes.unsafe_ptr()
     var start = 0
     var end = s.byte_length()
@@ -349,7 +349,7 @@ def file_exists(path: String) -> Bool:
 
 def _to_cstr(s: String) -> List[UInt8]:
     """Converts a Mojo String to a null-terminated C string (List[UInt8])."""
-    var bytes = StringSlice(s).as_bytes()
+    var bytes = StringSpan(s).as_bytes()
     var c = List[UInt8](capacity=len(bytes) + 1)
     for i in range(len(bytes)):
         c.append(bytes[i])

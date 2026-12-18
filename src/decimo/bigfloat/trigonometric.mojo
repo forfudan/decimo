@@ -853,13 +853,13 @@ def _exact_reciprocal(x: BigFloat) raises -> Optional[BigFloat]:
 
 
 def _correction_is_below_a_guard_unit(
-    reciprocal: BigFloat, guard: Int
+    reciprocal: BigFloat, guards: Int
 ) raises -> Bool:
     """Whether the term past `1/x` is below one guard unit of `1/x`.
 
     Args:
         reciprocal: `1/x`, exactly, as `_exact_reciprocal()` returns it.
-        guard: How many guard bits the rounding will be given.
+        guards: How many guard bits the rounding will be given.
 
     Returns:
         True when the correction is below a guard unit, which is what makes
@@ -882,7 +882,7 @@ def _correction_is_below_a_guard_unit(
     it wants `|x|` below about `2^-27`.
     """
     var leading = leading_bit_position(reciprocal)
-    return (leading + leading) >= BigInt(reciprocal.precision + guard - 1)
+    return (leading + leading) >= BigInt(reciprocal.precision + guards - 1)
 
 
 def cot(

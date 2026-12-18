@@ -4013,7 +4013,7 @@ def test_a_precision_must_fit_the_guard_bits() raises:
     """Every one of the seven refuses a precision that is not a precision."""
     var two = BigFloat.from_int(2)
     var three = BigFloat.from_int(3)
-    for precision in [0, -1, Int.MAX, Int.MAX // 4 + 1]:
+    for precision in [0, -1, Int.max, Int.max // 4 + 1]:
         for which in range(8):
             var raised = False
             try:

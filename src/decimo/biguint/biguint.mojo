@@ -769,14 +769,9 @@ struct BigUInt(
             comptime if L != 0:
                 words.append(Self.Word(L))
         else:
-            comptime H = C // 2
-            comptime P = 1_000_000_000_000_000_000**H
-            comptime high = L // P
-            comptime if high == 0:
-                Self._literal_words_trimmed(words, L, H)
-            else:
-                Self._literal_words_padded(words, L % P, H)
-                Self._literal_words_trimmed(words, high, H)
+            Self._literal_words_split[padded=False](
+                words, value, count, 1_000_000_000_000_000_000
+            )
 
     @staticmethod
     def _literal_words_padded[
@@ -802,10 +797,122 @@ struct BigUInt(
             for _ in range(Int(C)):
                 words.append(Self.Word(0))
         else:
-            comptime H = C // 2
-            comptime P = 1_000_000_000_000_000_000**H
+            Self._literal_words_split[padded=True](
+                words, value, count, 1_000_000_000_000_000_000
+            )
+
+    @staticmethod
+    def _literal_words_split[
+        v: __mlir_type.`!pop.int_literal`,
+        c: __mlir_type.`!pop.int_literal`,
+        b: __mlir_type.`!pop.int_literal`,
+        //,
+        padded: Bool,
+    ](
+        mut words: Coefficient,
+        value: IntLiteral[v],
+        count: IntLiteral[c],
+        base: IntLiteral[b],
+    ):
+        """Splits a literal into two halves of `count / 2` words each.
+
+        Each exponent of the split is written out, because `base**h` has
+        the type `Int`, not an `IntLiteral`, when `h` depends on a
+        parameter, and an `Int` cannot hold it. The base comes in as a
+        parameter, so a power is worked out only in the branch taken:
+        written as a plain number, every power up to `10^(18 * 65536)` was
+        computed on each compile, which took two minutes.
+
+        Parameters:
+            v: The literal's compile-time value.
+            c: The word count, a power of two from 2.
+            b: The word base, `10^18`.
+            padded: Whether the high half keeps its zero words.
+
+        Args:
+            words: The words to append to.
+            value: The integer literal.
+            count: The word count.
+            base: The word base, `10^18`.
+        """
+        comptime C = IntLiteral[c]()
+        comptime B = IntLiteral[b]()
+        comptime if C == 2:
+            Self._literal_words_halves[padded](words, value, 1, B)
+        elif C == 4:
+            Self._literal_words_halves[padded](words, value, 2, B**2)
+        elif C == 8:
+            Self._literal_words_halves[padded](words, value, 4, B**4)
+        elif C == 16:
+            Self._literal_words_halves[padded](words, value, 8, B**8)
+        elif C == 32:
+            Self._literal_words_halves[padded](words, value, 16, B**16)
+        elif C == 64:
+            Self._literal_words_halves[padded](words, value, 32, B**32)
+        elif C == 128:
+            Self._literal_words_halves[padded](words, value, 64, B**64)
+        elif C == 256:
+            Self._literal_words_halves[padded](words, value, 128, B**128)
+        elif C == 512:
+            Self._literal_words_halves[padded](words, value, 256, B**256)
+        elif C == 1024:
+            Self._literal_words_halves[padded](words, value, 512, B**512)
+        elif C == 2048:
+            Self._literal_words_halves[padded](words, value, 1024, B**1024)
+        elif C == 4096:
+            Self._literal_words_halves[padded](words, value, 2048, B**2048)
+        elif C == 8192:
+            Self._literal_words_halves[padded](words, value, 4096, B**4096)
+        elif C == 16384:
+            Self._literal_words_halves[padded](words, value, 8192, B**8192)
+        elif C == 32768:
+            Self._literal_words_halves[padded](words, value, 16384, B**16384)
+        elif C == 65536:
+            Self._literal_words_halves[padded](words, value, 32768, B**32768)
+        elif C == 131072:
+            Self._literal_words_halves[padded](words, value, 65536, B**65536)
+        else:
+            comptime assert False, "a word count above 131072"
+
+    @staticmethod
+    def _literal_words_halves[
+        v: __mlir_type.`!pop.int_literal`,
+        h: __mlir_type.`!pop.int_literal`,
+        p: __mlir_type.`!pop.int_literal`,
+        //,
+        padded: Bool,
+    ](
+        mut words: Coefficient,
+        value: IntLiteral[v],
+        half: IntLiteral[h],
+        power: IntLiteral[p],
+    ):
+        """Appends the low half of a literal, padded, then the high half.
+
+        Parameters:
+            v: The literal's compile-time value.
+            h: The words in each half.
+            p: `10^(18 h)`, where the literal is split.
+            padded: Whether the high half keeps its zero words.
+
+        Args:
+            words: The words to append to.
+            value: The integer literal.
+            half: The words in each half.
+            power: `10^(18 h)`.
+        """
+        comptime L = IntLiteral[v]()
+        comptime H = IntLiteral[h]()
+        comptime P = IntLiteral[p]()
+        comptime high = L // P
+        comptime if padded:
             Self._literal_words_padded(words, L % P, H)
-            Self._literal_words_padded(words, L // P, H)
+            Self._literal_words_padded(words, high, H)
+        elif high == 0:
+            Self._literal_words_trimmed(words, L, H)
+        else:
+            Self._literal_words_padded(words, L % P, H)
+            Self._literal_words_trimmed(words, high, H)
 
     def __init__(out self, value: String, *, ignore_sign: Bool = False) raises:
         """Initializes a BigUInt from a string representation.
@@ -1249,7 +1356,7 @@ struct BigUInt(
             return result^
 
     @staticmethod
-    def _from_digits(value: StringSlice) raises -> Optional[BigUInt]:
+    def _from_digits(value: StringSpan) raises -> Optional[BigUInt]:
         """Reads `[+]?digits` into words without an intermediate list.
 
         Args:
@@ -1305,7 +1412,7 @@ struct BigUInt(
 
     @staticmethod
     def from_string(
-        value: StringSlice, ignore_sign: Bool = False
+        value: StringSpan, ignore_sign: Bool = False
     ) raises -> BigUInt:
         """Initializes a BigUInt from a string representation.
         The string is normalized with `decimo.str.parse_numeric_string()`.
@@ -1505,11 +1612,11 @@ struct BigUInt(
         `to_int()` of `10^21` returned 6873995514006732800 instead of raising.
         Testing first cannot overflow, whatever the base.
         """
-        comptime LIMIT = UInt128(Int.MAX)
+        comptime LIMIT = UInt128(Int.max)
         comptime LIMIT_BEFORE_SHIFT = LIMIT // UInt128(Self.BASE)
 
         var overflow_msg = (
-            "The number exceeds the size of Int (" + String(Int.MAX) + ")"
+            "The number exceeds the size of Int (" + String(Int.max) + ")"
         )
 
         var value = UInt128(0)
@@ -1553,7 +1660,7 @@ struct BigUInt(
                 function="BigUInt.to_uint64()",
                 message=(
                     "The number exceeds the size of UInt64 ("
-                    + String(UInt64.MAX)
+                    + String(UInt64.max)
                     + ")"
                 ),
             )
@@ -1700,7 +1807,7 @@ struct BigUInt(
                     total_len,
                 )
                 result = String(
-                    StringSlice(
+                    StringSpan(
                         unsafe_from_utf8=Span(
                             unsafe_ptr=buffer.unsafe_ptr(), length=total_len
                         )

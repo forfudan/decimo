@@ -217,13 +217,13 @@ def test_root_of_a_degree_past_the_value() raises:
     exceeds the value, so even two is too large a root.
     """
     assert_equal(String(BigUInt(2).root(1_000_000_001)), "1", "degree 1e9+1")
-    assert_equal(String(BigUInt(2).root(Int.MAX)), "1", "degree Int.MAX")
+    assert_equal(String(BigUInt(2).root(Int.max)), "1", "degree Int.MAX")
     assert_equal(
-        String(BigUInt("1" + "0" * 30).root(Int.MAX)),
+        String(BigUInt("1" + "0" * 30).root(Int.max)),
         "1",
         "a thirty-digit value at degree Int.MAX",
     )
-    assert_equal(String(BigUInt(0).root(Int.MAX)), "0", "zero stays zero")
+    assert_equal(String(BigUInt(0).root(Int.max)), "0", "zero stays zero")
     assert_equal(
         BigInt(-2).root(1_000_000_001),
         BigInt("-1"),

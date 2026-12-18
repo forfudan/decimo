@@ -1225,7 +1225,7 @@ def test_a_whole_exponent_at_the_top_of_the_range_is_refused() raises:
     and would take the process down rather than fail if the check went away.
     """
     var huge = BigFloat(
-        significand=BigInt("1"), exponent=Int.MAX, precision=1, sign=False
+        significand=BigInt("1"), exponent=Int.max, precision=1, sign=False
     )
     var raised = False
     try:
@@ -1262,7 +1262,7 @@ def test_a_base_or_exponent_at_the_ends_of_the_range() raises:
     """
     var eight = 8
     var top = BigFloat(
-        significand=BigInt("1"), exponent=Int.MIN, precision=1, sign=False
+        significand=BigInt("1"), exponent=Int.min, precision=1, sign=False
     )
     var refused = 0
     for degree in [2, 4]:
@@ -1271,14 +1271,14 @@ def test_a_base_or_exponent_at_the_ends_of_the_range() raises:
         except:
             refused += 1
     var six = BigFloat(
-        significand=BigInt("6"), exponent=Int.MAX, precision=3, sign=False
+        significand=BigInt("6"), exponent=Int.max, precision=3, sign=False
     )
     try:
         _ = power(six, BigFloat.from_int(2, eight), eight)
     except:
         refused += 1
     var huge_exponent = BigFloat(
-        significand=BigInt("2"), exponent=Int.MAX, precision=2, sign=False
+        significand=BigInt("2"), exponent=Int.max, precision=2, sign=False
     )
     try:
         _ = power(BigFloat.from_int(2, eight), huge_exponent, eight)
@@ -1295,7 +1295,7 @@ def test_the_first_power_gives_the_base_back() raises:
     first power is answered before the decomposition for exactly that reason.
     """
     var base = BigFloat(
-        significand=BigInt("128"), exponent=Int.MAX, precision=8, sign=False
+        significand=BigInt("128"), exponent=Int.max, precision=8, sign=False
     )
     assert_equal(
         power(base, BigFloat.from_int(1, 8), 8).internal_representation(),
@@ -1319,7 +1319,7 @@ def test_a_half_power_agrees_with_the_root_at_the_ends() raises:
     put the answer at the wrong end of the exponent range entirely.
     """
     var top = BigFloat(
-        significand=BigInt("2"), exponent=Int.MAX, precision=2, sign=False
+        significand=BigInt("2"), exponent=Int.max, precision=2, sign=False
     )
     assert_equal(
         power(top, BigFloat.power_of_two(-1), 8).internal_representation(),

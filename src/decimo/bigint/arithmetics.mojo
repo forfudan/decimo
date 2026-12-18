@@ -35,7 +35,6 @@ Algorithms:
 
 from std.bit import count_leading_zeros
 from std.memory import unsafe_memcpy, unsafe_memset_zero
-from std.sys import is_little_endian
 
 from decimo.bigint.bigint import BigInt, Magnitude
 from decimo.bigint.comparison import compare_magnitudes
@@ -173,7 +172,7 @@ def _propagate_carry[
         return 0
     for i in range(start, end):
         var word = rp[unsafe_offset=i]
-        if word != UInt64.MAX:
+        if word != UInt64.max:
             rp[unsafe_offset=i] = word + 1
             return 0
         rp[unsafe_offset=i] = 0
@@ -195,7 +194,7 @@ def _propagate_borrow[
         if word != 0:
             rp[unsafe_offset=i] = word - 1
             return 0
-        rp[unsafe_offset=i] = UInt64.MAX
+        rp[unsafe_offset=i] = UInt64.max
     return 1
 
 
@@ -2920,8 +2919,8 @@ def add_int_inplace(mut x: BigInt, value: Int):
         var magnitude: UInt
         if value < 0:
             x.sign = True
-            if value == Int.MIN:
-                magnitude = UInt(Int.MAX) + 1
+            if value == Int.min:
+                magnitude = UInt(Int.max) + 1
             else:
                 magnitude = UInt(-value)
         else:
@@ -2940,8 +2939,8 @@ def add_int_inplace(mut x: BigInt, value: Int):
     var other_magnitude: UInt
     if value < 0:
         other_sign = True
-        if value == Int.MIN:
-            other_magnitude = UInt(Int.MAX) + 1
+        if value == Int.min:
+            other_magnitude = UInt(Int.max) + 1
         else:
             other_magnitude = UInt(-value)
     else:

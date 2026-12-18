@@ -65,9 +65,10 @@ def _csv_quote(s: String) -> String:
 
 def _parse_round_param(b: String) raises -> Tuple[Int, RoundingMode]:
     """Decode "ndigits|MODE" into (ndigits, RoundingMode)."""
-    var idx = b.find("|")
-    if idx < 0:
+    var found = b.find("|")
+    if not found:
         raise Error("round case missing '|' in b field: " + b)
+    var idx = found.value()
     var ndigits = atol(String(b[byte=0:idx]))
     var mode_str = String(b[byte = idx + 1 : b.byte_length()])
     if mode_str == "ROUND_DOWN":

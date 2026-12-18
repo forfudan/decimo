@@ -536,7 +536,7 @@ def _set_buffer_from_string(
 ):
     """Replaces the buffer contents with the given string and sets cursor to the end.
     """
-    var bytes = StringSlice(text).as_bytes()
+    var bytes = StringSpan(text).as_bytes()
     buffer.clear()
     for i in range(len(bytes)):
         buffer.append(bytes[i])

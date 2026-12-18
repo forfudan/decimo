@@ -46,7 +46,7 @@ def test_literal_word_boundaries() raises:
     var m: BigInt = 18446744073709551615  # 2^64 - 1
     m.assert_invariant()
     testing.assert_equal(len(m.words), 1)
-    testing.assert_equal(m.words[0], UInt64.MAX)
+    testing.assert_equal(m.words[0], UInt64.max)
 
     var p: BigInt = 18446744073709551616  # 2^64
     p.assert_invariant()
@@ -99,7 +99,7 @@ def test_literal_comptime_expressions() raises:
     big.assert_invariant()
     testing.assert_equal(len(big.words), 64)
     for i in range(64):
-        testing.assert_equal(big.words[i], UInt64.MAX)
+        testing.assert_equal(big.words[i], UInt64.max)
 
 
 def test_literal_implicit_conversion() raises:

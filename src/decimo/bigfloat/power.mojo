@@ -663,7 +663,7 @@ def power(
         if y.exponent >= 0:
             is_whole = True
             odd_whole = y.exponent == 0 and zeros == 0
-        elif y.exponent != Int.MIN:
+        elif y.exponent != Int.min:
             is_whole = zeros >= -y.exponent
             # A whole `y` is odd exactly when its lowest set bit is the unit
             # bit. Asked this way the answer does not need `y` to fit a
