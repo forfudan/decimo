@@ -6,13 +6,13 @@ This is a list of changes for the Decimo package (formerly DeciMojo).
 
 ### 🩹 Fixed in v0.18.0
 
-1. A `BigDecimal` sum or difference that is zero has the sign Python's `decimal` gives it. `-0 + -0` is `-0`, and `x - x` is `-0` under `ROUND_FLOOR`; both gave `0`.
-1. A TOML string with a `\u` or `\U` escape outside Unicode, such as `"\U00110000"` or `"\uD800"`, aborted the process. It raises now.
-1. TOML text the tokenizer cannot read, such as an unterminated string, raises. The parser stopped there and returned the keys before it.
+1. A `BigDecimal` sum or difference that is zero has the sign Python's `decimal` gives it. `-0 + -0` is `-0`, and `x - x` is `-0` under `ROUND_FLOOR`; both gave `0` (PR #416).
+1. A TOML string with a `\u` or `\U` escape outside Unicode, such as `"\U00110000"` or `"\uD800"`, aborted the process. It raises now (PR #416).
+1. TOML text the tokenizer cannot read, such as an unterminated string, raises. The parser stopped there and returned the keys before it (PR #416).
 
 ### 💥 Breaking in v0.18.0
 
-1. `log`, `power`, `hypot` and `arctan2` no longer take the other value by position, in `BigDecimal` and `BigFloat`. Write `x.log(base=b)`, `x.power(exponent=e)`, `x.hypot(other=y)` and `y.arctan2(other=x)`. The positional form was deprecated in v0.17.0.
+1. `log`, `power`, `hypot` and `arctan2` no longer take the other value by position, in `BigDecimal` and `BigFloat`. Write `x.log(base=b)`, `x.power(exponent=e)`, `x.hypot(other=y)` and `y.arctan2(other=x)`. The positional form was deprecated in v0.17.0 (PR #416).
 
 ## 20261218 (v0.17.0)
 
