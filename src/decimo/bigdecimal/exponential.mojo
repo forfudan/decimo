@@ -2070,12 +2070,32 @@ in a thousand. Three is where the two curves meet.
 """
 
 comptime _ZIV_LIMIT = 8
-"""How many times the width may double before giving up.
+"""How many widths a short argument may be tried at before giving up.
 
-Eight doublings is 2560 digits beyond the caller's precision, and the loop
-always ends long before that. It is here so that a bug ends in an error
-rather than in a hang.
+The last is 384 digits beyond the caller's precision. A long argument gets
+more; see `_deciding_limit()`. The limit is here so that a bug ends in an
+error rather than in a hang.
 """
+
+
+def _deciding_limit(precision: Int, digits: Int) -> Int:
+    """Returns how many digits past the precision a deciding loop may go.
+
+    An argument of `n` digits can put its answer within about `10^-2n` of a
+    rounding boundary: `cos()` of `π` written with 300 digits is `-1` plus
+    the square of a rounding error, near `10^-600`. The width doubles, so the
+    limit is twice that. `_deciding_limit()` in `bigfloat.exponential` is the
+    same rule in bits.
+
+    Args:
+        precision: The number of significant digits wanted.
+        digits: The digits of the arguments, together.
+
+    Returns:
+        The most digits beyond `precision` the loop may ask for.
+    """
+    var fixed = _ZIV_START << (_ZIV_LIMIT - 1)
+    return max(fixed, 4 * digits + 2 * precision + 20)
 
 
 def _settled_answer(
@@ -2466,12 +2486,13 @@ def _round_by_deciding[
         The correctly rounded value.
 
     Raises:
-        Error: If the kernel raises, or if the width doubles `_ZIV_LIMIT`
-            times without settling, which would mean the kernel is further
-            off than `slack` allows.
+        Error: If the kernel raises, or if the width passes
+            `_deciding_limit()` without settling, which would mean the kernel
+            is further off than `slack` allows.
     """
+    var limit = _deciding_limit(precision, x.number_of_digits())
     var width = precision + _ZIV_START
-    for _ in range(_ZIV_LIMIT):
+    while width - precision <= limit:
         var settled = _settled_answer(
             kernel(x, width), width, slack, precision, rounding_mode
         )
@@ -3345,8 +3366,8 @@ def power_rounded(
         The correctly rounded value.
 
     Raises:
-        Error: Propagated from `power()`, and if the width doubles
-            `_ZIV_LIMIT` times without settling.
+        Error: Propagated from `power()`, and if the width passes
+            `_deciding_limit()` without settling.
 
     Notes:
 
@@ -3366,6 +3387,10 @@ def power_rounded(
     """
     if not base.coefficient.is_zero() and not exponent.coefficient.is_zero():
         _check_power_range(base, exponent, "power()")
+
+    var limit = _deciding_limit(
+        precision, base.number_of_digits() + exponent.number_of_digits()
+    )
 
     # Past eighteen digits an integer exponent is too long to raise a base to
     # by squaring, and only a base of one or minus one could then land on an
@@ -3404,7 +3429,7 @@ def power_rounded(
                 return value^
 
         var integer_width = precision + _ZIV_START
-        for _ in range(_ZIV_LIMIT):
+        while integer_width - precision <= limit:
             var settled = _settled_answer(
                 integer_power(base, exponent, integer_width),
                 integer_width,
@@ -3436,7 +3461,7 @@ def power_rounded(
             return exact.take()
 
     var width = precision + _ZIV_START
-    for _ in range(_ZIV_LIMIT):
+    while width - precision <= limit:
         var settled = _settled_answer(
             power(base, exponent, width),
             width,
