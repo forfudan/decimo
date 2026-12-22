@@ -1575,7 +1575,7 @@ struct BigDecimal(
 
         Notes:
 
-        This is `self.power(exponent)`, correctly rounded to `PRECISION`
+        This is `self.power(exponent=exponent)`, correctly rounded to `PRECISION`
         digits half-even. It used to call the unrounded kernel, which kept
         nine guard digits however large `exponent * ln(self)` was and so
         disagreed with `power()` in the last digit: `2 ** 10000000000` ended

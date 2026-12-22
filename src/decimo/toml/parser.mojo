@@ -976,8 +976,7 @@ struct TOMLParser:
             The parsed `TOMLDocument`.
 
         Raises:
-            Error: If the token stream is malformed (e.g., unexpected
-                tokens, duplicate keys, unterminated arrays/tables, or
+            Error: If the token stream is malformed (e.g., duplicate keys or
                 invalid table headers), or the tokenizer stopped at an
                 error, such as an unterminated string.
         """

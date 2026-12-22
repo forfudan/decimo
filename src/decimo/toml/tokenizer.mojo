@@ -488,6 +488,12 @@ struct Tokenizer:
                     self._advance()  # skip 1st
                     self._advance()  # skip 2nd
                     self._advance()  # skip 3rd
+                    # One or two quotes may stand right before the closing
+                    # delimiter, so the last three of a run close the string.
+                    for _ in range(2):
+                        if self.current_char == quote_char:
+                            chars.append(quote_char)
+                            self._advance()
                     return Token(
                         TokenType.STRING,
                         String.join("", chars),
@@ -648,11 +654,11 @@ struct Tokenizer:
         var result = sign
         var is_float = False
 
-        # Check for hex/octal/binary prefixes: 0x, 0o, 0b
-        if (
-            self.current_char == "0"
-            and self._get_char(self.position.index + 1) in "xXoObB"
-        ):
+        # Check for hex/octal/binary prefixes: 0x, 0o, 0b.
+        # The next character is empty at the end of the input, and an empty
+        # string is `in` every string.
+        var next_ch = self._get_char(self.position.index + 1)
+        if self.current_char == "0" and next_ch and next_ch in "xXoObB":
             result += self.current_char  # '0'
             self._advance()
             result += self.current_char  # 'x'/'o'/'b'
@@ -689,7 +695,12 @@ struct Tokenizer:
                     self._advance()
 
             if not digits_found:
-                return Token(TokenType.ERROR, result, start_line, start_column)
+                return Token(
+                    TokenType.ERROR,
+                    "No digits after " + result,
+                    start_line,
+                    start_column,
+                )
             return Token(TokenType.INTEGER, result, start_line, start_column)
 
         # Read digits, dots, underscores, and exponents
@@ -877,9 +888,13 @@ struct Tokenizer:
                 self._advance()  # skip the sign
                 return self._read_number(sign_char)
             # +inf, -inf, +nan, -nan
-            var next2 = self._get_char(self.position.index + 2)
-            var next3 = self._get_char(self.position.index + 3)
-            if next_ch == "i" and next2 == "n" and next3 == "f":
+            # Look further only past an ASCII character: the byte after the
+            # start of a longer one is not a character boundary.
+            if (
+                next_ch == "i"
+                and self._get_char(self.position.index + 2) == "n"
+                and self._get_char(self.position.index + 3) == "f"
+            ):
                 var start_line = self.position.line
                 var start_col = self.position.column
                 self._advance()  # skip sign
@@ -894,7 +909,11 @@ struct Tokenizer:
                         start_col,
                     )
                 return Token(TokenType.FLOAT, "inf", start_line, start_col)
-            if next_ch == "n" and next2 == "a" and next3 == "n":
+            if (
+                next_ch == "n"
+                and self._get_char(self.position.index + 2) == "a"
+                and self._get_char(self.position.index + 3) == "n"
+            ):
                 var start_line = self.position.line
                 var start_col = self.position.column
                 self._advance()  # skip sign

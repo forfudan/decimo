@@ -854,23 +854,20 @@ def integer_root(
                 function="integer_root()",
             )
 
-    # Extract n as Int for Newton's method
-    var n_int: Int
-    if n.scale > 0:
-        n_int = Int(
-            n.coefficient.floor_divide_by_power_of_ten(n.scale).words[0]
-        )
-    elif n.scale == 0:
-        n_int = Int(n.coefficient.words[0])
-    else:
-        # n has negative scale (e.g., n = 300 stored as 3 * 10^2)
-        # For very large n, fall back to exp(ln(x)/n)
+    # n has negative scale (e.g., n = 300 stored as 3 * 10^2)
+    # For very large n, fall back to exp(ln(x)/n)
+    if n.scale < 0:
         return _integer_root_via_exp_ln(x, n, precision, result_sign)
 
+    # Extract n as Int for Newton's method
+    var n_whole = n.coefficient.floor_divide_by_power_of_ten(n.scale)
+
     # For very large n values, the Newton approach with integer_power(r, n-1)
-    # is expensive. Fall back to exp(ln(x)/n) for n > 1000.
-    if n_int > 1000:
+    # is expensive. Fall back to exp(ln(x)/n) for n > 1000. The lowest word
+    # alone says nothing about an n of more than one word.
+    if len(n_whole.words) > 1 or n_whole.words[0] > 1000:
         return _integer_root_via_exp_ln(x, n, precision, result_sign)
+    var n_int = Int(n_whole.words[0])
 
     var abs_x = abs(x)
 
