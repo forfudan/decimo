@@ -321,6 +321,21 @@ narrow = str(decimo.Decimal(1) / decimo.Decimal(3))
 assert len(narrow) == 30, narrow
 print("[PASS] localcontext restores the precision")
 
+# --- A zero sum has the sign decimal gives it, in every rounding mode ---
+for _rounding in ["ROUND_HALF_EVEN", "ROUND_FLOOR", "ROUND_CEILING", "ROUND_DOWN"]:
+    with decimo.localcontext() as _ours, decimal.localcontext() as _theirs:
+        _ours.rounding = getattr(decimo, _rounding)
+        _theirs.rounding = getattr(decimal, _rounding)
+        for a in ["0", "-0", "-0.00", "1.5", "-1.5"]:
+            for b in ["0", "-0", "-0.00", "1.5", "-1.5"]:
+                assert str(decimo.Decimal(a) + decimo.Decimal(b)) == str(
+                    decimal.Decimal(a) + decimal.Decimal(b)
+                ), (_rounding, a, "+", b)
+                assert str(decimo.Decimal(a) - decimo.Decimal(b)) == str(
+                    decimal.Decimal(a) - decimal.Decimal(b)
+                ), (_rounding, a, "-", b)
+print("[PASS] the sign of a zero sum")
+
 # --- Unary plus and minus round to the context precision, as in decimal ---
 with decimo.localcontext() as context:
     context.prec = 5

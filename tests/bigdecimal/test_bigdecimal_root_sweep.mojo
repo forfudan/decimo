@@ -100,5 +100,49 @@ def test_exact_roots_of_powers_of_ten() raises:
         )
 
 
+def test_a_root_index_of_more_than_one_word() raises:
+    """An index past eighteen digits is used whole. Only its lowest word was
+    read, so the root of index `10^18 + 3` was the cube root."""
+    # From Python's decimal: `(ln(|x|) / n).exp()` at 80 digits, rounded to 60.
+    var cases: List[Tuple[String, String, String]] = [
+        (
+            "8",
+            "1000000000000000000",
+            "1.00000000000000000207944154167983593041373492700643611672707",
+        ),
+        (
+            "8",
+            "1000000000000000001",
+            "1.00000000000000000207944154167983592833429338532660018623074",
+        ),
+        (
+            "8",
+            "1000000000000000003",
+            "1.00000000000000000207944154167983592417541030196692833771473",
+        ),
+        (
+            "8",
+            "1000000000000000003.0",
+            "1.00000000000000000207944154167983592417541030196692833771473",
+        ),
+        (
+            "-8",
+            "1000000000000000003",
+            "-1.00000000000000000207944154167983592417541030196692833771473",
+        ),
+        (
+            "0.125",
+            "20000000000000000000000000000000000000005",
+            "0.999999999999999999999999999999999999999896027922916008203587",
+        ),
+    ]
+    for row in cases:
+        var got = BDec(row[0]).root(BDec(row[1]), 60)
+        assert_true(
+            got == BDec(row[2]),
+            "root(" + row[0] + ", " + row[1] + ") gave " + String(got),
+        )
+
+
 def main() raises:
     testing.TestSuite.discover_tests[__functions_in_module()]().run()

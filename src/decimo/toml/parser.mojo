@@ -976,10 +976,23 @@ struct TOMLParser:
             The parsed `TOMLDocument`.
 
         Raises:
-            Error: If the token stream is malformed (e.g., unexpected
-                tokens, duplicate keys, unterminated arrays/tables, or
-                invalid table headers).
+            Error: If the token stream is malformed (e.g., duplicate keys or
+                invalid table headers), or the tokenizer stopped at an
+                error, such as an unterminated string.
         """
+        var count = len(self.tokens)
+        if count > 0 and self.tokens[count - 1].type == TokenType.ERROR:
+            ref error = self.tokens[count - 1]
+            raise ValueError(
+                message=String(
+                    error.value,
+                    " at line ",
+                    error.line,
+                    ", column ",
+                    error.column,
+                ),
+                function="parse()",
+            )
         var document = TOMLDocument()
         var current_path = List[String]()
         var is_array_of_tables = False
@@ -1052,13 +1065,13 @@ def parse_string(input: String) raises -> TOMLDocument:
         input: The TOML-formatted string to parse.
 
     Returns:
-        The parsed `TOMLDocument`. Tokenization or parsing errors that are
-        not explicitly detected yield a partial document rather than raise.
+        The parsed `TOMLDocument`.
 
     Raises:
-        Error: Propagated from the underlying tokenizer or parser when an
-            invalid construct is explicitly detected (e.g. malformed values
-            or unsupported syntax in a recognized position).
+        Error: If the text is not valid TOML that the parser recognizes:
+            an unterminated string, a newline in a single-line string, an
+            escape that is not a Unicode scalar value, a malformed value,
+            a duplicate key, or unsupported syntax.
     """
     var parser = TOMLParser(input)
     return parser.parse()
@@ -1071,8 +1084,7 @@ def parse_file(file_path: String) raises -> TOMLDocument:
         file_path: The path to the TOML file.
 
     Returns:
-        The parsed `TOMLDocument`. Tokenization or parsing errors that are
-        not explicitly detected yield a partial document rather than raise.
+        The parsed `TOMLDocument`.
 
     Raises:
         Error: If the file cannot be opened or read, or propagated from

@@ -504,5 +504,81 @@ def test_divide_tie_with_a_truncated_dividend() raises:
     )
 
 
+def test_the_sign_of_a_zero_sum_matches_python() raises:
+    """A zero sum or difference has the sign Python's `decimal` gives it, in
+    every rounding mode: `-0 + -0` is `-0`, `x - x` is `+0`, and `-0` under
+    `ROUND_FLOOR`. Checked exact, rounded and in place."""
+    var decimal = Python.import_module("decimal")
+    var values: List[String] = [
+        "0",
+        "-0",
+        "0.00",
+        "-0.0",
+        "0E+3",
+        "-0E-2",
+        "1.5",
+        "-1.5",
+        "1.50",
+        "-1.50",
+    ]
+    var modes: List[RoundingMode] = [
+        RoundingMode.ROUND_HALF_EVEN,
+        RoundingMode.ROUND_FLOOR,
+        RoundingMode.ROUND_CEILING,
+        RoundingMode.ROUND_DOWN,
+        RoundingMode.ROUND_UP,
+    ]
+    var python_modes: List[String] = [
+        "ROUND_HALF_EVEN",
+        "ROUND_FLOOR",
+        "ROUND_CEILING",
+        "ROUND_DOWN",
+        "ROUND_UP",
+    ]
+    for m in range(len(modes)):
+        var context = decimal.Context(
+            prec=28, rounding=decimal.__getattribute__(python_modes[m])
+        )
+        for a in values:
+            for b in values:
+                var x = BDec(a)
+                var y = BDec(b)
+                var want_sum = String(
+                    context.add(decimal.Decimal(a), decimal.Decimal(b))
+                )
+                var want_difference = String(
+                    context.subtract(decimal.Decimal(a), decimal.Decimal(b))
+                )
+                var label = python_modes[m] + ": " + a + ", " + b
+                testing.assert_equal(
+                    String(add(x, y, 0, modes[m])), want_sum, label + " +"
+                )
+                testing.assert_equal(
+                    String(add(x, y, 28, modes[m])), want_sum, label + " +"
+                )
+                testing.assert_equal(
+                    String(subtract(x, y, 0, modes[m])),
+                    want_difference,
+                    label + " -",
+                )
+                testing.assert_equal(
+                    String(subtract(x, y, 28, modes[m])),
+                    want_difference,
+                    label + " -",
+                )
+                var in_place = x.copy()
+                in_place.add_inplace(y, 28, modes[m])
+                testing.assert_equal(String(in_place), want_sum, label + " +=")
+                in_place = x.copy()
+                in_place.subtract_inplace(y, 28, modes[m])
+                testing.assert_equal(
+                    String(in_place), want_difference, label + " -="
+                )
+
+    testing.assert_equal(String(BDec("-0") + BDec("-0")), "-0")
+    testing.assert_equal(String(BDec("-0") - BDec("0")), "-0")
+    testing.assert_equal(String(BDec("1.5") - BDec("1.5")), "0.0")
+
+
 def main() raises:
     testing.TestSuite.discover_tests[__functions_in_module()]().run()

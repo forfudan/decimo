@@ -1575,7 +1575,7 @@ struct BigDecimal(
 
         Notes:
 
-        This is `self.power(exponent)`, correctly rounded to `PRECISION`
+        This is `self.power(exponent=exponent)`, correctly rounded to `PRECISION`
         digits half-even. It used to call the unrounded kernel, which kept
         nine guard digits however large `exponent * ln(self)` was and so
         disagreed with `power()` in the last digit: `2 ** 10000000000` ended
@@ -2484,33 +2484,6 @@ struct BigDecimal(
         """
         return bigdecimal_exponential.ln(self, precision, cache)
 
-    @deprecated(
-        "pass the base by keyword, as `x.log(base=y)`; the positional"
-        " form will be removed in decimo v0.18.0"
-    )
-    def log(
-        self,
-        base: Self,
-        /,
-        precision: Int = PRECISION,
-    ) raises -> Self:
-        """Deprecated spelling of `log(base=...)`.
-
-        A positional `Int` here was easy to mistake for a precision, which
-        it is in `ln(p)` and the other one-argument methods.
-
-        Args:
-            base: The base.
-            precision: The number of significant digits for the result.
-
-        Returns:
-            What `log(base=base)` returns.
-
-        Raises:
-            Error: Propagated from the computation.
-        """
-        return self.log(precision, base=base)
-
     @always_inline
     def log(
         self,
@@ -2738,35 +2711,6 @@ struct BigDecimal(
             Error: If the underlying computation fails.
         """
         return bigdecimal_exponential.cbrt(self, precision)
-
-    @deprecated(
-        "pass the exponent by keyword, as `x.power(exponent=y)`; the positional"
-        " form will be removed in decimo v0.18.0"
-    )
-    def power(
-        self,
-        exponent: Self,
-        /,
-        precision: Int = PRECISION,
-        rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
-    ) raises -> Self:
-        """Deprecated spelling of `power(exponent=...)`.
-
-        A positional `Int` here was easy to mistake for a precision, which
-        it is in `ln(p)` and the other one-argument methods.
-
-        Args:
-            exponent: The exponent.
-            precision: The number of significant digits for the result.
-            rounding_mode: How to round the result.
-
-        Returns:
-            What `power(exponent=exponent)` returns.
-
-        Raises:
-            Error: Propagated from the computation.
-        """
-        return self.power(precision, rounding_mode, exponent=exponent)
 
     @always_inline
     def power(
@@ -3010,35 +2954,6 @@ struct BigDecimal(
             self, precision, rounding_mode
         )
 
-    @deprecated(
-        "pass the abscissa by keyword, as `x.arctan2(other=y)`; the positional"
-        " form will be removed in decimo v0.18.0"
-    )
-    def arctan2(
-        self,
-        other: Self,
-        /,
-        precision: Int = PRECISION,
-        rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
-    ) raises -> Self:
-        """Deprecated spelling of `arctan2(other=...)`.
-
-        A positional `Int` here was easy to mistake for a precision, which
-        it is in `ln(p)` and the other one-argument methods.
-
-        Args:
-            other: The abscissa.
-            precision: The number of significant digits for the result.
-            rounding_mode: How to round the result.
-
-        Returns:
-            What `arctan2(other=other)` returns.
-
-        Raises:
-            Error: Propagated from the computation.
-        """
-        return self.arctan2(precision, rounding_mode, other=other)
-
     def arctan2(
         self,
         precision: Int = PRECISION,
@@ -3118,35 +3033,6 @@ struct BigDecimal(
         return bigdecimal_exponential.log1p_rounded(
             self, precision, rounding_mode
         )
-
-    @deprecated(
-        "pass the other leg by keyword, as `x.hypot(other=y)`; the positional"
-        " form will be removed in decimo v0.18.0"
-    )
-    def hypot(
-        self,
-        other: Self,
-        /,
-        precision: Int = PRECISION,
-        rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
-    ) raises -> Self:
-        """Deprecated spelling of `hypot(other=...)`.
-
-        A positional `Int` here was easy to mistake for a precision, which
-        it is in `ln(p)` and the other one-argument methods.
-
-        Args:
-            other: The other leg.
-            precision: The number of significant digits for the result.
-            rounding_mode: How to round the result.
-
-        Returns:
-            What `hypot(other=other)` returns.
-
-        Raises:
-            Error: Propagated from the computation.
-        """
-        return self.hypot(precision, rounding_mode, other=other)
 
     def hypot(
         self,

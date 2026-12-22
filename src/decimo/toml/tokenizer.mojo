@@ -28,6 +28,21 @@ comptime LITERAL_QUOTE = "'"
 """Character for literal (single-quoted) strings."""
 
 
+def _is_scalar_value(codepoint: Int) -> Bool:
+    """Returns whether a codepoint is a Unicode scalar value.
+
+    TOML's `\\u` and `\\U` escapes must name one: at most `0x10FFFF`, and
+    not a surrogate, `0xD800` to `0xDFFF`. `chr()` aborts on anything else.
+
+    Args:
+        codepoint: The codepoint.
+
+    Returns:
+        Whether it is a Unicode scalar value.
+    """
+    return codepoint <= 0x10FFFF and not (0xD800 <= codepoint <= 0xDFFF)
+
+
 def _hex_value(digits: String) -> Int:
     """Returns the value of hexadecimal digits already checked as valid.
 
@@ -473,6 +488,12 @@ struct Tokenizer:
                     self._advance()  # skip 1st
                     self._advance()  # skip 2nd
                     self._advance()  # skip 3rd
+                    # One or two quotes may stand right before the closing
+                    # delimiter, so the last three of a run close the string.
+                    for _ in range(2):
+                        if self.current_char == quote_char:
+                            chars.append(quote_char)
+                            self._advance()
                     return Token(
                         TokenType.STRING,
                         String.join("", chars),
@@ -494,7 +515,15 @@ struct Tokenizer:
                         ):
                             self._advance()
                         continue
-                    chars.append(self._read_escape_sequence())
+                    var escaped = self._read_escape_sequence()
+                    if not escaped:
+                        return Token(
+                            TokenType.ERROR,
+                            "Escape is not a Unicode scalar value",
+                            start_line,
+                            start_column,
+                        )
+                    chars.append(escaped.take())
                 else:
                     chars.append(self.current_char)
                     self._advance()
@@ -519,7 +548,15 @@ struct Tokenizer:
                     )
                 if not is_literal and self.current_char == "\\":
                     # Process escape sequence
-                    chars.append(self._read_escape_sequence())
+                    var escaped = self._read_escape_sequence()
+                    if not escaped:
+                        return Token(
+                            TokenType.ERROR,
+                            "Escape is not a Unicode scalar value",
+                            start_line,
+                            start_column,
+                        )
+                    chars.append(escaped.take())
                 else:
                     chars.append(self.current_char)
                     self._advance()
@@ -528,11 +565,16 @@ struct Tokenizer:
             TokenType.ERROR, "Unterminated string", start_line, start_column
         )
 
-    def _read_escape_sequence(mut self) -> String:
+    def _read_escape_sequence(mut self) -> Optional[String]:
         """Read and return the character for a backslash escape sequence.
 
         Assumes current_char is '\\'. Advances past the full sequence.
-        Handles: \\, \", \', \n, \t, \r, \b, \f.
+        Handles the escapes TOML defines, `\\uXXXX` and `\\UXXXXXXXX`
+        included.
+
+        Returns:
+            The character, or None for a `\\u` or `\\U` escape that is not a
+            Unicode scalar value, which is an error.
         """
         self._advance()  # skip the backslash
         var esc = self.current_char
@@ -569,7 +611,10 @@ struct Tokenizer:
                     return "\\u" + hex_str  # Invalid hex digit
                 hex_str += ch
                 self._advance()
-            return chr(_hex_value(hex_str))
+            var codepoint = _hex_value(hex_str)
+            if not _is_scalar_value(codepoint):
+                return None
+            return chr(codepoint)
         elif esc == "U":
             # \UXXXXXXXX — 8-digit unicode codepoint
             var hex_str = String("")
@@ -585,7 +630,10 @@ struct Tokenizer:
                     return "\\U" + hex_str  # Invalid hex digit
                 hex_str += ch
                 self._advance()
-            return chr(_hex_value(hex_str))
+            var codepoint = _hex_value(hex_str)
+            if not _is_scalar_value(codepoint):
+                return None
+            return chr(codepoint)
         else:
             # Unknown escape: keep as-is (backslash + char)
             return "\\" + esc
@@ -606,11 +654,11 @@ struct Tokenizer:
         var result = sign
         var is_float = False
 
-        # Check for hex/octal/binary prefixes: 0x, 0o, 0b
-        if (
-            self.current_char == "0"
-            and self._get_char(self.position.index + 1) in "xXoObB"
-        ):
+        # Check for hex/octal/binary prefixes: 0x, 0o, 0b.
+        # The next character is empty at the end of the input, and an empty
+        # string is `in` every string.
+        var next_ch = self._get_char(self.position.index + 1)
+        if self.current_char == "0" and next_ch and next_ch in "xXoObB":
             result += self.current_char  # '0'
             self._advance()
             result += self.current_char  # 'x'/'o'/'b'
@@ -647,7 +695,12 @@ struct Tokenizer:
                     self._advance()
 
             if not digits_found:
-                return Token(TokenType.ERROR, result, start_line, start_column)
+                return Token(
+                    TokenType.ERROR,
+                    "No digits after " + result,
+                    start_line,
+                    start_column,
+                )
             return Token(TokenType.INTEGER, result, start_line, start_column)
 
         # Read digits, dots, underscores, and exponents
@@ -835,9 +888,13 @@ struct Tokenizer:
                 self._advance()  # skip the sign
                 return self._read_number(sign_char)
             # +inf, -inf, +nan, -nan
-            var next2 = self._get_char(self.position.index + 2)
-            var next3 = self._get_char(self.position.index + 3)
-            if next_ch == "i" and next2 == "n" and next3 == "f":
+            # Look further only past an ASCII character: the byte after the
+            # start of a longer one is not a character boundary.
+            if (
+                next_ch == "i"
+                and self._get_char(self.position.index + 2) == "n"
+                and self._get_char(self.position.index + 3) == "f"
+            ):
                 var start_line = self.position.line
                 var start_col = self.position.column
                 self._advance()  # skip sign
@@ -852,7 +909,11 @@ struct Tokenizer:
                         start_col,
                     )
                 return Token(TokenType.FLOAT, "inf", start_line, start_col)
-            if next_ch == "n" and next2 == "a" and next3 == "n":
+            if (
+                next_ch == "n"
+                and self._get_char(self.position.index + 2) == "a"
+                and self._get_char(self.position.index + 3) == "n"
+            ):
                 var start_line = self.position.line
                 var start_col = self.position.column
                 self._advance()  # skip sign
@@ -895,8 +956,7 @@ struct Tokenizer:
             tokens.append(token^)
             token = self.next_token()
 
-        # Add EOF token
-        if token.type == TokenType.EOF:
-            tokens.append(token^)
+        # The last token is the EOF, or the error that stopped the tokenizer.
+        tokens.append(token^)
 
         return tokens^

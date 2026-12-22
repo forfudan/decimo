@@ -2,6 +2,20 @@
 
 This is a list of changes for the Decimo package (formerly DeciMojo).
 
+## Unreleased (v0.18.0)
+
+### 🩹 Fixed in v0.18.0
+
+1. A `BigDecimal` sum or difference that is zero has the sign Python's `decimal` gives it. `-0 + -0` is `-0`, and `x - x` is `-0` under `ROUND_FLOOR`; both gave `0`. `fma()` and `BigComplex` sums follow, since they add the same way (PR #416).
+1. A TOML string with a `\u` or `\U` escape outside Unicode, such as `"\U00110000"` or `"\uD800"`, aborted the process. It raises now (PR #416).
+1. TOML text the tokenizer cannot read, such as an unterminated string, raises. The parser stopped there and returned the keys before it (PR #416).
+1. A TOML document that ends in `0` with no newline keeps that value, and a multi-line string may have one or two quotes right before its closing delimiter. A sign before a non-ASCII character raises; it aborted the process (PR #416).
+1. `BigDecimal.root(n)` uses the whole of an `n` above `10^18`. It read only the lowest 18 digits, so `root(10^18 + 3)` of `8` was `2` (PR #416).
+
+### 💥 Breaking in v0.18.0
+
+1. `log`, `power`, `hypot` and `arctan2` no longer take the other value by position, in `BigDecimal` and `BigFloat`. Write `x.log(base=b)`, `x.power(exponent=e)`, `x.hypot(other=y)` and `y.arctan2(other=x)`. The positional form was deprecated in v0.17.0 (PR #416).
+
 ## 20261218 (v0.17.0)
 
 Decimo v0.17.0 adds `BigComplex`, a complex number with `BigDecimal` parts that reads and writes text in the form of Python's `complex`. `BigFloat` gets constructors and its functions as methods, every type takes an integer literal of any size, `BigInt` reads and writes text in bases 2 to 36, and `Rational` gets `//`, `%` and `divmod` with an `Int` or a `BigInt` on either side. Large multiplications are about 1.6x faster, and several rounding and overflow defects are fixed.

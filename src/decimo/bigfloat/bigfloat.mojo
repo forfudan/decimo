@@ -1138,27 +1138,6 @@ struct BigFloat(
         """
         return bigfloat_exponential.cbrt(self, precision, rounding_mode)
 
-    @deprecated(
-        "pass the other leg by keyword, as `x.hypot(other=y)`; the positional"
-        " form will be removed in decimo v0.18.0"
-    )
-    def hypot(self, other: Self, /) raises -> Self:
-        """Deprecated spelling of `hypot(other=...)`.
-
-        A positional `Int` here was easy to mistake for a precision, which
-        it is in `ln(p)` and the other one-argument methods.
-
-        Args:
-            other: The other leg.
-
-        Returns:
-            What `hypot(other=other)` returns.
-
-        Raises:
-            Error: Propagated from the arithmetic.
-        """
-        return self.hypot(other=other)
-
     def hypot(self, *, other: Self) raises -> Self:
         """Returns the hypotenuse of this value and another, correctly rounded.
 
@@ -1202,27 +1181,6 @@ struct BigFloat(
             Error: Propagated from the arithmetic.
         """
         return bigfloat_exponential.hypot(self, other, precision, rounding_mode)
-
-    @deprecated(
-        "pass the first coordinate by keyword, as `x.arctan2(other=y)`; the"
-        " positional form will be removed in decimo v0.18.0"
-    )
-    def arctan2(self, other: Self, /) raises -> Self:
-        """Deprecated spelling of `arctan2(other=...)`.
-
-        A positional `Int` here was easy to mistake for a precision, which
-        it is in `ln(p)` and the other one-argument methods.
-
-        Args:
-            other: The first coordinate.
-
-        Returns:
-            What `arctan2(other=other)` returns.
-
-        Raises:
-            Error: Propagated from the arithmetic.
-        """
-        return self.arctan2(other=other)
 
     def arctan2(self, *, other: Self) raises -> Self:
         """Returns the angle of the point whose coordinates are `other` and `self`.
@@ -1973,27 +1931,6 @@ struct BigFloat(
         """
         return bigfloat_exponential.log10(self, precision, rounding_mode)
 
-    @deprecated(
-        "pass the base by keyword, as `x.log(base=y)`; the positional"
-        " form will be removed in decimo v0.18.0"
-    )
-    def log(self, base: Self, /) raises -> Self:
-        """Deprecated spelling of `log(base=...)`.
-
-        A positional `Int` here was easy to mistake for a precision, which
-        it is in `ln(p)` and the other one-argument methods.
-
-        Args:
-            base: The base.
-
-        Returns:
-            What `log(base=base)` returns.
-
-        Raises:
-            Error: Propagated from the arithmetic.
-        """
-        return self.log(base=base)
-
     def log(self, *, base: Self) raises -> Self:
         """Returns the logarithm of this value in an arbitrary base, correctly rounded.
 
@@ -2074,27 +2011,6 @@ struct BigFloat(
     # ===------------------------------------------------------------------=== #
     # The power
     # ===------------------------------------------------------------------=== #
-
-    @deprecated(
-        "pass the exponent by keyword, as `x.power(exponent=y)`; the positional"
-        " form will be removed in decimo v0.18.0"
-    )
-    def power(self, exponent: Self, /) raises -> Self:
-        """Deprecated spelling of `power(exponent=...)`.
-
-        A positional `Int` here was easy to mistake for a precision, which
-        it is in `ln(p)` and the other one-argument methods.
-
-        Args:
-            exponent: The exponent.
-
-        Returns:
-            What `power(exponent=exponent)` returns.
-
-        Raises:
-            Error: Propagated from the arithmetic.
-        """
-        return self.power(exponent=exponent)
 
     def power(self, *, exponent: Self) raises -> Self:
         """Returns this value raised to a power, correctly rounded.

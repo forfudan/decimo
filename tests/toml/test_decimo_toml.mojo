@@ -2,7 +2,7 @@
 
 from std import testing
 
-from decimo.toml import parse_file, parse_string
+from decimo.toml import TOMLValueType, parse_file, parse_string
 
 
 def main() raises:
@@ -212,6 +212,91 @@ smile = "\\u0041"
     )
     # \u0041 = 'A'
     assert_true(doc.get("smile").as_string() == "A", "unicode \\u0041 = A")
+
+
+def test_escapes_outside_unicode_raise() raises:
+    """An escape that is not a Unicode scalar value raises: past `0x10FFFF`,
+    or a surrogate. It used to abort the process in `chr()`."""
+    var ok = parse_string('a = "\\U0010FFFF\\uD7FF\\uE000"')
+    assert_true(
+        ok.get("a").as_string() == chr(0x10FFFF) + chr(0xD7FF) + chr(0xE000),
+        "the edges of the valid range",
+    )
+    var bad: List[String] = [
+        'a = "\\U00110000"',
+        'a = "\\uD800"',
+        'a = "\\uDFFF"',
+        'a = """\\U7FFFFFFF"""',
+    ]
+    for text in bad:
+        var caught = False
+        try:
+            _ = parse_string(text)
+        except e:
+            caught = True
+            assert_true(
+                "Unicode scalar value" in String(e), "the message: " + String(e)
+            )
+        assert_true(caught, text + " should raise")
+
+
+def test_tokenizer_errors_raise() raises:
+    """A string the tokenizer cannot read raises, rather than ending the
+    document there."""
+    var bad: List[String] = [
+        'a = 1\nk = "unterminated\nb = 2',
+        'a = 1\nk = "x\ny"\nb = 2',
+    ]
+    for text in bad:
+        var caught = False
+        try:
+            _ = parse_string(text)
+        except e:
+            caught = True
+            assert_true("line 2" in String(e), "the line: " + String(e))
+        assert_true(caught, text + " should raise")
+
+
+def test_a_zero_at_the_end_of_the_input() raises:
+    """A document may end in `0` with no newline. The missing next character
+    was read as a base prefix, so the value was lost."""
+    for text in ["a = 0", "a = -0", "a = +0", "b = 1\r\na = 0"]:
+        var doc = parse_string(text)
+        assert_true("a" in doc.root, text + ": the key")
+        assert_true(doc.get("a").type == TOMLValueType.INTEGER, text)
+        assert_true(doc.get("a").as_int() == 0, text)
+    var caught = False
+    try:
+        _ = parse_string("a = 0x")
+    except e:
+        caught = True
+        assert_true("No digits after 0x" in String(e), String(e))
+    assert_true(caught, "a prefix with no digits should raise")
+
+
+def test_quotes_before_a_closing_delimiter() raises:
+    """One or two quotes may stand right before the closing delimiter of a
+    multi-line string."""
+    var doc = parse_string(
+        'a = """x""""\nb = """x"""""\nc = \'\'\'x\'\'\'\'\nd = """"""\ne = 1'
+    )
+    assert_true(doc.get("a").as_string() == 'x"', "one quote")
+    assert_true(doc.get("b").as_string() == 'x""', "two quotes")
+    assert_true(doc.get("c").as_string() == "x'", "one literal quote")
+    assert_true(doc.get("d").as_string() == "", "an empty string")
+    assert_true(doc.get("e").as_int() == 1, "the next line")
+
+
+def test_a_sign_before_a_wide_character_raises() raises:
+    """A sign before a character of more than one byte raises. Looking past
+    that character aborted the process."""
+    for text in ["a = +é", "a = -é\n", "a = +漢"]:
+        var caught = False
+        try:
+            _ = parse_string(text)
+        except e:
+            caught = True
+        assert_true(caught, text + " should raise")
 
 
 # ---------------------------------------------------------------------------
