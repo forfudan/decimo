@@ -4,6 +4,10 @@ This is a list of changes for the Decimo package (formerly DeciMojo).
 
 ## Unreleased (v0.18.0)
 
+### 🦋 Changed in v0.18.0
+
+1. `BigDecimal.arctan2()` works in binary inside, as `arctan()` does. At 1000 digits it is thousands of times faster (PR #418).
+
 ### 🩹 Fixed in v0.18.0
 
 1. A `BigDecimal` sum or difference that is zero has the sign Python's `decimal` gives it. `-0 + -0` is `-0`, and `x - x` is `-0` under `ROUND_FLOOR`; both gave `0`. `fma()` and `BigComplex` sums follow, since they add the same way (PR #416).
@@ -11,6 +15,8 @@ This is a list of changes for the Decimo package (formerly DeciMojo).
 1. TOML text the tokenizer cannot read, such as an unterminated string, raises. The parser stopped there and returned the keys before it (PR #416).
 1. A TOML document that ends in `0` with no newline keeps that value, and a multi-line string may have one or two quotes right before its closing delimiter. A sign before a non-ASCII character raises; it aborted the process (PR #416).
 1. `BigDecimal.root(n)` uses the whole of an `n` above `10^18`. It read only the lowest 18 digits, so `root(10^18 + 3)` of `8` was `2` (PR #416).
+1. `cos()`, `tan()` and `sec()` of a `BigDecimal` are right for a long argument close to `3π/2`, `5π/2` and so on. From about 110 digits they could return wrong digits without an error (PR #418).
+1. `BigDecimal`'s circular functions and `arctan2()` no longer raise for a long argument whose answer is very close to a rounding boundary, such as `cos()` of `π` to 300 digits (PR #418).
 
 ### 💥 Breaking in v0.18.0
 

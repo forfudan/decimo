@@ -27,9 +27,9 @@ import decimo.bigdecimal.arithmetics as bigdecimal_arithmetics
 from decimo.bigdecimal.bigdecimal import BigDecimal
 import decimo.bigdecimal.constants as bigdecimal_constants
 from decimo.bigdecimal.exponential import (
-    _ZIV_LIMIT,
     _ZIV_START,
     _cubic_term_is_below_a_guard_unit,
+    _deciding_limit,
     _exact_reciprocal,
     _reciprocal_correction_is_below_a_guard_unit,
     _round_by_deciding,
@@ -114,6 +114,30 @@ same reason -- so that an argument nothing could answer is refused in one
 line rather than discovered as a hang. An argument below it is attempted
 however long that takes, which is what the binary layer and MPFR do too.
 """
+
+
+def _widened(needed: Int, budget: Int, x: BigDecimal) -> Int:
+    """Returns the width of the next attempt at a reduction.
+
+    Args:
+        needed: What the last attempt turned out to need.
+        budget: The width it had.
+        x: The argument.
+
+    Returns:
+        The wider of what it needed, with the usual reserve, and enough for
+        every digit of `x`.
+
+    Notes:
+
+    An attempt that was too narrow does not see how close the argument is to
+    a multiple of `pi/2`, only that it is closer than its own width shows. So
+    what it reports is a lower bound, and adding to the width in such steps
+    took more attempts than there are. An argument of `n` digits comes within
+    about `10^-n` of a multiple, so its digits say how far to go.
+    """
+    var wide = needed + RESERVE_DIGITS - SAFETY_DIGITS
+    return max(wide, budget + x.number_of_digits())
 
 
 def checked_reduction_digits(
@@ -307,7 +331,7 @@ def sin(x: BigDecimal, precision: Int) raises -> BigDecimal:
         var attempt = _sin_at(x, precision, budget)
         if attempt[1] <= budget:
             return attempt[0].copy()
-        budget = attempt[1]
+        budget = _widened(attempt[1], budget, x)
     raise Error(
         "the reduction of this argument did not settle; it lies closer to a"
         " multiple of pi/2 than four widenings could measure"
@@ -409,10 +433,7 @@ def _sin_at(
     # when the argument was near a multiple of pi/2, which almost none are.
     var needed = budget_for(x, x_reduced, precision)
     if needed > working_precision:
-        return (
-            BigDecimal(BigUInt.zero()),
-            needed + RESERVE_DIGITS - SAFETY_DIGITS,
-        )
+        return (BigDecimal(BigUInt.zero()), needed)
 
     var result: BigDecimal
     if identity == 0:
@@ -525,19 +546,21 @@ def cos(x: BigDecimal, precision: Int) raises -> BigDecimal:
     if x.is_zero():
         return BigDecimal(BigUInt.one())
 
-    # cos(x) = sin(π/2 - x). That subtraction is this function's own
-    # reduction, and an argument near π/2 cancels in it, so what it cost is
-    # weighed afterwards and the width raised if it was not enough. `sin`
-    # then weighs its own.
+    # cos(x) = sin(π/2 - x), and the difference is off by as much as the last
+    # digit of π. `sin` takes it as exact, so near any odd multiple of π/2,
+    # where the answer is small, that error can reach the answer. The answer
+    # itself says so: with `k` zeros after its point, it needs `k` more
+    # digits of π. Looking at the difference instead sees only π/2 itself,
+    # and gave digits that were all wrong near 3π/2.
     var budget = checked_reduction_digits(x, precision, "cos()")
     for _ in range(4):
         var pi = bigdecimal_constants.pi(precision=budget)
         var pi_div_2 = pi.true_divide(2, precision=budget)
-        var shifted = pi_div_2.subtract(x)
-        var needed = budget_for(x, shifted, precision)
-        if needed <= budget:
-            return sin(shifted, precision=precision)
-        budget = needed + RESERVE_DIGITS - SAFETY_DIGITS
+        var answer = sin(pi_div_2.subtract(x), precision=precision)
+        var needed = precision + SAFETY_DIGITS + max(0, -answer.adjusted())
+        if needed <= budget and not answer.is_zero():
+            return answer^
+        budget = _widened(needed, budget, x)
     raise Error(
         "the reduction of this argument did not settle; it lies closer to a"
         " multiple of pi/2 than four widenings could measure"
@@ -676,7 +699,7 @@ def tan_cot(x: BigDecimal, precision: Int, is_tan: Bool) raises -> BigDecimal:
         var attempt = _tan_cot_at(x, precision, budget, is_tan)
         if attempt[1] <= budget:
             return attempt[0].copy()
-        budget = attempt[1]
+        budget = _widened(attempt[1], budget, x)
     raise Error(
         "the reduction of this argument did not settle; it lies closer to a"
         " multiple of pi/2 than four widenings could measure"
@@ -752,16 +775,20 @@ def _tan_cot_at(
     var needed = budget_for(x, x_reduced, precision)
     if needed > working_precision:
         # Not enough: the subtraction ate more than the width allowed.
-        return (
-            BigDecimal(BigUInt.zero()),
-            needed + RESERVE_DIGITS - SAFETY_DIGITS,
-        )
+        return (BigDecimal(BigUInt.zero()), needed)
 
     # Calculate
     # tan(x) = sin(x) / cos(x)
     # cot(x) = cos(x) / sin(x)
     var sin_x: BigDecimal = _sine_in_binary(x_reduced, working_precision)
     var cos_x: BigDecimal = _cosine_in_binary(x_reduced, working_precision)
+
+    # Near a pole the cosine is small, and the error of the reduced argument
+    # is as large next to it as its zeros after the point.
+    needed += max(0, -cos_x.adjusted())
+    if needed > working_precision:
+        return (BigDecimal(BigUInt.zero()), needed)
+
     var result: BigDecimal
     if is_tan:
         result = sin_x.true_divide(cos_x, precision=working_precision)
@@ -1146,7 +1173,10 @@ def _circular_in_binary[
             return answer.to_bigdecimal_rounded(
                 precision, RoundingMode.ROUND_HALF_EVEN
             )
-        extra = needed
+        # What it reports is only a lower bound when the argument is closer
+        # to a multiple of `pi/2` than this width shows; its digits say how
+        # close it can be.
+        extra = max(needed, extra + _bits_for_digits(x.number_of_digits(), 0))
     return None
 
 
@@ -1806,7 +1836,7 @@ def arctan2(y: BigDecimal, x: BigDecimal, precision: Int) raises -> BigDecimal:
         if y.sign:
             result = -result
     else:
-        result = arctan(
+        result = _arctangent_in_binary(
             y.true_divide(x, precision=working_precision), working_precision
         )
         if x.sign:
@@ -1814,9 +1844,9 @@ def arctan2(y: BigDecimal, x: BigDecimal, precision: Int) raises -> BigDecimal:
             # away, on the side the ordinate's sign chooses.
             var half_turn = bigdecimal_constants.pi(precision=working_precision)
             if y.sign:
-                result = result.subtract(half_turn)
+                result = result.subtract(half_turn, working_precision)
             else:
-                result = result.add(half_turn)
+                result = result.add(half_turn, working_precision)
 
     result.round_to_precision_inplace(
         precision,
@@ -1897,8 +1927,8 @@ def arctan2_rounded(
         The correctly rounded value.
 
     Raises:
-        Error: Propagated from `arctan2()`, and if the width doubles
-            `_ZIV_LIMIT` times without settling.
+        Error: Propagated from `arctan2()`, and if the width passes
+            `_deciding_limit()` without settling.
 
     Notes:
 
@@ -1941,8 +1971,11 @@ def arctan2_rounded(
             if _cubic_term_is_below_a_guard_unit(lower, precision):
                 return _rounded_beside(lower, precision, rounding_mode, True)
 
+    var limit = _deciding_limit(
+        precision, y.number_of_digits() + x.number_of_digits()
+    )
     var width = precision + _ZIV_START
-    for _ in range(_ZIV_LIMIT):
+    while width - precision <= limit:
         var settled = _settled_answer(
             arctan2(y, x, width),
             width,
