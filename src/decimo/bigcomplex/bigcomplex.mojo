@@ -650,6 +650,7 @@ struct BigComplex(
             The square root.
 
         Raises:
+            ValueError: If the precision is below 1.
             Error: Propagated from the `BigDecimal` arithmetic.
         """
         return bigcomplex_exponential.sqrt(self, precision, rounding_mode)
@@ -671,6 +672,7 @@ struct BigComplex(
             The exponential.
 
         Raises:
+            ValueError: If the precision is below 1.
             OverflowError: If a part is too large to hold.
             Error: Propagated from the `BigDecimal` functions.
         """
@@ -696,7 +698,7 @@ struct BigComplex(
             The logarithm.
 
         Raises:
-            ValueError: If the number is zero.
+            ValueError: If the number is zero, or the precision is below 1.
             Error: Propagated from the `BigDecimal` functions.
         """
         return bigcomplex_exponential.ln(self, precision, rounding_mode)

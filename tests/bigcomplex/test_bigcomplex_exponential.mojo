@@ -199,7 +199,8 @@ def test_ln_matches_the_reference() raises:
 
 
 def test_exact_roots_are_short() raises:
-    """An exact root has no trailing zeros, as `BigDecimal.sqrt()` has none."""
+    """An exact root has no zeros at the end of its fraction. A rounded one
+    keeps them."""
     testing.assert_equal(String(BigComplex("3+4j").sqrt()), "(2+1j)")
     testing.assert_equal(String(BigComplex("-3-4j").sqrt()), "(1-2j)")
     testing.assert_equal(String(BigComplex("2j").sqrt()), "(1+1j)")
@@ -208,6 +209,11 @@ def test_exact_roots_are_short() raises:
     testing.assert_equal(
         String(BigComplex("6+4.5j").sqrt()),
         "(2.598076211353315940291169512+0.8660254037844386467637231708j)",
+    )
+    # The real part is exactly 2.95, a tie at two digits.
+    testing.assert_equal(
+        String(BigComplex("7.7025+5.9j").sqrt(2).real),
+        String(BigDecimal("8.7025").sqrt(2)),
     )
 
 
@@ -310,6 +316,17 @@ def test_ln_close_to_one_with_a_far_smaller_part() raises:
             BigComplex(x, BigDecimal("1E-1500")).ln(28, mode).real
             == x.ln(28, mode)
         )
+
+
+def test_ln_where_the_smaller_part_decides() raises:
+    """The larger part alone gives a hair below 1.2345, and the smaller one
+    lifts it above."""
+    var x = BigDecimal("3.436659761170463183151833091068")
+    var y = BigDecimal("0.000343")
+    var down = RoundingMode.ROUND_DOWN
+    testing.assert_equal(String(x.ln(5, down)), "1.2344")
+    testing.assert_equal(String(BigComplex(x, y).ln(5, down).real), "1.2345")
+    testing.assert_equal(String(BigComplex(y, x).ln(5, down).real), "1.2345")
 
 
 def test_an_angle_close_to_three_quarters_of_a_turn() raises:

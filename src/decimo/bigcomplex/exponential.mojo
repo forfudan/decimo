@@ -256,7 +256,9 @@ def _root_part(
     var edge = boundary.take()
     var side = _side_of_root(edge, a, b)
     if side == 0:
-        return _without_trailing_zeros(_rounded(edge, precision, rounding_mode))
+        var answer = _rounded(edge, precision, rounding_mode)
+        # On a tie the part is exact but its rounding is not.
+        return _without_trailing_zeros(answer) if answer == edge else answer^
     var hair = _power_of_ten(edge.adjusted() - width - 5)
     if side > 0:
         return _rounded(edge.subtract(hair), precision, rounding_mode)
