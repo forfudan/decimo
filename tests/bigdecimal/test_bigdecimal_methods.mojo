@@ -837,5 +837,13 @@ def test_as_integer_ratio_round_trips_through_from_fraction() raises:
         testing.assert_true(back == x, value + " came back as " + String(back))
 
 
+def test_is_integer() raises:
+    """A zero is whole at any scale; `0.00` was not."""
+    for text in ["0", "0.00", "-0.0", "0E+5", "3", "3.00", "3E+5", "-12.0"]:
+        testing.assert_true(BigDecimal(text).is_integer(), text)
+    for text in ["0.5", "3.01", "1E-5", "-0.10"]:
+        testing.assert_false(BigDecimal(text).is_integer(), text)
+
+
 def main() raises:
     testing.TestSuite.discover_tests[__functions_in_module()]().run()

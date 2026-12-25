@@ -3919,11 +3919,11 @@ struct BigDecimal(
         Returns:
             True if there is no fractional part, False otherwise.
         """
-        var number_of_trailing_zeros = self.number_of_trailing_zeros()
-        if number_of_trailing_zeros >= self.scale:
-            return True
-        else:
-            return False
+        # A zero is whole at any scale, `0.00` included.
+        return (
+            self.coefficient.is_zero()
+            or self.number_of_trailing_zeros() >= self.scale
+        )
 
     @always_inline
     def is_negative(self) -> Bool:

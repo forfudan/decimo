@@ -736,6 +736,72 @@ def test_a_fractional_exponent_with_an_exact_answer() raises:
         )
 
 
+def test_a_fractional_exponent_with_many_places() raises:
+    """Ten places and more can still have an exact answer, and seven must not
+    take long.
+
+    `0.0009765625` is `1 / 1024`. The search for an exact root stopped at nine
+    places, so the directed modes raised. With seven to nine it padded the
+    base with up to a thousand million zeros.
+    """
+    var exponent = BigDecimal("0.0009765625")
+    for base in [BigDecimal(3), BigDecimal("0.7"), BigDecimal(120)]:
+        var power = base.power(4000, exponent=1024)
+        for mode in _modes():
+            testing.assert_true(
+                power.power(5, mode, exponent=exponent) == base, String(base)
+            )
+    assert_equal(
+        String(BigDecimal("2.5") ** BigDecimal("0.1234567")),
+        "1.119768793921339077417234885",
+    )
+    assert_equal(
+        String(BigDecimal("2.5") ** BigDecimal("0.123456789")),
+        "1.119768885238348127232636764",
+    )
+
+
+def test_a_power_of_ten_near_the_largest_scale() raises:
+    """The answer is a power of ten, so every mode gives it."""
+    var cases: List[Tuple[String, String, String]] = [
+        ("10", "1E+18", "1E+1000000000000000000"),
+        ("-10", "1000000000000000001", "-1E+1000000000000000001"),
+        ("100", "-1E+18", "1E-2000000000000000000"),
+        ("1E+1000000000000000000", "1.55", "1E+1550000000000000000"),
+        ("1E-1000000000000000000", "1.21", "1E-1210000000000000000"),
+    ]
+    for row in cases:
+        for mode in _modes():
+            testing.assert_true(
+                BigDecimal(row[0]).power(5, mode, exponent=BigDecimal(row[1]))
+                == BigDecimal(row[2]),
+                row[0] + " ** " + row[1],
+            )
+    with testing.assert_raises(contains="OverflowError"):
+        _ = BigDecimal(10) ** BigDecimal("-2305843009213693950.5")
+
+
+def test_a_logarithm_of_a_value_with_a_leading_one() raises:
+    """With 18 decimal places the leading `1` is a word of its own, and the
+    value was taken for one."""
+    var x = BigDecimal("1.123456789012345678")
+    assert_equal(String(x.log10()), "0.05055637301292183506571636691")
+    assert_equal(
+        String(x.log(base=BigDecimal(3))), "0.1059612677339783544193369890"
+    )
+    assert_equal(
+        String(BigDecimal(3).log(base=x)), "9.437410682085793081194441819"
+    )
+    assert_equal(String(BigDecimal("1.00").log10()), "0")
+    assert_equal(String(BigDecimal("1.00").log(base=BigDecimal(3))), "0")
+    with testing.assert_raises(contains="base 1"):
+        _ = x.log(base=BigDecimal("1.000"))
+    # An exact answer longer than the precision is rounded too.
+    assert_equal(
+        String(BigDecimal("1E-21").log10(1, RoundingMode.ROUND_FLOOR)), "-3E+1"
+    )
+
+
 def test_a_root_is_not_claimed_where_there_is_none() raises:
     """An exponent that reduces to a root the base does not have.
 
