@@ -1373,6 +1373,9 @@ def _inverse_amplification(x: BigDecimal) raises -> Int:
     one of `2^-bits / d`, so the bits are raised by what `d` is worth. Asking
     for them up front is what lets the first attempt settle.
     """
+    if x.adjusted() != -1:
+        # Not close to an end, and `1 - 1E-N` has `N` digits.
+        return 0
     var distance = bigdecimal_arithmetics.subtract(
         BigDecimal(BigUInt.one(), 0, False), abs(x)
     )
@@ -1398,7 +1401,11 @@ def _arcsine_in_binary(x: BigDecimal, precision: Int) raises -> BigDecimal:
         ValueError: If the argument is outside `[-1, 1]`.
         Error: Propagated from the conversions or the binary arcsine.
     """
-    if precision < _BINARY_INVERSE_FLOOR or x.coefficient.is_zero():
+    if (
+        precision < _BINARY_INVERSE_FLOOR
+        or x.coefficient.is_zero()
+        or x.compare_absolute(BigDecimal(BigUInt.one(), 0, False)) > 0
+    ):
         return arcsin(x, precision)
     var bits = _bits_for_digits(precision, _inverse_amplification(x))
     var answer = bigfloat_trigonometric.arcsin(
@@ -1423,7 +1430,10 @@ def _arccosine_in_binary(x: BigDecimal, precision: Int) raises -> BigDecimal:
         ValueError: If the argument is outside `[-1, 1]`.
         Error: Propagated from the conversions or the binary arccosine.
     """
-    if precision < _BINARY_INVERSE_FLOOR:
+    if (
+        precision < _BINARY_INVERSE_FLOOR
+        or x.compare_absolute(BigDecimal(BigUInt.one(), 0, False)) > 0
+    ):
         return arccos(x, precision)
     var bits = _bits_for_digits(precision, _inverse_amplification(x))
     var answer = bigfloat_trigonometric.arccos(
@@ -1769,8 +1779,8 @@ def arccos(x: BigDecimal, precision: Int) raises -> BigDecimal:
         else:
             return BigDecimal.zero()
     else:
-        var ratio = bdec_1.subtract(x).true_divide(
-            bdec_1.add(x), precision=working_precision
+        var ratio = bdec_1.subtract(x, working_precision + 2).true_divide(
+            bdec_1.add(x, working_precision + 2), precision=working_precision
         )
         var tangent = bigdecimal_exponential.sqrt_via_reciprocal_iteration(
             ratio, working_precision

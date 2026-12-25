@@ -673,7 +673,7 @@ struct BigComplex(
 
         Raises:
             ValueError: If the precision is below 1.
-            OverflowError: If a part is too large to hold.
+            OverflowError: If a part is too large or too small to hold.
             Error: Propagated from the `BigDecimal` functions.
         """
         return bigcomplex_exponential.exp(self, precision, rounding_mode)

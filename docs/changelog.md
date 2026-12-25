@@ -21,6 +21,9 @@ This is a list of changes for the Decimo package (formerly DeciMojo).
 1. `BigDecimal.root(n)` uses the whole of an `n` above `10^18`. It read only the lowest 18 digits, so `root(10^18 + 3)` of `8` was `2` (PR #416).
 1. `cos()`, `tan()` and `sec()` of a `BigDecimal` are right for a long argument close to `3π/2`, `5π/2` and so on. From about 110 digits they could return wrong digits without an error (PR #418).
 1. `BigDecimal`'s circular functions and `arctan2()` no longer raise for a long argument whose answer is very close to a rounding boundary, such as `cos()` of `π` to 300 digits (PR #418).
+1. `BigDecimal` functions no longer abort the process when the exponent is huge. `ln()`, `log10()`, `log()`, `log1p()`, `power()`, `expm1()`, `arcsinh()`, `arccosh()` and `arccos()` used memory in proportion to it, for example in `ln(1E+1000000000000000000)`. So did `BigFloat.arccos()`.
+1. `BigDecimal.exp()` raises `OverflowError` when the result is too small to represent. It returned zero for an argument of `-1E+20` or below.
+1. `BigDecimal.arcsin()` and `arccos()` raise `ValueError` for any argument outside `[-1, 1]`. A large one gave an unrelated error or aborted.
 
 ### 💥 Breaking in v0.18.0
 

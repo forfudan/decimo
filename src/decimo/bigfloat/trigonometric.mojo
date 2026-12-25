@@ -1712,6 +1712,14 @@ def _arcsin_kernel(x: BigFloat, width: Int) raises -> BigFloat:
             right_angle.sign,
         )
 
+    if cubic_term_is_below_a_guard_unit(x, width):
+        # `arcsin(x)` is `x + x^3/6`. `arcsin()` answers this itself, but
+        # `arccos()` comes straight here, and the series below would align
+        # terms as far apart as the exponent of `x`.
+        return BigFloat.from_rounded_parts(
+            x.significand, x.exponent, width, x.sign
+        )
+
     # How many bits `1 - x^2` will cancel, from the distance to one.
     var gap = bigfloat_arithmetics.subtract(
         BigFloat.from_int(1, width + 8), magnitude, width + 8
