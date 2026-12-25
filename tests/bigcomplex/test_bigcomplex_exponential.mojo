@@ -1,5 +1,5 @@
 """
-Test the square root, exponential and logarithm of `BigComplex`.
+Test the square root, exponential, logarithm and power of `BigComplex`.
 
 The expected values come from CPython's `decimal`, worked out at a few hundred
 digits and rounded once, each part on its own. `decimal` has no sine or
@@ -123,6 +123,52 @@ def cases(name, count):
         mode = rng.randrange(7)
         prec = rng.choice([1, 2, 5, 16, 28, 50])
         out.append([a, b, prec, mode] + parts(name, a, b, prec, MODES[mode]))
+    return out
+
+def times(x, y):
+    return x[0] * y[0] - x[1] * y[1], x[0] * y[1] + x[1] * y[0]
+
+def power(a, b, c, d, prec, mode):
+    if d == 0 and c == int(c):
+        # Repeated multiplication, exact at this width for the cases below.
+        out = Decimal(1), Decimal(0)
+        for _ in range(abs(int(c))):
+            out = times(out, (a, b))
+        if c < 0:
+            size = out[0] * out[0] + out[1] * out[1]
+            out = out[0] / size, -out[1] / size
+    else:
+        log, turn = (a * a + b * b).ln() / 2, angle(b, a)
+        size = (c * log - d * turn).exp()
+        out = tuple(size * x for x in cos_sin(c * turn + d * log))
+    return [rounded(x, prec, mode, True) for x in out]
+
+def power_cases(count):
+    rng = random.Random("power")
+    out = []
+    for _ in range(count):
+        a, b = Decimal(number(rng, 2)), Decimal(number(rng, 2))
+        c, d = Decimal(number(rng, 1)), Decimal(number(rng, 1))
+        kind = rng.random()
+        if kind < 0.3:
+            # A whole exponent, with short parts and long ones.
+            c, d = Decimal(rng.randint(-9, 9) or 1), Decimal(0)
+            if rng.random() < 0.5:
+                a, b = Decimal(rng.randint(1, 30)), Decimal(rng.randint(-30, -1))
+        elif kind < 0.5:
+            # A perfect power to a fraction, sometimes with a digit far below.
+            q = rng.choice([2, 4, 5, 8])
+            root = Decimal(rng.randint(20, 99)) / 10, Decimal(rng.randint(1, 5)) / 10
+            a, b = Decimal(1), Decimal(0)
+            for _ in range(q):
+                a, b = times((a, b), root)
+            b += rng.choice([0, 0, Decimal("1E-60")])
+            c, d = Decimal(rng.choice([1, 3, -1, 7])) / q, Decimal(0)
+        elif kind < 0.6:
+            # One part of the exponent far below the other.
+            d = d.scaleb(-rng.randint(20, 90))
+        prec, mode = rng.choice([1, 2, 5, 16, 28, 50]), rng.randrange(7)
+        out.append([a, b, c, d, prec, mode] + power(a, b, c, d, prec, MODES[mode]))
     return out
 """
 
@@ -393,6 +439,205 @@ def test_ln_with_a_huge_exponent() raises:
             "+0.7853981633974483096156608458198757210493j)"
         ),
     )
+
+
+def test_power_matches_the_reference() raises:
+    """Whole, fractional and complex exponents in every rounding mode."""
+    var modes = _modes()
+    for row in _reference()["power_cases"](600):
+        var z = BigComplex(
+            BigDecimal(String(row[0])), BigDecimal(String(row[1]))
+        )
+        var w = BigComplex(
+            BigDecimal(String(row[2])), BigDecimal(String(row[3]))
+        )
+        var precision = Int(py=row[4])
+        var mode = modes[Int(py=row[5])]
+        _check(
+            z.power(precision, mode, exponent=w),
+            String(row[6]),
+            String(row[7]),
+            String(z) + "**" + String(w) + " to " + String(precision),
+        )
+
+
+def _check_power(z: String, w: String, want: String) raises:
+    """Asserts the text of `z ** w`."""
+    testing.assert_equal(
+        String(BigComplex(z) ** BigComplex(w)), want, z + " ** " + w
+    )
+
+
+def test_exact_powers_are_short() raises:
+    """An exact power has no zeros at the end, and an exact zero is one."""
+    _check_power("1+2j", "2", "(-3+4j)")
+    _check_power("3+4j", "1.5", "(2+11j)")
+    _check_power("3+4j", "-1", "(0.12-0.16j)")
+    _check_power("3+4j", "0", "(1+0j)")
+    _check_power("1.10-2.0j", "1", "(1.10-2.0j)")
+    # On the axes and the diagonals.
+    _check_power("1+1j", "2", "2j")
+    _check_power("1+1j", "-3", "(-0.25-0.25j)")
+    _check_power("2j", "4", "(16+0j)")
+    _check_power("-4", "0.25", "(1+1j)")
+    _check_power("4", "0.5", "(2+0j)")
+    _check_power("1j", "1E+1000000000", "(1+0j)")
+    # On the unit circle, where `d ln(|z|)` is zero.
+    _check_power("1j", "1j", "(0.2078795763507619085469556198+0j)")
+    testing.assert_true(
+        BigComplex("0.6+0.8j").power(exponent=BigComplex("2j")).imag == 0
+    )
+    testing.assert_true(
+        BigComplex("-1").power(exponent=BigComplex("0.5+1j")).real == 0
+    )
+
+    # An exponent with ten decimal places, 1 / 1024.
+    var z = BigComplex("1000+1j")
+    for _ in range(10):
+        z = z.multiply(z)
+    var root = z.power(
+        5, RoundingMode.ROUND_DOWN, exponent=BigComplex("0.0009765625")
+    )
+    testing.assert_equal(String(root), "(1000+1j)")
+    # Both parts are long, and twice their product is short.
+    var two = BigDecimal(2).power(200, exponent=100)
+    var five = BigDecimal(5).power(200, exponent=100)
+    z = BigComplex(two, five).power(5, RoundingMode.ROUND_UP, exponent=2)
+    testing.assert_true(z.imag == BigDecimal("2E+100"))
+
+
+def test_power_takes_the_side_of_the_cut_from_a_zero() raises:
+    """The power of the conjugate is the conjugate, for a real exponent."""
+    for base in ["4+0j", "-4+0j", "-8+0j", "3+4j", "1+1j", "2j"]:
+        for text in ["1", "2", "3", "-1", "-2", "0.5", "1.5", "0.3", "0.25"]:
+            var z = BigComplex(base)
+            var w = BigComplex(text)
+            var one = z**w
+            var other = z.conjugate() ** w
+            var label = String(base) + " ** " + String(text)
+            testing.assert_true(one == other.conjugate(), label)
+            if z.imag.is_zero() and one.imag.is_zero():
+                testing.assert_true(one.imag.sign != other.imag.sign, label)
+    _check_power("-4+0j", "0.5", "2j")
+    _check_power("-4-0j", "0.5", "-2j")
+
+
+def test_power_with_a_tiny_part() raises:
+    """No width shows which side of a boundary these are on."""
+    var cases: List[Tuple[String, String, String, String]] = [
+        (
+            "1+1E-1000000000j",
+            "3",
+            "(0.99999+2.9999E-1000000000j)",
+            "(1.0000+3.0000E-1000000000j)",
+        ),
+        (
+            "4+1E-1000000000j",
+            "0.5",
+            "(2.0000+2.4999E-1000000001j)",
+            "(2.0001+2.5000E-1000000001j)",
+        ),
+        (
+            "1+1E-1000000000j",
+            "2j",
+            "(0.99999+9.9999E-2000000001j)",
+            "(1.0000+1.0000E-2000000000j)",
+        ),
+        # The exponent is far below the square of the other tiny part.
+        (
+            "-1+1E-1000000000j",
+            "1E-3000000000",
+            "(1.0000+3.1415E-3000000000j)",
+            "(1.0001+3.1416E-3000000000j)",
+        ),
+        (
+            "2+2E-1000j",
+            "1E-3000",
+            "(1.0000+9.9999E-4001j)",
+            "(1.0001+1.0000E-4000j)",
+        ),
+        (
+            "3+4j",
+            "2+1E-1000000000j",
+            "(-7.0000+23.999j)",
+            "(-7.0001+24.000j)",
+        ),
+        (
+            "2",
+            "1E-1000000000-1E-1000000000j",
+            "(1.0000-6.9314E-1000000001j)",
+            "(1.0001-6.9315E-1000000001j)",
+        ),
+        (
+            "1+1E-1000000000j",
+            "1+1E-1000000000j",
+            "(0.99999+9.9999E-1000000001j)",
+            "(1.0000+1.0000E-1000000000j)",
+        ),
+    ]
+    for row in cases:
+        var z = BigComplex(row[0])
+        var w = BigComplex(row[1])
+        testing.assert_equal(
+            String(z.power(5, RoundingMode.ROUND_DOWN, exponent=w)), row[2]
+        )
+        testing.assert_equal(
+            String(z.power(5, RoundingMode.ROUND_UP, exponent=w)), row[3]
+        )
+
+    # The first term of the imaginary part, `t^2 - t^2`, is zero. The next is
+    # `-t^4 / 6`.
+    var z = BigComplex("1-1E-2000j").power(5, exponent=BigComplex("1E-2000+2j"))
+    testing.assert_equal(String(z.imag), "-1.6667E-8001")
+
+
+def test_power_with_a_huge_exponent() raises:
+    """An angle too large to reduce raises; it aborted the process or ran on.
+    A size that is small because two huge terms cancel is worked out."""
+    var cases: List[Tuple[String, String]] = [
+        ("0.6+0.8j", "1E+1000000000000000000"),
+        ("2", "1E+1000000000j"),
+        ("-1+1E-2000000000j", "1E+1000000000"),
+    ]
+    for row in cases:
+        with testing.assert_raises(contains="too large to reduce"):
+            _ = BigComplex(row[0]) ** BigComplex(row[1])
+    var w = BigComplex("5761609135944727043355718660090561506187+1E+40j")
+    testing.assert_equal(
+        String(BigComplex("2+1j").power(5, exponent=w)), "(0.49930-1.1498j)"
+    )
+    _check_power(
+        "1E-1200000000000000000+1E-1200000000000000000j",
+        "1",
+        "(1E-1200000000000000000+1E-1200000000000000000j)",
+    )
+
+
+def test_powers_of_zero() raises:
+    """Zero has a power only where the real part of the exponent is positive."""
+    var zero = BigComplex("-0-0j")
+    _check(zero ** BigComplex("0.5-3j"), "0", "0", "0 ** (0.5-3j)")
+    for text in ["0", "1j"]:
+        with testing.assert_raises(contains="ValueError"):
+            _ = zero ** BigComplex(text)
+    with testing.assert_raises(contains="ZeroDivisionError"):
+        _ = zero ** BigComplex("-1+1j")
+
+
+def test_power_operators_and_limits() raises:
+    """`**` takes an `Int` or a `BigDecimal` on either side."""
+    var z = BigComplex("1+1j")
+    testing.assert_equal(String(z**2), "2j")
+    testing.assert_true(z ** BigDecimal("0.5") == z.sqrt())
+    testing.assert_true(2**z == BigComplex(2).power(exponent=z))
+    testing.assert_true(BigDecimal(2) ** z == 2**z)
+    z **= 4
+    testing.assert_equal(String(z), "(-4+0j)")
+    with testing.assert_raises(contains="at least 1"):
+        _ = z.power(0, exponent=2)
+    for text in ["1E+1000000000", "-1E+1000000000", "1E+1000000000+1j"]:
+        with testing.assert_raises(contains="OverflowError"):
+            _ = BigComplex("1.3+0.7j") ** BigComplex(text)
 
 
 def main() raises:

@@ -3036,8 +3036,16 @@ def log10_rounded(
     """
     if _is_power_of_ten(x):
         # `log10(10^k)` is exactly `k`, the only argument where it is
-        # rational, and `log10()` answers those exactly already.
-        return log10(x, precision)
+        # rational, and `log10()` answers those exactly already. A long `k`
+        # still has to be rounded.
+        var whole = log10(x, precision)
+        whole.round_to_precision_inplace(
+            precision=precision,
+            rounding_mode=rounding_mode,
+            remove_extra_digit_due_to_rounding=True,
+            fill_zeros_to_precision=False,
+        )
+        return whole^
 
     var beside = _common_logarithm_beside_a_power(x, precision, rounding_mode)
     if beside:
@@ -3186,57 +3194,52 @@ def _exact_integer_power(
     return BigDecimal(coefficient^, scale * degree, negative)
 
 
-comptime _MAX_FRACTIONAL_SCALE = 9
-"""How many decimal places an exponent may have and still be searched.
-
-A fractional exponent `p / q` has an exact answer only when the base is a
-perfect `q`-th power, and `q` divides `10^scale`. A perfect `q`-th power above
-one has at least `q` bits, so past this scale only a base of hundreds of
-thousands of digits could qualify -- and no answer that long sits on a
-boundary of a short one, so the deciding loop settles on it anyway.
-"""
-
-
-def _fractional_denominator(exponent: BigDecimal) raises -> Int:
+def _fractional_denominator(exponent: BigDecimal, most: Int) raises -> Int:
     """The smallest `q` that makes `q * exponent` a whole number.
 
     Args:
         exponent: The exponent, which must not already be whole.
+        most: The largest `q` that is of use to the caller.
 
     Returns:
-        The `q` of `exponent = p / q` in lowest terms, or nought when the
-        exponent carries more decimal places than are worth searching.
+        The `q` of `exponent = p / q` in lowest terms, or nought when it is
+        above `most`.
 
     Raises:
         Error: Propagated from the arithmetic.
 
     Notes:
 
-    `q` divides `10^scale`, so it is `2^i 5^j`, and at the scales this accepts
-    there are at most a hundred of those to try. Each is tried by multiplying
-    and counting trailing zeros rather than by dividing, which keeps the whole
-    search in whole numbers and needs no greatest common divisor.
+    With the trailing zeros gone the exponent is `c / 10^s`, and `c` has
+    factors of two or of five but not both. So `q` is `10^s` less those, and
+    at least `2^s`, which turns a long exponent away before any division.
     """
     var trailing = exponent.coefficient.number_of_trailing_zeros()
     var scale = exponent.scale - trailing
-    if scale <= 0 or scale > _MAX_FRACTIONAL_SCALE:
+    if scale <= 0 or scale > 62 or (1 << scale) > most:
         return 0
-    var magnitude = exponent.coefficient.copy()
+    var rest = exponent.coefficient.copy()
     if trailing > 0:
-        magnitude = magnitude.floor_divide_by_power_of_ten(trailing)
+        rest = rest.floor_divide_by_power_of_ten(trailing)
 
-    var best = 0
-    var twos = 1
-    for _ in range(scale + 1):
-        var candidate = twos
-        for _ in range(scale + 1):
-            if best == 0 or candidate < best:
-                var scaled = magnitude * BigUInt(UInt64(candidate))
-                if scaled.number_of_trailing_zeros() >= scale:
-                    best = candidate
-            candidate *= 5
-        twos *= 2
-    return best
+    var twos = scale
+    var fives = scale
+    if rest.ith_digit(0) == 5:
+        # Doubling moves a factor of five to a zero at the end.
+        for _ in range(scale):
+            rest = rest * BigUInt(UInt64(2))
+        fives -= min(scale, rest.number_of_trailing_zeros())
+    elif rest.ith_digit(0) % 2 == 0:
+        for _ in range(scale):
+            rest = rest * BigUInt(UInt64(5))
+        twos -= min(scale, rest.number_of_trailing_zeros())
+
+    var denominator = 1 << twos
+    for _ in range(fives):
+        if denominator > most:
+            return 0
+        denominator *= 5
+    return denominator if denominator <= most else 0
 
 
 def _exact_fractional_power(
@@ -3270,36 +3273,30 @@ def _exact_fractional_power(
 
     The exponent is `p / q` in lowest terms, so the answer is the `q`-th root
     of the base raised to `p`. The root has to be exact for the answer to be,
-    and that is a question about whole numbers: `base` is `c * 10^-s`, and
-    lifting the scale to a multiple of `q` makes the root of the value the
-    root of the coefficient, which `root()` answers and a power back
-    confirms.
+    and that is a question about whole numbers. Without its trailing zeros
+    `base` is `c * 10^-s`, where `c` lacks a factor of two or of five. So the
+    root is exact only when `q` divides `s` and `c` is a perfect `q`-th power,
+    which `root()` answers and a power back confirms.
 
     What is left is a whole power, so it goes back through this function's
-    own caller, where the exact whole powers already live.
+    own caller, where the exact whole powers already live. A base of a power
+    of ten does not come here: `_fractional_power_beside_one_or_a_power_of_ten`
+    has it.
     """
     if base.sign:
         return None
-    var denominator = _fractional_denominator(exponent)
-    if denominator == 0:
+    # A perfect `q`-th power above one holds at least `q` bits.
+    var tight = _tightened(base)
+    var denominator = _fractional_denominator(
+        exponent, 4 * tight.coefficient.number_of_digits() + 8
+    )
+    if denominator == 0 or tight.scale % denominator != 0:
         return None
 
-    # The scale is lifted to a multiple of the denominator. `extra` is what
-    # that costs in digits, and it is below the denominator either way the
-    # scale is signed.
-    var extra = (-base.scale) % denominator
-    var coefficient = base.coefficient.multiply_by_power_of_ten(extra)
-    var root_scale = (base.scale + extra) // denominator
-
-    if not coefficient.is_one():
-        # A perfect `q`-th power above one holds at least `q` bits, so a
-        # longer root than this cannot divide the coefficient -- and asking
-        # for one would raise the root to a power nothing could hold.
-        if denominator > 4 * coefficient.number_of_digits() + 8:
-            return None
-    var root = biguint_exponential.root(coefficient, denominator)
-    if root**denominator != coefficient:
+    var root = biguint_exponential.root(tight.coefficient, denominator)
+    if root**denominator != tight.coefficient:
         return None
+    var root_scale = tight.scale // denominator
 
     var whole = exponent.multiply(
         BigDecimal(BigUInt(UInt64(denominator)), 0, False)
@@ -3352,8 +3349,7 @@ def _fractional_power_beside_one_or_a_power_of_ten(
     The deciding loop cannot settle on an answer that is exactly a value the
     destination holds, and the directed modes raised for each of these.
 
-    - A base of one gives one for every exponent. `1 ** 1E-10` raised: the
-      exact search gives up past nine decimal places.
+    - A base of one gives one for every exponent.
     - A power of ten `10^k` gives `10^(k * y)` when that is whole, however
       many places `y` has: `1E+1024 ** 0.0009765625` is ten.
     - An exponent so small that `y ln(x)` is below a guard unit of one gives
@@ -3374,16 +3370,9 @@ def _fractional_power_beside_one_or_a_power_of_ten(
             BigDecimal(BigUInt(UInt64(abs(base.adjusted()))), 0, False)
         )
         if whole.is_integer():
-            var magnitude = _whole_exponent(whole)
-            if magnitude:
-                var power = (
-                    -magnitude.value() if whole.sign else magnitude.value()
-                )
-                if base.adjusted() < 0:
-                    power = -power
-                return _padded(
-                    BigDecimal(BigUInt.one(), -power, False), precision
-                )
+            if base.adjusted() < 0:
+                whole = -whole
+            return _padded(_ten_to_the(whole), precision)
 
     var size = abs(base.adjusted()) + 1
     var reach = exponent.adjusted() + 2 + String(size).byte_length()
@@ -3391,6 +3380,32 @@ def _fractional_power_beside_one_or_a_power_of_ten(
         return None
     var below_one = exponent.sign != (base.adjusted() < 0)
     return _rounded_beside(one, precision, rounding_mode, below_one)
+
+
+def _ten_to_the(whole: BigDecimal) raises -> BigDecimal:
+    """`10^whole`, exactly, as a one with a scale.
+
+    Args:
+        whole: A whole number that `_check_power_range()` let through, so it
+            is below an `Int`.
+
+    Returns:
+        The power of ten.
+
+    Raises:
+        OverflowError: If it is too large or too small to represent.
+        Error: Propagated from the conversion.
+    """
+    var magnitude = whole.coefficient.copy()
+    if whole.scale > 0:
+        magnitude = magnitude.floor_divide_by_power_of_ten(whole.scale)
+    elif whole.scale < 0:
+        magnitude = magnitude.multiply_by_power_of_ten(-whole.scale)
+    var scale = magnitude.to_int()
+    if not whole.sign:
+        scale = -scale
+    scale = bigdecimal_arithmetics.checked_scale(scale, "power()")
+    return BigDecimal(BigUInt.one(), scale, False)
 
 
 def _padded(var answer: BigDecimal, precision: Int) -> BigDecimal:
@@ -3507,6 +3522,18 @@ def power_rounded(
             " it than its stated bound allows"
         )
 
+    # An exponent past eighteen digits does fit when the base is a power of
+    # ten: `10 ** 1E+18`.
+    if exponent.is_integer() and _is_power_of_ten(abs(base)):
+        var whole = exponent.multiply(
+            BigDecimal(BigUInt(UInt64(abs(base.adjusted()))), 0, False)
+        )
+        if base.adjusted() < 0:
+            whole = -whole
+        var power_of_ten = _ten_to_the(whole)
+        power_of_ten.sign = base.sign and exponent.is_odd()
+        return power_of_ten^
+
     # A fractional exponent can still land on an exact answer -- `4 ** 0.5`
     # is two -- and the loop below could not settle on one.
     if not exponent.is_integer():
@@ -3531,7 +3558,9 @@ def power_rounded(
             rounding_mode,
         )
         if settled:
-            return settled.take()
+            var answer = settled.take()
+            _ = bigdecimal_arithmetics.checked_scale(answer.scale, "power()")
+            return answer^
         width += width - precision
     raise Error(
         "the rounding of this power could not be decided; the kernel is"
@@ -3922,19 +3951,13 @@ def log(x: BigDecimal, base: BigDecimal, precision: Int) raises -> BigDecimal:
         raise ValueError(message="Cannot use a negative base", function="log()")
     if base.coefficient.is_zero():
         raise ValueError(message="Cannot use zero as a base", function="log()")
-    if (
-        base.coefficient.number_of_digits() == base.scale + 1
-        and base.coefficient.words[len(base.coefficient.words) - 1] == 1
-    ):
+    if base.is_one():
         raise ValueError(
             message="Cannot use base 1 for logarithm", function="log()"
         )
 
     # Special cases
-    if (
-        x.coefficient.number_of_digits() == x.scale + 1
-        and x.coefficient.words[len(x.coefficient.words) - 1] == 1
-    ):
+    if x.is_one():
         return BigDecimal(BigUInt.zero(), 0, False)  # log_base(1) = 0
 
     if x == base:
@@ -3989,18 +4012,11 @@ def log10(x: BigDecimal, precision: Int) raises -> BigDecimal:
             message="Cannot compute logarithm of zero", function="log10()"
         )
 
-    # Fast path: Powers of 10 are handled directly
+    # Fast path: Powers of 10, one included, are handled directly
     if x.coefficient.is_power_of_10():
         # If x = 10^n, return n
         var power = x.coefficient.number_of_trailing_zeros() - x.scale
         return BigDecimal.from_integral_scalar(power)
-
-    # Special case for x = 1
-    if (
-        x.coefficient.number_of_digits() == x.scale + 1
-        and x.coefficient.words[len(x.coefficient.words) - 1] == 1
-    ):
-        return BigDecimal(BigUInt.zero(), 0, False)  # log10(1) = 0
 
     # Use the identity: log10(x) = ln(x) / ln(10)
     # The process-wide cache holds ln(10) as well.
@@ -4727,7 +4743,9 @@ def log1p_rounded(
         # `log1p(0)` is exactly zero.
         return log1p(x, precision)
     if _square_term_is_below_a_guard_unit(x, precision):
-        return _rounded_beside(x, precision, rounding_mode, not x.sign)
+        var beside = _rounded_beside(x, precision, rounding_mode, not x.sign)
+        _ = bigdecimal_arithmetics.checked_scale(beside.scale, "log1p()")
+        return beside^
     return _round_by_deciding[_logarithm_of_one_plus_in_binary, LOG1P_SLACK](
         x, precision, rounding_mode
     )

@@ -101,6 +101,7 @@ The source is on [GitHub](https://github.com/forfudan/decimo), and the
   - [Arithmetic (BigComplex)](#arithmetic-bigcomplex)
   - [Modulus and Angle (BigComplex)](#modulus-and-angle-bigcomplex)
   - [Square Root, Exponential and Logarithm (BigComplex)](#square-root-exponential-and-logarithm-bigcomplex)
+  - [Power (BigComplex)](#power-bigcomplex)
 - [Part VI — Decimal128 (`Dec128`)](#part-vi--decimal128-dec128)
   - [Construction (Decimal128)](#construction-decimal128)
   - [Arithmetic and Rounding (Decimal128)](#arithmetic-and-rounding-decimal128)
@@ -2215,6 +2216,35 @@ when one is far smaller than the other.
 zero. Both have a cut along the negative real axis. There the sign of a zero
 imaginary part picks the side, as in Python's `cmath`: the square root of
 `-4+0j` is `2j`, and that of `-4-0j` is `-2j`.
+
+<!-- mdbook: page file="bigcomplex/power.md" -->
+### Power (BigComplex)
+
+*To be in v0.18.0:* <!-- [forthcoming] --> `power()` and `**`.
+
+```mojo
+var z = BigComplex("1+2j")
+print(z ** 2)                                # (-3+4j)
+print(BigComplex("3+4j") ** Decimal("1.5"))  # (2+11j)
+print(z.power(10, exponent=BigComplex("1j")))
+# (0.2291401860+0.2381701151j)
+```
+
+The exponent can be a `BigComplex`, a `Decimal` or an `Int`. `**` rounds each
+part to 28 digits. `power()` takes a precision and a rounding mode, and the
+exponent by keyword. Each part is correctly rounded, and a power that is exact
+comes out exact.
+
+The result is the principal value, `exp(w * ln(z))`. So the cut of `ln()` is
+also that of a power: `(-4+0j) ** 0.5` is `2j` and `(-4-0j) ** 0.5` is `-2j`.
+Zero to a power with a positive real part is zero. A negative real part raises
+`ZeroDivisionError`. `0 ** 0` raises `ValueError`, as for `Decimal`.
+
+`power()` raises in two extreme cases. The first is a complex exponent when it
+and the base have extremely small parts of very different sizes. A directed
+rounding mode may then find no answer, as for `(1+1E-1000000000j)` to the power
+`2+1E-2000000000j`. The second is an angle too large to reduce to one turn, as
+for `(0.6+0.8j) ** Decimal("1E+1000000000")`.
 
 <!-- mdbook: page file="decimal128/index.md" -->
 ## Part VI — Decimal128 (`Dec128`)
