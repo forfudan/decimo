@@ -8,6 +8,7 @@ This is a list of changes for the Decimo package (formerly DeciMojo).
 
 1. `BigComplex` has `sqrt()`, `exp()` and `ln()`. The real and the imaginary part are each correctly rounded, in any rounding mode. The branch cuts and the signs of zeros follow Python's `cmath` (PR #419).
 1. `BigComplex` has `power()` and `**`, with a `BigComplex`, `BigDecimal` or `Int` exponent. Each part is correctly rounded, and exact powers are exact: `(3+4j) ** 1.5` is `2+11j` (PR #421).
+1. `BigComplex` has `sin()`, `cos()`, `tan()`, `sinh()`, `cosh()` and `tanh()`. Each part is correctly rounded, and the signs of zeros follow Python's `cmath` (PR #422).
 
 ### 🦋 Changed in v0.18.0
 

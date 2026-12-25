@@ -20,6 +20,7 @@ from std.hash.hasher import Hasher
 import decimo.bigcomplex.conversion as bigcomplex_conversion
 import decimo.bigcomplex.exponential as bigcomplex_exponential
 import decimo.bigcomplex.power as bigcomplex_power
+import decimo.bigcomplex.trigonometric as bigcomplex_trigonometric
 from decimo.bigdecimal.bigdecimal import PRECISION, BigDecimal
 from decimo.biguint.biguint import BigUInt
 from decimo.errors import ZeroDivisionError
@@ -793,6 +794,148 @@ struct BigComplex(
             Error: Propagated from the `BigDecimal` functions.
         """
         return bigcomplex_power.power(self, exponent, precision, rounding_mode)
+
+    # ===------------------------------------------------------------------=== #
+    # Circular and hyperbolic functions
+    # ===------------------------------------------------------------------=== #
+
+    def sin(
+        self,
+        precision: Int = PRECISION,
+        rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
+    ) raises -> Self:
+        """Returns the sine, each part correctly rounded.
+
+        `sin(a + bi)` is `sin(a) cosh(b) + i cos(a) sinh(b)`.
+
+        Args:
+            precision: The significant digits of each part.
+            rounding_mode: How to round.
+
+        Returns:
+            The sine.
+
+        Raises:
+            ValueError: If the precision is below 1.
+            OverflowError: If a part is too large or too small to hold.
+            Error: Propagated from the `BigDecimal` functions.
+        """
+        return bigcomplex_trigonometric.sin(self, precision, rounding_mode)
+
+    def cos(
+        self,
+        precision: Int = PRECISION,
+        rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
+    ) raises -> Self:
+        """Returns the cosine, each part correctly rounded.
+
+        `cos(a + bi)` is `cos(a) cosh(b) - i sin(a) sinh(b)`.
+
+        Args:
+            precision: The significant digits of each part.
+            rounding_mode: How to round.
+
+        Returns:
+            The cosine.
+
+        Raises:
+            ValueError: If the precision is below 1.
+            OverflowError: If a part is too large or too small to hold.
+            Error: Propagated from the `BigDecimal` functions.
+        """
+        return bigcomplex_trigonometric.cos(self, precision, rounding_mode)
+
+    def tan(
+        self,
+        precision: Int = PRECISION,
+        rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
+    ) raises -> Self:
+        """Returns the tangent, each part correctly rounded.
+
+        `tan(z)` is `sin(z) / cos(z)`.
+
+        Args:
+            precision: The significant digits of each part.
+            rounding_mode: How to round.
+
+        Returns:
+            The tangent.
+
+        Raises:
+            ValueError: If the precision is below 1.
+            OverflowError: If a part is too large or too small to hold.
+            Error: Propagated from the `BigDecimal` functions.
+        """
+        return bigcomplex_trigonometric.tan(self, precision, rounding_mode)
+
+    def sinh(
+        self,
+        precision: Int = PRECISION,
+        rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
+    ) raises -> Self:
+        """Returns the hyperbolic sine, each part correctly rounded.
+
+        `sinh(a + bi)` is `sinh(a) cos(b) + i cosh(a) sin(b)`.
+
+        Args:
+            precision: The significant digits of each part.
+            rounding_mode: How to round.
+
+        Returns:
+            The hyperbolic sine.
+
+        Raises:
+            ValueError: If the precision is below 1.
+            OverflowError: If a part is too large or too small to hold.
+            Error: Propagated from the `BigDecimal` functions.
+        """
+        return bigcomplex_trigonometric.sinh(self, precision, rounding_mode)
+
+    def cosh(
+        self,
+        precision: Int = PRECISION,
+        rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
+    ) raises -> Self:
+        """Returns the hyperbolic cosine, each part correctly rounded.
+
+        `cosh(a + bi)` is `cosh(a) cos(b) + i sinh(a) sin(b)`.
+
+        Args:
+            precision: The significant digits of each part.
+            rounding_mode: How to round.
+
+        Returns:
+            The hyperbolic cosine.
+
+        Raises:
+            ValueError: If the precision is below 1.
+            OverflowError: If a part is too large or too small to hold.
+            Error: Propagated from the `BigDecimal` functions.
+        """
+        return bigcomplex_trigonometric.cosh(self, precision, rounding_mode)
+
+    def tanh(
+        self,
+        precision: Int = PRECISION,
+        rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
+    ) raises -> Self:
+        """Returns the hyperbolic tangent, each part correctly rounded.
+
+        `tanh(z)` is `sinh(z) / cosh(z)`.
+
+        Args:
+            precision: The significant digits of each part.
+            rounding_mode: How to round.
+
+        Returns:
+            The hyperbolic tangent.
+
+        Raises:
+            ValueError: If the precision is below 1.
+            OverflowError: If a part is too large or too small to hold.
+            Error: Propagated from the `BigDecimal` functions.
+        """
+        return bigcomplex_trigonometric.tanh(self, precision, rounding_mode)
 
 
 comptime BComplex = BigComplex
