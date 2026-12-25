@@ -19,6 +19,7 @@ from std.hash.hasher import Hasher
 
 import decimo.bigcomplex.conversion as bigcomplex_conversion
 import decimo.bigcomplex.exponential as bigcomplex_exponential
+import decimo.bigcomplex.power as bigcomplex_power
 from decimo.bigdecimal.bigdecimal import PRECISION, BigDecimal
 from decimo.biguint.biguint import BigUInt
 from decimo.errors import ZeroDivisionError
@@ -320,6 +321,25 @@ struct BigComplex(
         """
         return self.true_divide(other, precision=PRECISION)
 
+    def __pow__(self, exponent: Self) raises -> Self:
+        """Raises to a power, rounding each part to `PRECISION` digits.
+
+        Args:
+            exponent: The exponent.
+
+        Returns:
+            The principal value of `self^exponent`.
+
+        Raises:
+            ValueError: If the base is zero and the real part of the exponent
+                is zero.
+            ZeroDivisionError: If the base is zero and the real part of the
+                exponent negative.
+            OverflowError: If a part is too large or too small to hold.
+            Error: Propagated from the `BigDecimal` functions.
+        """
+        return self.power(exponent=exponent)
+
     def __radd__(self, other: Self) raises -> Self:
         """Adds with the number on the right, as in `1 + z`.
 
@@ -376,6 +396,25 @@ struct BigComplex(
         """
         return other.true_divide(self, precision=PRECISION)
 
+    def __rpow__(self, base: Self) raises -> Self:
+        """Raises with the number on the right, as in `2 ** z`.
+
+        Args:
+            base: The base.
+
+        Returns:
+            The principal value of `base^self`.
+
+        Raises:
+            ValueError: If the base is zero and the real part of the exponent
+                is zero.
+            ZeroDivisionError: If the base is zero and the real part of the
+                exponent negative.
+            OverflowError: If a part is too large or too small to hold.
+            Error: Propagated from the `BigDecimal` functions.
+        """
+        return base.power(exponent=self)
+
     def __iadd__(mut self, other: Self) raises:
         """Adds in place, rounding each part to `PRECISION` digits.
 
@@ -419,6 +458,23 @@ struct BigComplex(
             ZeroDivisionError: If the divisor is zero.
         """
         self = self / other
+
+    def __ipow__(mut self, exponent: Self) raises:
+        """Raises to a power in place, rounding each part to `PRECISION`
+        digits.
+
+        Args:
+            exponent: The exponent.
+
+        Raises:
+            ValueError: If the base is zero and the real part of the exponent
+                is zero.
+            ZeroDivisionError: If the base is zero and the real part of the
+                exponent negative.
+            OverflowError: If a part is too large or too small to hold.
+            Error: Propagated from the `BigDecimal` functions.
+        """
+        self = self.power(exponent=exponent)
 
     def add(
         self,
@@ -628,7 +684,7 @@ struct BigComplex(
         return self.real.is_zero() and self.imag.is_zero()
 
     # ===------------------------------------------------------------------=== #
-    # Square root, exponential and logarithm
+    # Square root, exponential, logarithm and power
     # ===------------------------------------------------------------------=== #
 
     def sqrt(
@@ -702,6 +758,41 @@ struct BigComplex(
             Error: Propagated from the `BigDecimal` functions.
         """
         return bigcomplex_exponential.ln(self, precision, rounding_mode)
+
+    def power(
+        self,
+        precision: Int = PRECISION,
+        rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
+        *,
+        exponent: Self,
+    ) raises -> Self:
+        """Returns `self^exponent`, each part correctly rounded.
+
+        It is the principal value, `e^(exponent ln(self))`. The exponent can
+        also be an `Int` or a `BigDecimal`, which converts. For a negative
+        real base the sign of the zero imaginary part picks the side, as in
+        `sqrt()` and `ln()`: `(-4+0j)^0.5` is `2j` and `(-4-0j)^0.5` is `-2j`.
+
+        Zero to a power with a positive real part is zero. As for
+        `BigDecimal`, `0^0` is undefined.
+
+        Args:
+            precision: The significant digits of each part.
+            rounding_mode: How to round.
+            exponent: The exponent.
+
+        Returns:
+            The power.
+
+        Raises:
+            ValueError: If the precision is below 1, or the base is zero and
+                the real part of the exponent is zero.
+            ZeroDivisionError: If the base is zero and the real part of the
+                exponent negative.
+            OverflowError: If a part is too large or too small to hold.
+            Error: Propagated from the `BigDecimal` functions.
+        """
+        return bigcomplex_power.power(self, exponent, precision, rounding_mode)
 
 
 comptime BComplex = BigComplex
