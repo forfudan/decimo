@@ -407,6 +407,43 @@ def _check_power_range(
     )
 
 
+comptime _EXPONENT_RANGE = BigUInt.Word(530_939_973_979_998_363)
+"""`MAX_SCALE * ln(10)` in tens, rounded up: `e^x` for an `x` past it has a
+decimal exponent past `MAX_SCALE`."""
+
+
+def _check_exponential_range(x: BigDecimal, precision: Int) raises:
+    """Raises when `e^x` is out of a scale's range.
+
+    Args:
+        x: The exponent.
+        precision: The digits the answer is asked for.
+
+    Raises:
+        OverflowError: If the answer is too large or too small to represent.
+
+    Notes:
+
+    The digits of the answer move its scale by `precision`, which gives an
+    `x` as much room again. An `x` inside that room goes on, and the checked
+    scales in the arithmetic catch it if the answer does not fit.
+    """
+    if x.adjusted() < 18:
+        return
+    var limit = BigDecimal(BigUInt.from_word_unsafe(_EXPONENT_RANGE), -1, False)
+    limit = limit.add(BigDecimal(3).multiply(BigDecimal(precision)))
+    if x.compare_absolute(limit) <= 0:
+        return
+    raise OverflowError(
+        message=(
+            "The result is too small to represent." if x.sign else (
+                "The result is too large to represent."
+            )
+        ),
+        function="exp()",
+    )
+
+
 def power(
     base: BigDecimal, exponent: BigDecimal, precision: Int = 28
 ) raises -> BigDecimal:
@@ -2286,6 +2323,7 @@ def _exponential_in_binary(x: BigDecimal, precision: Int) raises -> BigDecimal:
         or _BINARY_EXPONENT_LIMIT // 2 < Int(x.adjusted()) + precision
     ):
         return exp(x, precision)
+    _check_exponential_range(x, precision)
     var bits = _bits_for_digits(precision)
     var answer = bigfloat_exponential.exp(
         BigFloat.from_bigdecimal(x, bits),
@@ -2326,13 +2364,17 @@ def _logarithm_in_binary(x: BigDecimal, precision: Int) raises -> BigDecimal:
         or x.adjusted() < -_BINARY_EXPONENT_LIMIT
     ):
         return ln(x, precision)
-    var distance = bigdecimal_arithmetics.subtract(
-        x, BigDecimal(BigUInt.one(), 0, False)
-    )
-    if distance.coefficient.is_zero():
-        # `ln(1)` is nought, the one argument whose answer is rational.
-        return ln(x, precision)
-    var bits = _bits_for_digits(precision) + _amplified_bits(distance)
+    var bits = _bits_for_digits(precision)
+    # Only here can `x - 1` be small. Elsewhere it is not worth forming, and
+    # for `1E+N` it has `N` digits.
+    if x.adjusted() == 0 or x.adjusted() == -1:
+        var distance = bigdecimal_arithmetics.subtract(
+            x, BigDecimal(BigUInt.one(), 0, False)
+        )
+        if distance.coefficient.is_zero():
+            # The logarithm of one is nought.
+            return ln(x, precision)
+        bits += _amplified_bits(distance)
     var answer = bigfloat_exponential.ln(
         BigFloat.from_bigdecimal(x, bits),
         bits,
@@ -2370,12 +2412,17 @@ def _common_logarithm_in_binary(
         or x.adjusted() < -_BINARY_EXPONENT_LIMIT
     ):
         return log10(x, precision)
-    var distance = bigdecimal_arithmetics.subtract(
-        x, BigDecimal(BigUInt.one(), 0, False)
-    )
-    if distance.coefficient.is_zero():
-        return log10(x, precision)
-    var bits = _bits_for_digits(precision) + _amplified_bits(distance)
+    var bits = _bits_for_digits(precision)
+    # Only here can `x - 1` be small. Elsewhere it is not worth forming, and
+    # for `1E+N` it has `N` digits.
+    if x.adjusted() == 0 or x.adjusted() == -1:
+        var distance = bigdecimal_arithmetics.subtract(
+            x, BigDecimal(BigUInt.one(), 0, False)
+        )
+        if distance.coefficient.is_zero():
+            # The logarithm of one is nought.
+            return log10(x, precision)
+        bits += _amplified_bits(distance)
     var answer = bigfloat_exponential.log10(
         BigFloat.from_bigdecimal(x, bits),
         bits,
@@ -2413,6 +2460,8 @@ def _exponential_less_one_in_binary(
         or _BINARY_EXPONENT_LIMIT // 2 < Int(x.adjusted()) + precision
     ):
         return expm1(x, precision)
+    if not x.sign:
+        _check_exponential_range(x, precision)
     var bits = _bits_for_digits(precision)
     var answer = bigfloat_exponential.expm1(
         BigFloat.from_bigdecimal(x, bits),
@@ -2444,19 +2493,28 @@ def _logarithm_of_one_plus_in_binary(
     argument near `-1` needs it, the answer running off to nought's logarithm,
     and the distance that measures is `1 + x`.
     """
-    if precision < _BINARY_LOGARITHM_FLOOR or x.coefficient.is_zero():
+    if (
+        precision < _BINARY_LOGARITHM_FLOOR
+        or x.coefficient.is_zero()
+        or (x.sign and x.adjusted() >= 0)
+    ):
+        # The last of these is not above `-1`, and `log1p()` says so.
         return log1p(x, precision)
     if (
         x.adjusted() > _BINARY_EXPONENT_LIMIT
         or x.adjusted() < -_BINARY_EXPONENT_LIMIT
     ):
         return log1p(x, precision)
-    var raised = bigdecimal_arithmetics.add(
-        x, BigDecimal(BigUInt.one(), 0, False)
-    )
-    if raised.sign or raised.coefficient.is_zero():
-        return log1p(x, precision)
-    var bits = _bits_for_digits(precision) + _amplified_bits(raised)
+    var bits = _bits_for_digits(precision)
+    # `1 + x` can only be small for a negative `x`. For `1E+N` and `1E-N` it
+    # has `N` digits.
+    if x.sign and x.adjusted() == -1:
+        var raised = bigdecimal_arithmetics.add(
+            x, BigDecimal(BigUInt.one(), 0, False)
+        )
+        if raised.sign or raised.coefficient.is_zero():
+            return log1p(x, precision)
+        bits += _amplified_bits(raised)
     var answer = bigfloat_exponential.log1p(
         BigFloat.from_bigdecimal(x, bits),
         bits,
@@ -2822,6 +2880,7 @@ def exp_rounded(
         The correctly rounded value.
 
     Raises:
+        OverflowError: If the result is too large or too small to represent.
         Error: Propagated from `exp()`.
 
     Notes:
@@ -2838,9 +2897,11 @@ def exp_rounded(
         return _rounded_beside(
             BigDecimal.one(), precision, rounding_mode, x.sign
         )
-    return _round_by_deciding[_exponential_in_binary, EXP_SLACK](
+    var answer = _round_by_deciding[_exponential_in_binary, EXP_SLACK](
         x, precision, rounding_mode
     )
+    _ = bigdecimal_arithmetics.checked_scale(answer.scale, "exp()")
+    return answer^
 
 
 def ln_rounded(
@@ -3530,7 +3591,7 @@ def exp(x: BigDecimal, precision: Int) raises -> BigDecimal:
         The natural exponential of x (e^x) to the specified precision.
 
     Raises:
-        OverflowError: If the result is too large to represent.
+        OverflowError: If the result is too large or too small to represent.
 
     Notes:
         Uses aggressive range reduction for optimal performance:
@@ -3546,16 +3607,7 @@ def exp(x: BigDecimal, precision: Int) raises -> BigDecimal:
         # BigDecimal("0.00") has scale=2 — we must NOT propagate that.
         return BigDecimal(BigUInt.one(), 0, False)
 
-    # For very large positive values, result will overflow BigDecimal capacity
-    # TODO: Use BigInt10 as scale can avoid overflow in this case
-    if not x.sign and x.adjusted() >= 20:  # x > 10^20
-        raise OverflowError(
-            message="Result too large to represent", function="exp()"
-        )
-
-    # For very large negative values, result will be effectively zero
-    if x.sign and x.adjusted() >= 20:  # x < -10^20
-        return BigDecimal(BigUInt.zero(), precision, False)
+    _check_exponential_range(x, precision)
 
     # Handle negative x using identity: exp(-x) = 1/exp(x)
     if x.sign:
@@ -4403,7 +4455,7 @@ def expm1(x: BigDecimal, precision: Int) raises -> BigDecimal:
 
     Above that, `exp(x) - 1` is taken as it reads. `exp(x)` is then at least
     `e` or at most `1/e`, so the subtraction cannot discard more than the one
-    leading digit, and the exactness of the subtraction keeps the rest.
+    leading digit. It is rounded, since `e^x` may be `10^18` digits from one.
     """
     comptime BUFFER_DIGITS = 9  # guard digits, not a word width
     var working_precision = precision + BUFFER_DIGITS
@@ -4420,7 +4472,9 @@ def expm1(x: BigDecimal, precision: Int) raises -> BigDecimal:
     if x.compare_absolute(bdec_1) <= 0:
         result = _expm1_series(x, working_precision)
     else:
-        result = exp(x, working_precision).subtract(bdec_1)
+        result = exp(x, working_precision).subtract(
+            bdec_1, working_precision + 2
+        )
 
     result.round_to_precision_inplace(
         precision,
@@ -4501,8 +4555,8 @@ def log1p(x: BigDecimal, precision: Int) raises -> BigDecimal:
     from `z` rather than forming `1 + z` first. Nothing rounds the argument
     away, so `log1p(1E-60)` is `1E-60` and not zero.
 
-    Above that, `1 + x` is formed exactly and handed to `ln()`. The sum is at
-    least `3/2` there, far enough from one that its logarithm keeps its digits.
+    Otherwise `1 + x` is formed and handed to `ln()`. It is then at least `3/2`
+    or at most `1/2`, far enough from one that its logarithm keeps its digits.
     """
     comptime BUFFER_DIGITS = 9  # guard digits, not a word width
     var working_precision = precision + BUFFER_DIGITS
@@ -4514,8 +4568,7 @@ def log1p(x: BigDecimal, precision: Int) raises -> BigDecimal:
         BigUInt.Word(5), scale=1, sign=False
     )
 
-    var one_plus_x = bdec_1.add(x)
-    if one_plus_x.is_zero() or one_plus_x.sign:
+    if x.sign and x.compare_absolute(bdec_1) >= 0:
         raise ValueError(
             message="log1p() is defined for x > -1.",
             function="log1p()",
@@ -4529,6 +4582,10 @@ def log1p(x: BigDecimal, precision: Int) raises -> BigDecimal:
     if x.compare_absolute(bdec_0d5) <= 0:
         result = ln_series_expansion(x, working_precision)
     else:
+        # Above zero the sum may be rounded, which keeps `1 + 1E+N` short.
+        var one_plus_x = bdec_1.add(x) if x.sign else bdec_1.add(
+            x, working_precision + 2
+        )
         result = ln(one_plus_x, working_precision)
 
     result.round_to_precision_inplace(

@@ -2399,7 +2399,7 @@ struct BigDecimal(
             The value of e raised to the power of self.
 
         Raises:
-            OverflowError: If the result is too large to represent.
+            OverflowError: If the result is too large or too small to represent.
         """
         return bigdecimal_exponential.exp_rounded(
             self, precision, rounding_mode

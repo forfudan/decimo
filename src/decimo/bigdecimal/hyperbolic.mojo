@@ -273,6 +273,28 @@ def tanh(x: BigDecimal, precision: Int) raises -> BigDecimal:
     return result^
 
 
+def _ln_of_twice(x: BigDecimal, precision: Int) raises -> BigDecimal:
+    """Returns `ln(2x)`, which is `arcsinh(x)` and `arccosh(x)` for a large `x`.
+
+    Both are `ln(x + sqrt(x^2 +/- 1))`, which differs from `ln(2x)` by about
+    `1 / (4x^2)`. Forming `x^2 +/- 1` would take twice as many digits as the
+    exponent of `x`.
+
+    Args:
+        x: The argument, above `10^precision`.
+        precision: The number of significant digits for the result.
+
+    Returns:
+        The logarithm.
+
+    Raises:
+        Error: Propagated from the logarithm.
+    """
+    return bigdecimal_exponential._logarithm_in_binary(
+        x.multiply(_two()), precision
+    )
+
+
 def arcsinh(x: BigDecimal, precision: Int) raises -> BigDecimal:
     """Calculates the inverse hyperbolic sine of the number.
 
@@ -306,6 +328,10 @@ def arcsinh(x: BigDecimal, precision: Int) raises -> BigDecimal:
         return BigDecimal.zero()
 
     var magnitude = abs(x)
+    if magnitude.adjusted() > working_precision:
+        var large = _ln_of_twice(magnitude, precision)
+        return -large if x.sign else large^
+
     var one_plus_square = _one().add(magnitude.multiply(magnitude))
     var root = bigdecimal_exponential.sqrt_via_reciprocal_iteration(
         one_plus_square, working_precision
@@ -370,6 +396,9 @@ def arccosh(x: BigDecimal, precision: Int) raises -> BigDecimal:
             message="arccosh() is defined for x >= 1.",
             function="arccosh()",
         )
+
+    if x.adjusted() > working_precision:
+        return _ln_of_twice(x, precision)
 
     var t = x.subtract(_one())
     if t.is_zero():

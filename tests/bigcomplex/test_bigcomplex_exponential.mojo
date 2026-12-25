@@ -378,6 +378,21 @@ def test_exp_too_large_raises() raises:
     """An `e^a` beyond the exponent range raises."""
     with testing.assert_raises(contains="OverflowError"):
         _ = BigComplex("1E+20+1j").exp()
+    # It was zero.
+    with testing.assert_raises(contains="OverflowError"):
+        _ = BigComplex("-1E+20+1j").exp()
+
+
+def test_ln_with_a_huge_exponent() raises:
+    """The digits do not grow with the exponent, which aborted the process."""
+    var z = BigComplex("1E+1000000000000000000+1E+1000000000000000000j")
+    testing.assert_equal(
+        String(z.ln(40)),
+        (
+            "(2302585092994045684.364565044964336862310"
+            "+0.7853981633974483096156608458198757210493j)"
+        ),
+    )
 
 
 def main() raises:

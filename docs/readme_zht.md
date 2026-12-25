@@ -1,7 +1,7 @@
 # Decimo（原名 DeciMojo） <!-- omit from toc -->
 
-以純 Mojo 寫成、由 [Mojo 程序設計語言 🔥](https://www.modular.com/mojo)
-實現的任意精度整數、小數、二進制浮點數、有理數與複數運算庫，另有 128
+[Mojo 程序設計語言 🔥](https://www.modular.com/mojo) 的任意精度數值庫，以純 Mojo
+寫成，接口貼近 Python。提供大整數、小數、二進制浮點數、有理數與複數類型，另有 128
 位定點小數類型。靈感來源自 Python 的 `int`、`Decimal` 和 `Fraction`、MPFR，以及
 C#/.NET 的 `System.Decimal`。
 
@@ -530,7 +530,7 @@ Python 遷移到 Mojo 時，我需要一個可靠的、能够正確捨入的、�
 @software{Zhu.2026,
     author       = {Zhu, Yuhao},
     year         = {2026},
-    title        = {Decimo: An arbitrary-precision integer and decimal library for Mojo},
+    title        = {Decimo: An arbitrary-precision numerics library for Mojo},
     url          = {https://github.com/forfudan/decimo},
     version      = {0.17.0},
     note         = {Computer Software}

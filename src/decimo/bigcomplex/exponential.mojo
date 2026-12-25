@@ -338,7 +338,7 @@ def exp(
 
     Raises:
         ValueError: If the precision is not positive.
-        OverflowError: If a part is too large to hold.
+        OverflowError: If a part is too large or too small to hold.
         Error: Propagated from the `BigDecimal` functions.
     """
     _check_precision(precision, "BigComplex.exp()")
@@ -381,7 +381,7 @@ def _exp_part[
         The part.
 
     Raises:
-        OverflowError: If the part is too large to hold.
+        OverflowError: If the part is too large or too small to hold.
         Error: If the rounding could not be decided.
     """
     ref a = z.real

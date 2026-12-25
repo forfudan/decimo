@@ -13,7 +13,7 @@ from the operands and the precision alone.
 """
 
 from std import testing
-from std.testing import assert_equal, assert_raises
+from std.testing import assert_equal, assert_raises, assert_true
 
 from decimo.bigdecimal.arithmetics import add, add_inplace, subtract
 from decimo.bigdecimal.bigdecimal import BDec
@@ -241,6 +241,77 @@ def test_a_rounded_sum_beside_a_far_operand_matches_the_exact_sum() raises:
                             String(exact),
                             label + ", as a subtraction",
                         )
+
+
+def test_functions_of_a_huge_or_tiny_argument() raises:
+    """None of them forms a value with as many digits as the exponent, which
+    aborted the process."""
+    var huge = BDec("1E+1000000000000000000")
+    var tiny = BDec("3E-1000000000000000000")
+    for item in [
+        (huge.ln(40), "2302585092994045684.017991454684364207601"),
+        (huge.log1p(28), "2302585092994045684.017991455"),
+        (huge.log1p(40), "2302585092994045684.017991454684364207601"),
+        (huge.log10(40), "1000000000000000000"),
+        (huge.arcsinh(28), "2302585092994045684.711138635"),
+        ((-huge).arcsinh(28), "-2302585092994045684.711138635"),
+        (huge.arccosh(28), "2302585092994045684.711138635"),
+        (tiny.ln(40), "-2302585092994045682.919379166016254516206"),
+        (tiny.log10(40), "-999999999999999999.5228787452803375627050"),
+        (tiny.arccos(28), "1.570796326794896619231321692"),
+        ((-tiny).arccos(60).round(20), "1.57079632679489661923"),
+        (
+            BDec("5.3E+18").expm1(28),
+            "3.556176193260543543187242820E+2301760754087234686",
+        ),
+    ]:
+        assert_equal(String(item[0]), item[1])
+    assert_equal(
+        String(BigFloat("3E-1000000000000000000").arccos()),
+        String(BigFloat("0").arccos()),
+    )
+
+
+def test_a_huge_argument_outside_the_domain() raises:
+    """It raises the function's own error."""
+    for text in ["1E+1000000000000000000", "-1E+1000000000000000000"]:
+        for digits in [28, 60]:
+            with assert_raises(contains="arcsin() is defined on"):
+                _ = BDec(text).arcsin(digits)
+            with assert_raises(contains="arccos() is defined on"):
+                _ = BDec(text).arccos(digits)
+    for digits in [28, 60]:
+        with assert_raises(contains="log1p() is defined for"):
+            _ = BDec("-1E+1000000000000000000").log1p(digits)
+
+
+def test_exp_past_the_limit_is_refused() raises:
+    """At any precision and in any mode. It returned zero from `-1E+20` down,
+    and past 255 digits a scale beyond the limit."""
+    for digits in [28, 300]:
+        for text in ["5.4E+18", "9E+19", "1E+20", "1E+30"]:
+            with assert_raises(contains="too large"):
+                _ = BDec(text).exp(digits)
+            with assert_raises(contains="too small"):
+                _ = BDec("-" + text).exp(digits, RoundingMode.ROUND_UP)
+    # `MAX_SCALE * ln(10)` is about 5309399739799983625. The digits of the
+    # answer move the limit by up to `ln(10)` each.
+    var edge = BDec("5309399739799983625")
+    for digits in [5, 28, 300]:
+        var room = 3 * digits + 20
+        for step in range(-1000, 1001, 100):
+            for x in [edge + BDec(step), -(edge + BDec(step))]:
+                var scale = 0
+                var message = String()
+                try:
+                    scale = x.exp(digits).scale
+                except e:
+                    message = String(e)
+                assert_true(abs(scale) <= MAX_SCALE, String(x))
+                if step > room:
+                    assert_true("OverflowError" in message, String(x))
+                elif step < -room:
+                    assert_equal(message, "", String(x))
 
 
 def main() raises:
