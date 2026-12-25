@@ -100,6 +100,7 @@ The source is on [GitHub](https://github.com/forfudan/decimo), and the
   - [Construction and Text (BigComplex)](#construction-and-text-bigcomplex)
   - [Arithmetic (BigComplex)](#arithmetic-bigcomplex)
   - [Modulus and Angle (BigComplex)](#modulus-and-angle-bigcomplex)
+  - [Square Root, Exponential and Logarithm (BigComplex)](#square-root-exponential-and-logarithm-bigcomplex)
 - [Part VI — Decimal128 (`Dec128`)](#part-vi--decimal128-dec128)
   - [Construction (Decimal128)](#construction-decimal128)
   - [Arithmetic and Rounding (Decimal128)](#arithmetic-and-rounding-decimal128)
@@ -2193,6 +2194,28 @@ rounded, and take a precision and a rounding mode. As in Python's
 `cmath.phase()`, the sign of a zero imaginary part decides which side of the
 negative real axis the number is on: `-1+0j` gives `π` and `-1-0j` gives `-π`.
 
+<!-- mdbook: page file="bigcomplex/exp-and-log.md" -->
+### Square Root, Exponential and Logarithm (BigComplex)
+
+*To be in v0.18.0:* <!-- [forthcoming] --> `sqrt()`, `exp()` and `ln()`.
+
+```mojo
+print(BigComplex("3+4j").sqrt())     # (2+1j)
+print(BigComplex("-4").sqrt())       # 2j
+print(BigComplex("1+1j").exp(10))    # (1.468693940+2.287355287j)
+print(BigComplex("1+1j").ln(10))     # (0.3465735903+0.7853981634j)
+```
+
+Each takes a precision, 28 digits by default, and a rounding mode. The real
+and the imaginary part are each correctly rounded to that many digits, even
+when one is far smaller than the other.
+
+`sqrt()` returns the root whose real part is not negative. `ln()` returns
+`ln(abs())` as the real part and `arg()` as the imaginary part, and raises for
+zero. Both have a cut along the negative real axis. There the sign of a zero
+imaginary part picks the side, as in Python's `cmath`: the square root of
+`-4+0j` is `2j`, and that of `-4-0j` is `-2j`.
+
 <!-- mdbook: page file="decimal128/index.md" -->
 ## Part VI — Decimal128 (`Dec128`)
 
@@ -3202,6 +3225,8 @@ take a `rounding_mode`, half to even by default.
 | `a.multiply(b)`                           | Exact, or rounded when given a precision         |
 | `a.true_divide(b, precision)`             | Each part rounded once                           |
 | `a.abs(precision)`, `a.arg(precision)`    | The modulus and the angle, as a `Decimal`        |
+| `a.sqrt(precision)`                       | The principal square root                        |
+| `a.exp(precision)`, `a.ln(precision)`     | `e^a` and the principal natural logarithm        |
 | `a.real`, `a.imag`                        | The two parts                                    |
 | `a.is_zero()`                             | Both parts zero                                  |
 | `BigComplex.from_string(text)`            | Python's `complex()` syntax, `i` or `j`          |

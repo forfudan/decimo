@@ -18,6 +18,7 @@
 from std.hash.hasher import Hasher
 
 import decimo.bigcomplex.conversion as bigcomplex_conversion
+import decimo.bigcomplex.exponential as bigcomplex_exponential
 from decimo.bigdecimal.bigdecimal import PRECISION, BigDecimal
 from decimo.biguint.biguint import BigUInt
 from decimo.errors import ZeroDivisionError
@@ -54,6 +55,7 @@ struct BigComplex(
     var w = BigComplex(BigDecimal("0.5"), BigDecimal("1"))
     print(z * w)  # (2.75+0.5j)
     print(z.abs())  # 2.5
+    print(BigComplex("3+4j").sqrt())  # (2+1j)
     ```
     """
 
@@ -625,6 +627,82 @@ struct BigComplex(
         """
         return self.real.is_zero() and self.imag.is_zero()
 
+    # ===------------------------------------------------------------------=== #
+    # Square root, exponential and logarithm
+    # ===------------------------------------------------------------------=== #
+
+    def sqrt(
+        self,
+        precision: Int = PRECISION,
+        rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
+    ) raises -> Self:
+        """Returns the principal square root, each part correctly rounded.
+
+        The real part is never negative. For a negative real number the sign
+        of the zero imaginary part picks the side, as in Python's
+        `cmath.sqrt()`: `-4+0j` gives `2j` and `-4-0j` gives `-2j`.
+
+        Args:
+            precision: The significant digits of each part.
+            rounding_mode: How to round.
+
+        Returns:
+            The square root.
+
+        Raises:
+            ValueError: If the precision is below 1.
+            Error: Propagated from the `BigDecimal` arithmetic.
+        """
+        return bigcomplex_exponential.sqrt(self, precision, rounding_mode)
+
+    def exp(
+        self,
+        precision: Int = PRECISION,
+        rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
+    ) raises -> Self:
+        """Returns `e^self`, each part correctly rounded.
+
+        `e^(a + bi)` is `e^a cos(b) + i e^a sin(b)`.
+
+        Args:
+            precision: The significant digits of each part.
+            rounding_mode: How to round.
+
+        Returns:
+            The exponential.
+
+        Raises:
+            ValueError: If the precision is below 1.
+            OverflowError: If a part is too large to hold.
+            Error: Propagated from the `BigDecimal` functions.
+        """
+        return bigcomplex_exponential.exp(self, precision, rounding_mode)
+
+    def ln(
+        self,
+        precision: Int = PRECISION,
+        rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
+    ) raises -> Self:
+        """Returns the principal natural logarithm, each part correctly
+        rounded.
+
+        The real part is `ln(abs())` and the imaginary part is `arg()`, so
+        the sign of a zero imaginary part picks the side of the negative real
+        axis, as in Python's `cmath.log()`.
+
+        Args:
+            precision: The significant digits of each part.
+            rounding_mode: How to round.
+
+        Returns:
+            The logarithm.
+
+        Raises:
+            ValueError: If the number is zero, or the precision is below 1.
+            Error: Propagated from the `BigDecimal` functions.
+        """
+        return bigcomplex_exponential.ln(self, precision, rounding_mode)
+
 
 comptime BComplex = BigComplex
 """A short name for `BigComplex`."""
@@ -798,35 +876,63 @@ def _decided_quotient(
     var reach = _power_of_ten(wide.adjusted() - width + 1, _QUOTIENT_SLACK)
     var low = wide.subtract(reach)
     var high = wide.add(reach)
+    var boundary = _boundary_within(low, high, precision, rounding_mode)
+    if not boundary:
+        return _rounded(low, precision, rounding_mode)
+
+    var edge = boundary.take()
+    var terms: List[BigDecimal] = [
+        p.copy(),
+        second.copy(),
+        edge.multiply(r).copy_negate(),
+        edge.multiply(s).copy_negate(),
+    ]
+    var side = _sign_of_sum(terms^)
+    if side == 0:
+        return _rounded(edge, precision, rounding_mode)
+    var hair = _power_of_ten(edge.adjusted() - width - 5)
+    if side > 0:
+        return _rounded(edge.add(hair), precision, rounding_mode)
+    return _rounded(edge.subtract(hair), precision, rounding_mode)
+
+
+def _boundary_within(
+    low: BigDecimal,
+    high: BigDecimal,
+    precision: Int,
+    rounding_mode: RoundingMode,
+) raises -> Optional[BigDecimal]:
+    """Returns the rounding boundary between two close values, if any.
+
+    Args:
+        low: The lower value.
+        high: The upper value, closer to `low` than two boundaries are to
+            each other.
+        precision: The significant digits.
+        rounding_mode: How to round.
+
+    Returns:
+        The value where the rounding changes, or `None` when `low` and `high`
+        round to the same number.
+
+    Raises:
+        Error: Propagated from the `BigDecimal` arithmetic, or if no boundary
+            separates the two answers, which would be a bug.
+    """
     var low_rounded = _rounded(low, precision, rounding_mode)
     var high_rounded = _rounded(high, precision, rounding_mode)
     if low_rounded == high_rounded and low_rounded.scale == high_rounded.scale:
-        return low_rounded^
+        return None
 
-    # The boundary between the two answers: one of them in a directed mode,
-    # the point halfway in a half mode. The bound is far narrower than the
-    # gap between them, so only the boundary lies inside it.
+    # One of the two answers in a directed mode, the point halfway in a half
+    # mode. `low` and `high` are far closer than those are to each other, so
+    # only the boundary lies between them.
     var candidates: List[BigDecimal] = [
         low_rounded.copy(),
         high_rounded.copy(),
         low_rounded.add(high_rounded).multiply(BigDecimal("0.5")),
     ]
-    for boundary in candidates:
-        if boundary < low or boundary > high:
-            continue
-        var terms: List[BigDecimal] = [
-            p.copy(),
-            second.copy(),
-            boundary.multiply(r).copy_negate(),
-            boundary.multiply(s).copy_negate(),
-        ]
-        var side = _sign_of_sum(terms^)
-        if side == 0:
-            return _rounded(boundary, precision, rounding_mode)
-        var hair = _power_of_ten(boundary.adjusted() - width - 5)
-        if side > 0:
-            return _rounded(boundary.add(hair), precision, rounding_mode)
-        return _rounded(boundary.subtract(hair), precision, rounding_mode)
-
-    # Not reached: some boundary separates the two answers.
-    return p.add(second).true_divide(r.add(s), precision, rounding_mode)
+    for candidate in candidates:
+        if candidate >= low and candidate <= high:
+            return candidate.copy()
+    raise Error("no rounding boundary lies between two different answers")

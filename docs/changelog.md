@@ -4,6 +4,10 @@ This is a list of changes for the Decimo package (formerly DeciMojo).
 
 ## Unreleased (v0.18.0)
 
+### ⭐️ New in v0.18.0
+
+1. `BigComplex` has `sqrt()`, `exp()` and `ln()`. The real and the imaginary part are each correctly rounded, in any rounding mode. The branch cuts and the signs of zeros follow Python's `cmath` (PR #419).
+
 ### 🦋 Changed in v0.18.0
 
 1. `BigDecimal.arctan2()` works in binary inside, as `arctan()` does. At 1000 digits it is thousands of times faster (PR #418).
