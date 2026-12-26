@@ -16,6 +16,7 @@ Phase 2 of `math_functions.md`: a complex type, before the special functions.
 1. The type: construction, parsing and writing, `+ - * /`, `conjugate()`, `abs()`, `arg()`, equality and hashing.
 2. `sqrt`, `exp` and `ln`.
 3. `power`, with a `BigComplex`, `BigDecimal` or `Int` exponent.
-4. The circular and hyperbolic functions and their inverses.
+4. The circular and hyperbolic functions.
+5. Their inverses.
 
 Every function is checked against mpmath at a higher precision, each part separately. mpmath is not in the default environment, so the tests in the repository use a reference written with Python's `decimal`.

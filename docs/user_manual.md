@@ -102,6 +102,7 @@ The source is on [GitHub](https://github.com/forfudan/decimo), and the
   - [Modulus and Angle (BigComplex)](#modulus-and-angle-bigcomplex)
   - [Square Root, Exponential and Logarithm (BigComplex)](#square-root-exponential-and-logarithm-bigcomplex)
   - [Power (BigComplex)](#power-bigcomplex)
+  - [Circular and Hyperbolic Functions (BigComplex)](#circular-and-hyperbolic-functions-bigcomplex)
 - [Part VI — Decimal128 (`Dec128`)](#part-vi--decimal128-dec128)
   - [Construction (Decimal128)](#construction-decimal128)
   - [Arithmetic and Rounding (Decimal128)](#arithmetic-and-rounding-decimal128)
@@ -2246,6 +2247,28 @@ rounding mode may then find no answer, as for `(1+1E-1000000000j)` to the power
 `2+1E-2000000000j`. The second is an angle too large to reduce to one turn, as
 for `(0.6+0.8j) ** Decimal("1E+1000000000")`.
 
+<!-- mdbook: page file="bigcomplex/trigonometric.md" -->
+### Circular and Hyperbolic Functions (BigComplex)
+
+*To be in v0.18.0:* <!-- [forthcoming] --> `sin()`, `cos()`, `tan()`, `sinh()`,
+`cosh()` and `tanh()`.
+
+```mojo
+var z = BigComplex("1+2j")
+print(z.sin(10))   # (3.165778513+1.959601041j)
+print(z.cosh(10))  # (-0.6421481247+1.068607421j)
+print(z.tan(10))   # (0.03381282608+1.014793616j)
+```
+
+Each takes a precision, 28 digits by default, and a rounding mode. Angles are
+in radians. The real and the imaginary part are each correctly rounded, and the
+signs of zeros follow Python's `cmath`.
+
+A part too large or too small to represent raises `OverflowError`. For
+`tan(1+1E+19j)` that is the real part, which is far below the smallest
+`Decimal`. As for `Decimal`, the time and memory grow with the exponent of the
+angle, so that of `1E+1000000000` is out of reach.
+
 <!-- mdbook: page file="decimal128/index.md" -->
 ## Part VI — Decimal128 (`Dec128`)
 
@@ -3257,6 +3280,9 @@ take a `rounding_mode`, half to even by default.
 | `a.abs(precision)`, `a.arg(precision)`    | The modulus and the angle, as a `Decimal`        |
 | `a.sqrt(precision)`                       | The principal square root                        |
 | `a.exp(precision)`, `a.ln(precision)`     | `e^a` and the principal natural logarithm        |
+| `a ** b`, `a.power(exponent=b)`           | The principal power                              |
+| `a.sin(precision)`, `cos`, `tan`          | The circular functions, in radians               |
+| `a.sinh(precision)`, `cosh`, `tanh`       | The hyperbolic functions                         |
 | `a.real`, `a.imag`                        | The two parts                                    |
 | `a.is_zero()`                             | Both parts zero                                  |
 | `BigComplex.from_string(text)`            | Python's `complex()` syntax, `i` or `j`          |
