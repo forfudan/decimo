@@ -103,6 +103,7 @@ The source is on [GitHub](https://github.com/forfudan/decimo), and the
   - [Square Root, Exponential and Logarithm (BigComplex)](#square-root-exponential-and-logarithm-bigcomplex)
   - [Power (BigComplex)](#power-bigcomplex)
   - [Circular and Hyperbolic Functions (BigComplex)](#circular-and-hyperbolic-functions-bigcomplex)
+  - [Inverse Circular and Hyperbolic Functions (BigComplex)](#inverse-circular-and-hyperbolic-functions-bigcomplex)
 - [Part VI — Decimal128 (`Dec128`)](#part-vi--decimal128-dec128)
   - [Construction (Decimal128)](#construction-decimal128)
   - [Arithmetic and Rounding (Decimal128)](#arithmetic-and-rounding-decimal128)
@@ -2267,7 +2268,40 @@ signs of zeros follow Python's `cmath`.
 A part too large or too small to represent raises `OverflowError`. For
 `tan(1+1E+19j)` that is the real part, which is far below the smallest
 `Decimal`. As for `Decimal`, the time and memory grow with the exponent of the
-angle, so that of `1E+1000000000` is out of reach.
+angle, so that of `1E+1000000` is out of reach.
+
+<!-- mdbook: page file="bigcomplex/inverse_trigonometric.md" -->
+### Inverse Circular and Hyperbolic Functions (BigComplex)
+
+*To be in v0.18.0:* <!-- [forthcoming] --> `arcsin()`, `arccos()`, `arctan()`,
+`arcsinh()`, `arccosh()` and `arctanh()`.
+
+```mojo
+var z = BigComplex("1+2j")
+print(z.arcsin(10))   # (0.4270785864+1.528570919j)
+print(z.arccosh(10))  # (1.528570919+1.143717740j)
+print(z.arctan(10))   # (1.338972522+0.4023594781j)
+```
+
+Each takes a precision, 28 digits by default, and a rounding mode. The real and
+the imaginary part are each correctly rounded.
+
+The branch cuts are those of Python's `cmath`. On a cut, the sign of the zero
+part picks the side:
+
+```mojo
+print(BigComplex("2+0j").arcsin(10))  # (1.570796327+1.316957897j)
+print(BigComplex("2-0j").arcsin(10))  # (1.570796327-1.316957897j)
+```
+
+| Function                      | Branch cuts                                   |
+| ----------------------------- | --------------------------------------------- |
+| `arcsin`, `arccos`, `arctanh` | The real axis below `-1` and above `1`        |
+| `arccosh`                     | The real axis below `1`                       |
+| `arcsinh`, `arctan`           | The imaginary axis below `-1j` and above `1j` |
+
+`arctanh()` of `1` and `-1`, and `arctan()` of `1j` and `-1j`, raise
+`ValueError`. A part too small to represent raises `OverflowError`.
 
 <!-- mdbook: page file="decimal128/index.md" -->
 ## Part VI — Decimal128 (`Dec128`)
@@ -3269,23 +3303,25 @@ take a `rounding_mode`, half to even by default.
 
 #### BigComplex <!-- omit from toc -->
 
-| Operator / Method                         | Description                                      |
-| ----------------------------------------- | ------------------------------------------------ |
-| `a + b`, `a - b`, `a * b`, `a / b`        | Each part rounded to 28 digits; in-place forms   |
-| `-a`, `+a`, `a.conjugate()`               | Exact                                            |
-| `a == b`, `a != b`                        | Both parts equal in value                        |
-| `a.add(b)`, `a.subtract(b)`               | Exact, or rounded when given a precision         |
-| `a.multiply(b)`                           | Exact, or rounded when given a precision         |
-| `a.true_divide(b, precision)`             | Each part rounded once                           |
-| `a.abs(precision)`, `a.arg(precision)`    | The modulus and the angle, as a `Decimal`        |
-| `a.sqrt(precision)`                       | The principal square root                        |
-| `a.exp(precision)`, `a.ln(precision)`     | `e^a` and the principal natural logarithm        |
-| `a ** b`, `a.power(exponent=b)`           | The principal power                              |
-| `a.sin(precision)`, `cos`, `tan`          | The circular functions, in radians               |
-| `a.sinh(precision)`, `cosh`, `tanh`       | The hyperbolic functions                         |
-| `a.real`, `a.imag`                        | The two parts                                    |
-| `a.is_zero()`                             | Both parts zero                                  |
-| `BigComplex.from_string(text)`            | Python's `complex()` syntax, `i` or `j`          |
+| Operator / Method                            | Description                                    |
+| -------------------------------------------- | ---------------------------------------------- |
+| `a + b`, `a - b`, `a * b`, `a / b`           | Each part rounded to 28 digits; in-place forms |
+| `-a`, `+a`, `a.conjugate()`                  | Exact                                          |
+| `a == b`, `a != b`                           | Both parts equal in value                      |
+| `a.add(b)`, `a.subtract(b)`                  | Exact, or rounded when given a precision       |
+| `a.multiply(b)`                              | Exact, or rounded when given a precision       |
+| `a.true_divide(b, precision)`                | Each part rounded once                         |
+| `a.abs(precision)`, `a.arg(precision)`       | The modulus and the angle, as a `Decimal`      |
+| `a.sqrt(precision)`                          | The principal square root                      |
+| `a.exp(precision)`, `a.ln(precision)`        | `e^a` and the principal natural logarithm      |
+| `a ** b`, `a.power(exponent=b)`              | The principal power                            |
+| `a.sin(precision)`, `cos`, `tan`             | The circular functions, in radians             |
+| `a.sinh(precision)`, `cosh`, `tanh`          | The hyperbolic functions                       |
+| `a.arcsin(precision)`, `arccos`, `arctan`    | The inverse circular functions                 |
+| `a.arcsinh(precision)`, `arccosh`, `arctanh` | The inverse hyperbolic functions               |
+| `a.real`, `a.imag`                           | The two parts                                  |
+| `a.is_zero()`                                | Both parts zero                                |
+| `BigComplex.from_string(text)`               | Python's `complex()` syntax, `i` or `j`        |
 
 <!-- mdbook: page file="appendix/internals.md" -->
 ### Appendix D — Internals
