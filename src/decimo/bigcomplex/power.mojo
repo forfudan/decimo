@@ -730,8 +730,6 @@ def _decided_power(
                 wide.imag, width, _POWER_SLACK, precision, rounding_mode
             )
         if Bool(real) and Bool(imag):
-            _ = checked_scale(real.value().scale, "BigComplex.power()")
-            _ = checked_scale(imag.value().scale, "BigComplex.power()")
             return BigComplex(real.take(), imag.take())
         width += width - precision
     raise _undecided("BigComplex.power()")

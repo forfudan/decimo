@@ -2267,7 +2267,7 @@ signs of zeros follow Python's `cmath`.
 A part too large or too small to represent raises `OverflowError`. For
 `tan(1+1E+19j)` that is the real part, which is far below the smallest
 `Decimal`. As for `Decimal`, the time and memory grow with the exponent of the
-angle, so that of `1E+1000000000` is out of reach.
+angle, so that of `1E+1000000` is out of reach.
 
 <!-- mdbook: page file="decimal128/index.md" -->
 ## Part VI — Decimal128 (`Dec128`)
