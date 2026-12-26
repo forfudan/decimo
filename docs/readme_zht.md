@@ -1,8 +1,8 @@
 # Decimo（原名 DeciMojo） <!-- omit from toc -->
 
-[Mojo 程序設計語言 🔥](https://www.modular.com/mojo) 的任意精度數值庫，以純 Mojo
+[Mojo 程序設計語言 🔥](https://www.modular.com/mojo) 的任意精度算術庫，以純 Mojo
 寫成，接口貼近 Python。提供大整數、小數、二進制浮點數、有理數與複數類型，另有 128
-位定點小數類型。靈感來源自 Python 的 `int`、`Decimal` 和 `Fraction`、MPFR，以及
+位定長小數類型。靈感來源自 Python 的 `int`、`Decimal` 和 `Fraction`、MPFR，以及
 C#/.NET 的 `System.Decimal`。
 
 **[English](https://zhuyuhao.com/decimo/)**　|　**[用戶手冊（英文）»](https://decimo.mojo-lang.com)**　|　**[更新日誌](https://github.com/forfudan/decimo/blob/main/docs/changelog.md)**　|　**[GitHub 倉庫»](https://github.com/forfudan/decimo)**　|　**[Discord 頻道»](https://discord.gg/3rGH87uZTk)**
@@ -42,7 +42,7 @@ Decimo 爲 Mojo 提供任意精度的整數、小數、二進制浮點數、有�
 - 任意精度有符號整數類型 `BInt`[^bigint]，是 Python `int` 的 Mojo 原生等價實現。
 - 任意精度小數實現 (`Decimal`)，允許進行無限位數和小數位的計算[^arbitrary]，是
   Python `decimal.Decimal` 的 Mojo 原生等價實現。
-- 128 位定點小數實現 (`Dec128`)，支持最多 29 位有效數字，小數點後最多 28
+- 128 位定長小數實現 (`Dec128`)，支持最多 29 位有效數字，小數點後最多 28
   位數字[^fixed]。
 - 任意精度二進制浮點數實現 (`BigFloat`，別名 `BFlt`)，七種捨入模式下都正確捨入，是 MPFR `mpfr_t` 的 Mojo 原生等價實現[^mpf]。
 - 精確有理數實現 (`Rational`，別名 `Frac`)，由一對約分到最簡的 `BigInt` 組成，是 Python `fractions.Fraction` 的 Mojo 原生等價實現。
@@ -56,7 +56,7 @@ Decimo 爲 Mojo 提供任意精度的整數、小數、二進制浮點數、有�
 | `BigDecimal` | `BDec`, `Decimal` | 等價於 Python 的 `decimal.Decimal` 和 libmpdec                 | Base-10^18        |
 | `BigFloat`   | `BFlt`            | 等價於 MPFR 的 `mpfr_t`                                        | Base-2^64         |
 | `Rational`   | `Frac`            | 精確有理數類型，等價於 Python 的 `fractions.Fraction`          | 兩個 `BigInt`     |
-| `Decimal128` | `Dec128`          | 128 位定點精度小數類型，等價於 C#/.NET 的 `System.Decimal`     | 三個 32 位字      |
+| `Decimal128` | `Dec128`          | 128 位定長小數類型，等價於 C#/.NET 的 `System.Decimal`     | 三個 32 位字      |
 | `BigComplex` | `BComplex`        | 實部與虛部爲 `BigDecimal` 的複數類型，類似 Python 的 `complex` | 兩個 `BigDecimal` |
 
 輔助類型包括基於 10 進制的任意精度有符號整數類型 (`BigInt10`)
@@ -227,7 +227,7 @@ from decimo.prelude import *
 - `BInt`（`BigInt` 的別名）：任意精度有符號整數類型，等價於 Python 的 `int`。
 - `Decimal`（也可用 `BigDecimal` 或 `BDec`）：任意精度小數類型，等價於 Python 的
   `decimal.Decimal`。
-- `Dec128`（`Decimal128` 的別名）：128 位定點精度小數類型。
+- `Dec128`（`Decimal128` 的別名）：128 位定長小數類型。
 - `RoundingMode`：捨入模式的枚舉。
 - `ROUND_DOWN`、`ROUND_HALF_UP`、`ROUND_HALF_EVEN`、`ROUND_UP`、`ROUND_CEILING`、`ROUND_FLOOR`：常用捨入模式的常量。
 
@@ -530,7 +530,7 @@ Python 遷移到 Mojo 時，我需要一個可靠的、能够正確捨入的、�
 @software{Zhu.2026,
     author       = {Zhu, Yuhao},
     year         = {2026},
-    title        = {Decimo: An arbitrary-precision numerics library for Mojo},
+    title        = {Decimo: An arbitrary-precision arithmetic library for Mojo},
     url          = {https://github.com/forfudan/decimo},
     version      = {0.17.0},
     note         = {Computer Software}
