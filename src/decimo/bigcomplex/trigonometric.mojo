@@ -40,7 +40,6 @@ from decimo.bigcomplex.exponential import (
     _undecided,
     _widest,
 )
-from decimo.bigdecimal.arithmetics import checked_scale
 from decimo.bigdecimal.bigdecimal import BigDecimal
 from decimo.bigdecimal.exponential import (
     _guard_digits,
@@ -308,8 +307,8 @@ def _times(x: BigDecimal, y: BigDecimal, width: Int = 0) raises -> BigDecimal:
     """Returns `x * y`, without a limit on its scale.
 
     `multiply()` checks the scale of the exact product, which can be out of
-    range when that of the rounded answer is not. `_in_range()` checks the
-    answer.
+    range when that of the rounded answer is not. `_settled_answer()` and
+    `_rounded_beside()` check the answer.
 
     Args:
         x: One factor.
@@ -348,22 +347,6 @@ def _over(x: BigDecimal, y: BigDecimal, width: Int) raises -> BigDecimal:
     )
     quotient.scale += x.scale - y.scale
     return quotient^
-
-
-def _in_range(var answer: BigDecimal) raises -> BigDecimal:
-    """Returns the answer, or raises if its scale is out of range.
-
-    Args:
-        answer: A part, rounded.
-
-    Returns:
-        The same part.
-
-    Raises:
-        OverflowError: If the part is too large or too small to hold.
-    """
-    _ = checked_scale(answer.scale, "BigComplex")
-    return answer^
 
 
 # ===----------------------------------------------------------------------=== #
@@ -426,8 +409,8 @@ def _product[
                 h, 1 if h_is_sine else 3, t, 1 if t_is_sine else 3
             )
             if side != 0:
-                return _in_range(
-                    _rounded_beside(limit, precision, rounding_mode, side < 0)
+                return _rounded_beside(
+                    limit, precision, rounding_mode, side < 0
                 )
 
     var width = precision + _START
@@ -445,7 +428,7 @@ def _product[
             rounding_mode,
         )
         if settled:
-            return _in_range(settled.take())
+            return settled.take()
         width += width - precision
     raise _undecided("BigComplex")
 
@@ -589,9 +572,7 @@ def _tangent_part[
             h, 1 if is_hyperbolic else 3, t, 3 if is_hyperbolic else 1
         )
         if side != 0:
-            return _in_range(
-                _rounded_beside(limit, precision, rounding_mode, side < 0)
-            )
+            return _rounded_beside(limit, precision, rounding_mode, side < 0)
 
     var width = precision + _START
     var widest = _widest(BigComplex(h, t), precision)
@@ -623,7 +604,7 @@ def _tangent_part[
             rounding_mode,
         )
         if settled:
-            return _in_range(settled.take())
+            return settled.take()
         width += width - precision
     raise _undecided("BigComplex")
 

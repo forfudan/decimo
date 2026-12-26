@@ -9,6 +9,7 @@ This is a list of changes for the Decimo package (formerly DeciMojo).
 1. `BigComplex` has `sqrt()`, `exp()` and `ln()`. The real and the imaginary part are each correctly rounded, in any rounding mode. The branch cuts and the signs of zeros follow Python's `cmath` (PR #419).
 1. `BigComplex` has `power()` and `**`, with a `BigComplex`, `BigDecimal` or `Int` exponent. Each part is correctly rounded, and exact powers are exact: `(3+4j) ** 1.5` is `2+11j` (PR #421).
 1. `BigComplex` has `sin()`, `cos()`, `tan()`, `sinh()`, `cosh()` and `tanh()`. Each part is correctly rounded, and the signs of zeros follow Python's `cmath` (PR #422).
+1. `BigComplex` has `arcsin()`, `arccos()`, `arctan()`, `arcsinh()`, `arccosh()` and `arctanh()`. Each part is correctly rounded. The branch cuts and the signs of zeros follow Python's `cmath` (PR #423).
 
 ### 🦋 Changed in v0.18.0
 
@@ -25,6 +26,7 @@ This is a list of changes for the Decimo package (formerly DeciMojo).
 1. `BigDecimal`'s circular functions and `arctan2()` no longer raise for a long argument whose answer is very close to a rounding boundary, such as `cos()` of `π` to 300 digits (PR #418).
 1. `BigDecimal` functions no longer abort the process when the exponent is huge. `ln()`, `log10()`, `log()`, `log1p()`, `power()`, `expm1()`, `arcsinh()`, `arccosh()` and `arccos()` used memory in proportion to it, for example in `ln(1E+1000000000000000000)`. So did `BigFloat.arccos()` (PR #420).
 1. `BigDecimal.exp()` raises `OverflowError` when the result is too small to represent. It returned zero for an argument of `-1E+20` or below (PR #420).
+1. The circular and hyperbolic functions of `BigDecimal`, their inverses and `expm1()` raise `OverflowError` when the result is too large or too small to represent, as `exp()` does. To 10 digits, `cosh(5309399739799983650)` returned a value that other operations then refused (PR #423).
 1. `BigDecimal.arcsin()` and `arccos()` raise `ValueError` for any argument outside `[-1, 1]`. A large one gave an unrelated error or aborted (PR #420).
 1. `BigDecimal.power()` no longer takes minutes for an exponent with seven to nine decimal places, such as `2.5 ** 0.1234567` (PR #421).
 1. `BigDecimal.power()` finds an exact answer for an exponent with ten or more decimal places. For the 1024th root of `3^1024`, written as `** 0.0009765625`, the directed rounding modes raised (PR #421).

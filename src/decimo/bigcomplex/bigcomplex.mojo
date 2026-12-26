@@ -19,6 +19,7 @@ from std.hash.hasher import Hasher
 
 import decimo.bigcomplex.conversion as bigcomplex_conversion
 import decimo.bigcomplex.exponential as bigcomplex_exponential
+import decimo.bigcomplex.inverse_trigonometric as bigcomplex_inverse_trigonometric
 import decimo.bigcomplex.power as bigcomplex_power
 import decimo.bigcomplex.trigonometric as bigcomplex_trigonometric
 from decimo.bigdecimal.bigdecimal import PRECISION, BigDecimal
@@ -936,6 +937,164 @@ struct BigComplex(
             Error: Propagated from the `BigDecimal` functions.
         """
         return bigcomplex_trigonometric.tanh(self, precision, rounding_mode)
+
+    def arcsin(
+        self,
+        precision: Int = PRECISION,
+        rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
+    ) raises -> Self:
+        """Returns the inverse sine, each part correctly rounded.
+
+        The branch cuts are on the real axis outside `[-1, 1]`. The sign of a
+        zero imaginary part picks the side, as in Python's `cmath.asin()`.
+
+        Args:
+            precision: The significant digits of each part.
+            rounding_mode: How to round.
+
+        Returns:
+            The inverse sine.
+
+        Raises:
+            ValueError: If the precision is below 1.
+            OverflowError: If a part is too small to hold.
+            Error: Propagated from the `BigDecimal` functions.
+        """
+        return bigcomplex_inverse_trigonometric.arcsin(
+            self, precision, rounding_mode
+        )
+
+    def arccos(
+        self,
+        precision: Int = PRECISION,
+        rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
+    ) raises -> Self:
+        """Returns the inverse cosine, each part correctly rounded.
+
+        The branch cuts are on the real axis outside `[-1, 1]`. The sign of a
+        zero imaginary part picks the side, as in Python's `cmath.acos()`.
+
+        Args:
+            precision: The significant digits of each part.
+            rounding_mode: How to round.
+
+        Returns:
+            The inverse cosine.
+
+        Raises:
+            ValueError: If the precision is below 1.
+            OverflowError: If a part is too small to hold.
+            Error: Propagated from the `BigDecimal` functions.
+        """
+        return bigcomplex_inverse_trigonometric.arccos(
+            self, precision, rounding_mode
+        )
+
+    def arctan(
+        self,
+        precision: Int = PRECISION,
+        rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
+    ) raises -> Self:
+        """Returns the inverse tangent, each part correctly rounded.
+
+        The branch cuts are on the imaginary axis outside `[-i, i]`. The sign
+        of a zero real part picks the side, as in Python's `cmath.atan()`.
+
+        Args:
+            precision: The significant digits of each part.
+            rounding_mode: How to round.
+
+        Returns:
+            The inverse tangent.
+
+        Raises:
+            ValueError: If the precision is below 1, or the value is `i` or
+                `-i`.
+            OverflowError: If a part is too small to hold.
+            Error: Propagated from the `BigDecimal` functions.
+        """
+        return bigcomplex_inverse_trigonometric.arctan(
+            self, precision, rounding_mode
+        )
+
+    def arcsinh(
+        self,
+        precision: Int = PRECISION,
+        rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
+    ) raises -> Self:
+        """Returns the inverse hyperbolic sine, each part correctly rounded.
+
+        The branch cuts are on the imaginary axis outside `[-i, i]`. The sign
+        of a zero real part picks the side, as in Python's `cmath.asinh()`.
+
+        Args:
+            precision: The significant digits of each part.
+            rounding_mode: How to round.
+
+        Returns:
+            The inverse hyperbolic sine.
+
+        Raises:
+            ValueError: If the precision is below 1.
+            OverflowError: If a part is too small to hold.
+            Error: Propagated from the `BigDecimal` functions.
+        """
+        return bigcomplex_inverse_trigonometric.arcsinh(
+            self, precision, rounding_mode
+        )
+
+    def arccosh(
+        self,
+        precision: Int = PRECISION,
+        rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
+    ) raises -> Self:
+        """Returns the inverse hyperbolic cosine, each part correctly rounded.
+
+        The branch cut is on the real axis below `1`. The sign of a zero
+        imaginary part picks the side, as in Python's `cmath.acosh()`.
+
+        Args:
+            precision: The significant digits of each part.
+            rounding_mode: How to round.
+
+        Returns:
+            The inverse hyperbolic cosine.
+
+        Raises:
+            ValueError: If the precision is below 1.
+            OverflowError: If a part is too small to hold.
+            Error: Propagated from the `BigDecimal` functions.
+        """
+        return bigcomplex_inverse_trigonometric.arccosh(
+            self, precision, rounding_mode
+        )
+
+    def arctanh(
+        self,
+        precision: Int = PRECISION,
+        rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
+    ) raises -> Self:
+        """Returns the inverse hyperbolic tangent, each part correctly rounded.
+
+        The branch cuts are on the real axis outside `[-1, 1]`. The sign of a
+        zero imaginary part picks the side, as in Python's `cmath.atanh()`.
+
+        Args:
+            precision: The significant digits of each part.
+            rounding_mode: How to round.
+
+        Returns:
+            The inverse hyperbolic tangent.
+
+        Raises:
+            ValueError: If the precision is below 1, or the value is `1` or
+                `-1`.
+            OverflowError: If a part is too small to hold.
+            Error: Propagated from the `BigDecimal` functions.
+        """
+        return bigcomplex_inverse_trigonometric.arctanh(
+            self, precision, rounding_mode
+        )
 
 
 comptime BComplex = BigComplex

@@ -314,5 +314,36 @@ def test_exp_past_the_limit_is_refused() raises:
                     assert_equal(message, "", String(x))
 
 
+def test_the_other_functions_past_the_limit_are_refused() raises:
+    """They returned a value with a scale beyond the limit."""
+    var large = BDec("5309399739799983650")
+    with assert_raises(contains="too large"):
+        _ = large.cosh(10)
+    with assert_raises(contains="too large"):
+        _ = (-large).sinh(10)
+    # One more digit brings the scale back to the limit.
+    assert_equal(large.cosh(11).scale, -MAX_SCALE)
+    assert_equal(large.sinh(11).scale, -MAX_SCALE)
+
+    var least = BDec("1E-" + String(MAX_SCALE))
+    var down = RoundingMode.ROUND_DOWN
+    var up = RoundingMode.ROUND_UP
+    with assert_raises(contains="too small"):
+        _ = least.sin(10, down)
+    with assert_raises(contains="too small"):
+        _ = least.tan(10, up)
+    with assert_raises(contains="too small"):
+        _ = least.sinh(10, up)
+    with assert_raises(contains="too small"):
+        _ = least.tanh(10, down)
+    with assert_raises(contains="too small"):
+        _ = least.arctan(10, down)
+    with assert_raises(contains="too small"):
+        _ = least.arcsin(10, up)
+    # One digit is enough for the argument itself.
+    assert_equal(least.sin(1), least)
+    assert_equal(least.sinh(1), least)
+
+
 def main() raises:
     testing.TestSuite.discover_tests[__functions_in_module()]().run()

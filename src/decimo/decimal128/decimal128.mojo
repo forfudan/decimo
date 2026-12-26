@@ -48,7 +48,7 @@ from decimo.rounding_mode import RoundingMode
 from decimo.traits import Numeric, Parsable, Rootable
 
 comptime Dec128 = Decimal128
-"""A 128-bit fixed-point decimal number."""
+"""A 128-bit fixed-size decimal number."""
 
 
 struct Decimal128(
@@ -65,7 +65,7 @@ struct Decimal128(
     TrivialRegisterPassable,
     Writable,
 ):
-    """A 128-bit fixed-point decimal number.
+    """A 128-bit fixed-size decimal number.
 
     Notes:
 
@@ -1312,7 +1312,7 @@ struct Decimal128(
 
     def __float__(self) -> Float64:
         """Converts this Decimal128 to a floating-point value.
-        Because Decimal128 is fixed-point, this may lose precision.
+        This may lose precision, since a `Float64` holds fewer digits.
 
         Returns:
             The floating-point representation of this Decimal128.

@@ -322,6 +322,28 @@ def test_the_ends_of_the_range() raises:
             _ = _call(name, value, 10, down)
     with testing.assert_raises(contains="too small"):
         _ = BigComplex("1+2654699869899991811j").tan()
+    # The largest exponent, with and without a second part. One more digit
+    # brings the scale back to the limit.
+    for text in ["5309399739799983650+1j", "5309399739799983650"]:
+        value = BigComplex(text)
+        with testing.assert_raises(contains="too large"):
+            _ = value.cosh(10)
+        with testing.assert_raises(contains="too large"):
+            _ = value.sinh(10)
+        testing.assert_equal(
+            value.cosh(11).real.scale, -2305843009213693951, text
+        )
+    # The product of the two arguments is out of range, the answer is not.
+    value = BigComplex("2615030824E-13-3E-2305843009213693940j")
+    testing.assert_equal(
+        value.cos(3).imag, BigDecimal("7.85E-2305843009213693944")
+    )
+    # On the axes.
+    for text in ["1E-2305843009213693951", "1E-2305843009213693951j"]:
+        value = BigComplex(text)
+        for name in ["sin", "tan", "sinh", "tanh"]:
+            with testing.assert_raises(contains="too small"):
+                _ = _call(name, value, 10, down)
 
 
 def test_errors() raises:
@@ -334,6 +356,8 @@ def test_errors() raises:
         _ = BigComplex("1+1E+19j").sin()
     with testing.assert_raises(contains="too small"):
         _ = BigComplex("1+1E+19j").tan()
+    with testing.assert_raises(contains="too small"):
+        _ = BigComplex("1-1E+19j").tan()
     with testing.assert_raises(contains="too small"):
         _ = BigComplex("1E-1500000000000000000+1E-1500000000000000000j").cosh()
 

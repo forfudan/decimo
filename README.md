@@ -1,6 +1,6 @@
 # Decimo (formerly DeciMojo) <!-- omit from toc -->
 
-An arbitrary-precision numerics library for [Mojo](https://www.modular.com/mojo), written in **pure Mojo**, with a Pythonic interface. It provides big integer, decimal, binary floating-point, rational, and complex number types, plus a 128-bit fixed-point decimal type. Inspired by Python's `int`, `Decimal` and `Fraction`, MPFR, and C#/.NET's `System.Decimal`. Install it with `pixi add decimo`.
+An arbitrary-precision arithmetic library for [Mojo](https://www.modular.com/mojo), written in **pure Mojo**, with a Pythonic interface. It provides big integer, decimal, binary floating-point, rational, and complex number types, plus a 128-bit fixed-size decimal type. Inspired by Python's `int`, `Decimal` and `Fraction`, MPFR, and C#/.NET's `System.Decimal`. Install it with `pixi add decimo`.
 
 Comes with an interactive arbitrary-precision calculator (REPL + one-shot mode) powered by [ArgMojo](https://github.com/forfudan/argmojo). Install it with `brew install forfudan/tap/decimo`.
 
@@ -54,7 +54,7 @@ The core types are[^auxiliary]:
 
 - An arbitrary-precision signed integer type `BigInt`[^bigint] (alias `BInt`), which is a Mojo-native equivalent of Python's `int`.
 - An arbitrary-precision decimal implementation (`BigDecimal`) (alias `Decimal`) allowing for calculations with unlimited digits and decimal places[^arbitrary], which is a Mojo-native equivalent of Python's `decimal.Decimal`.
-- A 128-bit fixed-point decimal implementation (`Decimal128`) (alias `Dec128`) supporting up to 29 significant digits with a maximum of 28 decimal places[^fixed], which is a Mojo-native equivalent of C#'s `System.Decimal` or Rust's `rust_decimal`.
+- A 128-bit fixed-size decimal implementation (`Decimal128`) (alias `Dec128`) supporting up to 29 significant digits with a maximum of 28 decimal places[^fixed], which is a Mojo-native equivalent of C#'s `System.Decimal` or Rust's `rust_decimal`.
 - An arbitrary-precision binary floating-point implementation (`BigFloat`) (alias `BFlt`), correctly rounded in all seven rounding modes, which is a Mojo-native equivalent of MPFR's `mpfr_t`[^mpf].
 - An exact rational implementation (`Rational`) (alias `Frac`), a pair of `BigInt` kept in lowest terms, which is a Mojo-native equivalent of Python's `fractions.Fraction`.
 - An arbitrary-precision complex implementation (`BigComplex`) (alias `BComplex`), whose real and imaginary parts are `BigDecimal`s, reading and writing text in the form of Python's `complex`.
@@ -816,7 +816,7 @@ If you find Decimo useful, consider listing it in your citations.
 @software{Zhu.2026,
     author       = {Zhu, Yuhao},
     year         = {2026},
-    title        = {Decimo: An arbitrary-precision numerics library for Mojo},
+    title        = {Decimo: An arbitrary-precision arithmetic library for Mojo},
     url          = {https://github.com/forfudan/decimo},
     version      = {0.17.0},
     note         = {Computer Software}

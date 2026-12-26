@@ -2157,6 +2157,8 @@ def _settled_answer(
         is therefore not yet decided.
 
     Raises:
+        OverflowError: If the rounded value is too large or too small to
+            represent.
         Error: If the arithmetic on the interval fails.
     """
     if wide.coefficient.is_zero():
@@ -2183,6 +2185,7 @@ def _settled_answer(
         fill_zeros_to_precision=False,
     )
     if low == high and low.scale == high.scale:
+        _ = bigdecimal_arithmetics.checked_scale(low.scale, "BigDecimal")
         return low^
     return None
 
@@ -2665,6 +2668,8 @@ def _rounded_beside(
         `x` moved by a hundredth of its own last place, or less, rounded.
 
     Raises:
+        OverflowError: If the rounded value is too large or too small to
+            represent.
         Error: Propagated from the arithmetic.
 
     Notes:
@@ -2697,6 +2702,7 @@ def _rounded_beside(
         remove_extra_digit_due_to_rounding=True,
         fill_zeros_to_precision=False,
     )
+    _ = bigdecimal_arithmetics.checked_scale(moved.scale, "BigDecimal")
     return moved^
 
 
@@ -2897,11 +2903,9 @@ def exp_rounded(
         return _rounded_beside(
             BigDecimal.one(), precision, rounding_mode, x.sign
         )
-    var answer = _round_by_deciding[_exponential_in_binary, EXP_SLACK](
+    return _round_by_deciding[_exponential_in_binary, EXP_SLACK](
         x, precision, rounding_mode
     )
-    _ = bigdecimal_arithmetics.checked_scale(answer.scale, "exp()")
-    return answer^
 
 
 def ln_rounded(
@@ -3558,9 +3562,7 @@ def power_rounded(
             rounding_mode,
         )
         if settled:
-            var answer = settled.take()
-            _ = bigdecimal_arithmetics.checked_scale(answer.scale, "power()")
-            return answer^
+            return settled.take()
         width += width - precision
     raise Error(
         "the rounding of this power could not be decided; the kernel is"
@@ -4743,9 +4745,7 @@ def log1p_rounded(
         # `log1p(0)` is exactly zero.
         return log1p(x, precision)
     if _square_term_is_below_a_guard_unit(x, precision):
-        var beside = _rounded_beside(x, precision, rounding_mode, not x.sign)
-        _ = bigdecimal_arithmetics.checked_scale(beside.scale, "log1p()")
-        return beside^
+        return _rounded_beside(x, precision, rounding_mode, not x.sign)
     return _round_by_deciding[_logarithm_of_one_plus_in_binary, LOG1P_SLACK](
         x, precision, rounding_mode
     )
