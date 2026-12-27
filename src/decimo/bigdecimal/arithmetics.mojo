@@ -522,6 +522,7 @@ def multiply(
     - The result's sign follows the standard sign rules for multiplication.
 
     Raises:
+        OverflowError: If the scale of the product is out of range.
         Error: If an arithmetic error occurs during computation.
     """
     # Always compute the exact coefficient product first and then round.
@@ -529,7 +530,7 @@ def multiply(
     # we may lose accuracy.
     var result = BigDecimal(
         coefficient=x1.coefficient * x2.coefficient,
-        scale=checked_scale(x1.scale + x2.scale, "multiply()"),
+        scale=x1.scale + x2.scale,
         sign=x1.sign != x2.sign,
     )
 
@@ -542,6 +543,8 @@ def multiply(
             fill_zeros_to_precision=False,
         )
 
+    # Checked last, since rounding brings a scale past `MAX_SCALE` back.
+    _ = checked_scale(result.scale, "multiply()")
     return result^
 
 
@@ -567,27 +570,27 @@ def multiply_inplace(
             default.
 
     Raises:
+        OverflowError: If the scale of the product is out of range.
         Error: If an arithmetic error occurs during computation.
     """
-    var scale = checked_scale(x1.scale + x2.scale, "multiply_inplace()")
-    if x1.coefficient.is_zero() or x2.coefficient.is_zero():
-        x1.coefficient = BigUInt.zero()
-        x1.scale = scale
-        x1.sign = x1.sign != x2.sign
-        return
-
-    x1.coefficient = x1.coefficient * x2.coefficient
-    x1.scale = scale
-    x1.sign = x1.sign != x2.sign
+    # `x1` is replaced only once the product is known to be in range.
+    var result = BigDecimal(
+        coefficient=x1.coefficient * x2.coefficient,
+        scale=x1.scale + x2.scale,
+        sign=x1.sign != x2.sign,
+    )
 
     if precision > 0:
         round_to_precision_inplace(
-            x1,
+            result,
             precision,
             rounding_mode,
             remove_extra_digit_due_to_rounding=True,
             fill_zeros_to_precision=False,
         )
+
+    _ = checked_scale(result.scale, "multiply_inplace()")
+    x1 = result^
 
 
 def add_inplace(
@@ -770,6 +773,7 @@ def true_divide(
 
     Raises:
         ZeroDivisionError: If the divisor is zero.
+        OverflowError: If the scale of the quotient is out of range.
 
     Notes:
 
@@ -788,15 +792,11 @@ def true_divide(
             function="true_divide()",
         )
 
-    # The quotient's scale is this plus at most the digits of precision
-    # asked for, which `MAX_SCALE` leaves room for.
-    var scale = checked_scale(x.scale - y.scale, "true_divide()")
-
     # Handle dividend of zero
     if x.coefficient.is_zero():
         return BigDecimal(
             coefficient=BigUInt.zero(),
-            scale=scale,
+            scale=checked_scale(x.scale - y.scale, "true_divide()"),
             sign=x.sign != y.sign,
         )
 
@@ -805,7 +805,13 @@ def true_divide(
     # Short divisors are already routed by `BigUInt.floor_divide` to
     # `floor_divide_by_word`, so the fast path is active end-to-end here
     # without a dedicated `BigDecimal` branch.
-    return true_divide_general(x, y, precision, rounding_mode)
+    #
+    # The scale is checked here and not before the division, since the digits
+    # of the quotient move it: `1E+M / 0.3` is in range for the largest
+    # exponent `M`, and `1E-M / 3` is not.
+    var result = true_divide_general(x, y, precision, rounding_mode)
+    _ = checked_scale(result.scale, "true_divide()")
+    return result^
 
 
 def true_divide_general(
@@ -831,6 +837,10 @@ def true_divide_general(
     This function conduct a division that:
     (1) rounds the result to the specified precision,
     (2) checks the exact division and remove extra trailing zeros.
+
+    The scale of the quotient is not checked, so a function that divides with
+    a few digits to spare can use it near the smallest exponent. It has to
+    check its own result. Everything else calls `true_divide()`.
 
     Raises:
         Error: If an arithmetic error occurs during computation.
@@ -976,8 +986,15 @@ def _true_divide_general_standard(
         # so that the final scale is at least (x.scale - y.scale).
         # If x.scale - y.scale < 0, we can safely remove all trailing zeros.
         # Otherwise, we can remove at most extra digits added.
-        var num_digits_to_remove = min(
-            extra_digits, coef.number_of_trailing_zeros()
+        # Zeros that keep the scale in range stay: `1E+M / 0.1` is `10E+M`
+        # for the largest exponent `M`.
+        var num_digits_to_remove = max(
+            min(
+                extra_digits,
+                coef.number_of_trailing_zeros(),
+                x.scale + extra_digits - y.scale + MAX_SCALE,
+            ),
+            0,
         )
         biguint_arithmetics.floor_divide_by_power_of_ten_inplace(
             coef, num_digits_to_remove
@@ -1152,6 +1169,7 @@ def _true_divide_general_truncated(
                 allowed_tz = 0
             elif tz > max_strip:
                 allowed_tz = max_strip
+        allowed_tz = min(allowed_tz, result.scale + MAX_SCALE)
 
         if allowed_tz > 0:
             var stripped_coef = (
@@ -1164,9 +1182,17 @@ def _true_divide_general_truncated(
                 scale=result.scale - allowed_tz,
                 sign=result.sign,
             )
-            # Verify: stripped * y == x (using original, untruncated operands)
-            var product = multiply(stripped, y)
-            if product == x:
+            # Verify: stripped * y == x (using original, untruncated operands).
+            # Only the difference of the scales matters, and the product of
+            # the values themselves could be out of range.
+            var product = BigDecimal(
+                coefficient=stripped.coefficient * y.coefficient,
+                scale=stripped.scale - min_scale,
+                sign=x.sign,
+            )
+            if product == BigDecimal(
+                coefficient=x.coefficient.copy(), scale=0, sign=x.sign
+            ):
                 return stripped^
 
     return result^
@@ -1199,6 +1225,7 @@ def true_divide_inexact(
 
     Raises:
         ZeroDivisionError: If the divisor is zero.
+        OverflowError: If the scale of the quotient is out of range.
     """
 
     # Check for division by zero
@@ -1207,7 +1234,6 @@ def true_divide_inexact(
             message="Division by zero.",
             function="true_divide_inexact()",
         )
-    _ = checked_scale(x1.scale - x2.scale, "true_divide_inexact()")
 
     # Handle dividend of zero
     if x1.coefficient.is_zero():
@@ -1270,7 +1296,7 @@ def true_divide_inexact(
 
     return BigDecimal(
         coefficient=quotient^,
-        scale=result_scale,
+        scale=checked_scale(result_scale, "true_divide_inexact()"),
         sign=x1.sign != x2.sign,
     )
 
@@ -1334,7 +1360,7 @@ def _true_divide_inexact_truncated(
 
     return BigDecimal(
         coefficient=quotient^,
-        scale=result_scale,
+        scale=checked_scale(result_scale, "true_divide_inexact()"),
         sign=x1.sign != x2.sign,
     )
 
@@ -1411,7 +1437,7 @@ def true_divide_inexact_by_word(
 
     return BigDecimal(
         coefficient=quotient^,
-        scale=result_scale,
+        scale=checked_scale(result_scale, "true_divide_inexact_by_word()"),
         sign=x1.sign,
     )
 

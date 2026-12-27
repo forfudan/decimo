@@ -46,6 +46,7 @@ import decimo.ieee754 as ieee754
 from decimo.numerals.chinese import ChineseNumeralStyle
 import decimo.numerals.chinese as decimo_chinese
 from decimo.rounding_mode import RoundingMode
+from decimo.str import MAX_SCALE
 import decimo.str as decimo_str
 from decimo.traits import Numeric, Parsable, Rootable
 
@@ -3703,7 +3704,7 @@ struct BigDecimal(
         return self.scale == other.scale
 
     @always_inline
-    def scaleb(self, n: Int) -> Self:
+    def scaleb(self, n: Int) raises -> Self:
         """Multiplies the value by 10^n by adjusting the scale.
 
         Matches Python's `decimal.Decimal.scaleb(other)`.  The name
@@ -3719,6 +3720,9 @@ struct BigDecimal(
         Returns:
             A new BigDecimal whose value is `self * 10^n`.
 
+        Raises:
+            OverflowError: If the scale of the result is out of range.
+
         Examples:
 
         ```
@@ -3727,8 +3731,13 @@ struct BigDecimal(
         BigDecimal("100").scaleb(-1)   # 10
         ```
         """
+        # Past twice the limit every `n` is out of range, and the bound keeps
+        # the subtraction from wrapping.
+        comptime FARTHEST = 2 * MAX_SCALE + 1
         var result = self.copy()
-        result.scale -= n
+        result.scale = bigdecimal_arithmetics.checked_scale(
+            self.scale - max(min(n, FARTHEST), -FARTHEST), "scaleb()"
+        )
         return result^
 
     def extend_precision(self, precision_diff: Int) -> Self:
@@ -4015,7 +4024,10 @@ struct BigDecimal(
         if self.coefficient.is_zero():
             return Self(BigUInt(raw_words=[0]), 0, False)
 
-        var number_of_digits_to_remove = self.number_of_trailing_zeros()
+        # At the largest exponent, zeros that keep the scale in range stay.
+        var number_of_digits_to_remove = max(
+            min(self.number_of_trailing_zeros(), self.scale + MAX_SCALE), 0
+        )
 
         var number_of_words_to_remove = (
             number_of_digits_to_remove // BigUInt.DIGITS_PER_WORD

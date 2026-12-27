@@ -34,6 +34,7 @@ from decimo.bigcomplex.bigcomplex import (
     _sign_of_sum,
     _spread,
 )
+from decimo.bigdecimal.arithmetics import true_divide_general
 from decimo.bigdecimal.bigdecimal import BigDecimal
 from decimo.bigdecimal.exponential import (
     EXP_SLACK,
@@ -229,6 +230,7 @@ def _root_part(
         The part, not negative.
 
     Raises:
+        OverflowError: If the part is too small to represent.
         Error: Propagated from the `BigDecimal` arithmetic.
     """
     var width = precision + _START
@@ -238,7 +240,7 @@ def _root_part(
     if a.sign:
         # `sqrt(a^2 + b^2) + a` would cancel. The two parts multiply to
         # `|b| / 2`, so this one is `|b|` over twice the other.
-        wide = abs(b).true_divide(wide.add(wide), width)
+        wide = true_divide_general(abs(b), wide.add(wide), width)
 
     var reach = _power_of_ten(wide.adjusted() - width + 1, _ROOT_SLACK)
     var low = wide.subtract(reach)

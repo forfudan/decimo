@@ -1846,8 +1846,16 @@ def arctan2(y: BigDecimal, x: BigDecimal, precision: Int) raises -> BigDecimal:
         if y.sign:
             result = -result
     else:
+        if x.sign and y.adjusted() - x.adjusted() < -(working_precision + 2):
+            # The angle is a half turn to every digit held, and the quotient
+            # may be too small to have a scale.
+            result = bigdecimal_constants.pi(precision=working_precision)
+            if y.sign:
+                result = -result
+            return result^
         result = _arctangent_in_binary(
-            y.true_divide(x, precision=working_precision), working_precision
+            bigdecimal_arithmetics.true_divide_general(y, x, working_precision),
+            working_precision,
         )
         if x.sign:
             # Left of the y-axis the quotient's arctangent lands a half turn
@@ -1966,14 +1974,19 @@ def arctan2_rounded(
         and not y.coefficient.is_zero()
     ):
         var gap = y.adjusted() - x.adjusted()
+        # The angle is below `10^(gap + 1)`, which may leave it no digit in
+        # range. The check also keeps `gap + gap` from wrapping.
+        _ = bigdecimal_arithmetics.checked_scale(
+            max(-(gap + 1), 0), "arctan2()"
+        )
         var x_digits = x.number_of_digits() - x.number_of_trailing_zeros()
         var y_digits = y.number_of_digits() - y.number_of_trailing_zeros()
         var quotient_width = max(precision + 8, y_digits + 2)
         if gap + gap < -(quotient_width + x_digits + 6):
-            var lower = bigdecimal_arithmetics.true_divide(
+            var lower = bigdecimal_arithmetics.true_divide_general(
                 y, x, quotient_width, RoundingMode.ROUND_DOWN
             )
-            var upper = bigdecimal_arithmetics.true_divide(
+            var upper = bigdecimal_arithmetics.true_divide_general(
                 y, x, quotient_width, RoundingMode.ROUND_UP
             )
             if lower != upper:

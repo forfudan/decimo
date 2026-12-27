@@ -322,17 +322,21 @@ def test_the_ends_of_the_range() raises:
             _ = _call(name, value, 10, down)
     with testing.assert_raises(contains="too small"):
         _ = BigComplex("1+2654699869899991811j").tan()
-    # The largest exponent, with and without a second part. One more digit
-    # brings the scale back to the limit.
+    # The largest exponent, with and without a second part. Eleven digits
+    # reach it, and ten keep a zero to reach it.
     for text in ["5309399739799983650+1j", "5309399739799983650"]:
+        value = BigComplex(text)
+        var part = value.cosh(11).real.copy()
+        testing.assert_equal(part.scale, -2305843009213693951, text)
+        testing.assert_equal(
+            value.cosh(10).real, part.round_to_precision(10), text
+        )
+    for text in ["5309399739799983850+1j", "5309399739799983850"]:
         value = BigComplex(text)
         with testing.assert_raises(contains="too large"):
             _ = value.cosh(10)
         with testing.assert_raises(contains="too large"):
             _ = value.sinh(10)
-        testing.assert_equal(
-            value.cosh(11).real.scale, -2305843009213693951, text
-        )
     # The product of the two arguments is out of range, the answer is not.
     value = BigComplex("2615030824E-13-3E-2305843009213693940j")
     testing.assert_equal(

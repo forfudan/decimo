@@ -22,6 +22,7 @@ import decimo.bigcomplex.exponential as bigcomplex_exponential
 import decimo.bigcomplex.inverse_trigonometric as bigcomplex_inverse_trigonometric
 import decimo.bigcomplex.power as bigcomplex_power
 import decimo.bigcomplex.trigonometric as bigcomplex_trigonometric
+from decimo.bigdecimal.arithmetics import checked_scale, true_divide_general
 from decimo.bigdecimal.bigdecimal import PRECISION, BigDecimal
 from decimo.biguint.biguint import BigUInt
 from decimo.errors import ZeroDivisionError
@@ -1167,6 +1168,7 @@ def _rounded(
         The rounded value.
 
     Raises:
+        OverflowError: If the scale of the rounded value is out of range.
         Error: Propagated from the rounding.
     """
     var out = value.copy()
@@ -1176,6 +1178,7 @@ def _rounded(
         remove_extra_digit_due_to_rounding=True,
         fill_zeros_to_precision=False,
     )
+    _ = checked_scale(out.scale, "BigComplex")
     return out^
 
 
@@ -1265,7 +1268,9 @@ def _decided_quotient(
         # exact sum is short.
         return p.add(second).true_divide(r.add(s), precision, rounding_mode)
 
-    var wide = top.true_divide(r.add(s, width), width)
+    # Unchecked, since the digits to spare may not fit near the smallest
+    # exponent when the answer does. `_rounded()` checks that.
+    var wide = true_divide_general(top, r.add(s, width), width)
     var reach = _power_of_ten(wide.adjusted() - width + 1, _QUOTIENT_SLACK)
     var low = wide.subtract(reach)
     var high = wide.add(reach)
