@@ -18,10 +18,12 @@
 Implements rounding and quantization for BigDecimal objects.
 """
 
+from decimo.bigdecimal.arithmetics import checked_scale
 from decimo.bigdecimal.bigdecimal import BigDecimal
 from decimo.biguint.biguint import BigUInt
 from decimo.errors import ValueError
 from decimo.rounding_mode import RoundingMode
+from decimo.str import MAX_SCALE
 
 # ===------------------------------------------------------------------------===#
 # Rounding
@@ -61,9 +63,11 @@ def round(
         A new `BigDecimal` rounded to the specified number of decimal places.
 
     Raises:
+        OverflowError: If `ndigits` is not a scale a number can have.
         Error: If an arithmetic error occurs during computation.
     """
 
+    _ = checked_scale(ndigits, "round()")
     var ndigits_to_remove = number.scale - ndigits
     if ndigits_to_remove == 0:
         return number.copy()
@@ -151,6 +155,10 @@ def round_to_precision_inplace(
     functions that take `precision = 0` to mean "exact" -- `add`, `subtract`,
     `multiply`, `factorial` and `permutation` -- never reach here with it,
     because they test `precision > 0` before asking for a rounding at all.
+
+    At the largest exponent `M` the result may keep zeros past the precision:
+    `20089E+M` to one digit is `20000E+M`, since `2E+(M+4)` has no scale to
+    hold it.
     """
     if precision <= 0:
         raise ValueError(
@@ -175,6 +183,7 @@ def round_to_precision_inplace(
         else:
             return
 
+    var scale_before = number.scale
     number.coefficient.remove_trailing_digits_with_rounding_inplace(
         ndigits_to_remove=ndigits_to_remove,
         rounding_mode=rounding_mode,
@@ -194,6 +203,14 @@ def round_to_precision_inplace(
             ndigits_before_removal=precision + 1,
         )
         number.scale -= 1
+
+    # Fewer digits need a larger exponent, which may be past the limit. The
+    # value is still in range, so it keeps as many zeros as it needs.
+    if number.scale < -MAX_SCALE and scale_before >= -MAX_SCALE:
+        number.coefficient = number.coefficient.multiply_by_power_of_ten(
+            -MAX_SCALE - number.scale
+        )
+        number.scale = -MAX_SCALE
 
 
 def quantize(

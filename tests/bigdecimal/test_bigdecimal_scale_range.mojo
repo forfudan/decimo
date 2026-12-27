@@ -316,14 +316,17 @@ def test_exp_past_the_limit_is_refused() raises:
 
 def test_the_other_functions_past_the_limit_are_refused() raises:
     """They returned a value with a scale beyond the limit."""
+    var beyond = BDec("5309399739799983850")
+    with assert_raises(contains="too large"):
+        _ = beyond.cosh(10)
+    with assert_raises(contains="too large"):
+        _ = (-beyond).sinh(10)
+    # Eleven digits reach the largest exponent. Ten keep a zero to reach it.
     var large = BDec("5309399739799983650")
-    with assert_raises(contains="too large"):
-        _ = large.cosh(10)
-    with assert_raises(contains="too large"):
-        _ = (-large).sinh(10)
-    # One more digit brings the scale back to the limit.
     assert_equal(large.cosh(11).scale, -MAX_SCALE)
     assert_equal(large.sinh(11).scale, -MAX_SCALE)
+    assert_equal(large.cosh(10).scale, -MAX_SCALE)
+    assert_equal(large.cosh(10), large.cosh(11).round_to_precision(10))
 
     var least = BDec("1E-" + String(MAX_SCALE))
     var down = RoundingMode.ROUND_DOWN
@@ -343,6 +346,139 @@ def test_the_other_functions_past_the_limit_are_refused() raises:
     # One digit is enough for the argument itself.
     assert_equal(least.sin(1), least)
     assert_equal(least.sinh(1), least)
+
+
+def test_rounding_at_the_largest_exponent_keeps_zeros() raises:
+    """`2E+(M+4)` has no scale to hold it, and `20000E+M` is the same value.
+
+    They returned the first, which other operations then refused.
+    """
+    var most = String(MAX_SCALE)
+    var large = BDec("20089E+" + most)
+    var expected = BDec("20000E+" + most)
+    var least = BDec("1E-" + most)
+    var answers: List[BDec] = [
+        large.round_to_precision(1),
+        large.add(least, 1),
+        large.subtract(least, 1),
+        large.multiply(BDec(1), 1),
+        large.true_divide(BDec(1), 1),
+        BDec("20000E+" + most).normalize(),
+    ]
+    for answer in answers:
+        assert_equal(answer.scale, -MAX_SCALE)
+        assert_equal(String(answer.coefficient), "20000")
+        assert_equal(answer, expected)
+    # A carry into a new digit, and a value that needs only some of its zeros.
+    assert_equal(
+        String(BDec("999E+" + most).round_to_precision(1).coefficient), "1000"
+    )
+    assert_equal(
+        String(BDec("12345E+" + String(MAX_SCALE - 2)).round_to_precision(1)),
+        String(BDec("100E+" + most)),
+    )
+    # Elsewhere nothing is kept.
+    assert_equal(String(BDec("20089E+5").round_to_precision(1)), "2E+9")
+    assert_equal(String(BDec("20000E+5").normalize()), "2E+9")
+
+
+def test_a_quotient_is_checked_after_its_digits() raises:
+    """The digits of a quotient move its scale, in either direction."""
+    var most = String(MAX_SCALE)
+    var large = BDec("1E+" + most)
+    var least = BDec("1E-" + most)
+    # These returned a scale past the limit.
+    for digits in [1, 5, 28]:
+        with assert_raises(contains="too small"):
+            _ = least.true_divide(BDec(3), digits)
+        with assert_raises(contains="too small"):
+            _ = least.true_divide_inexact_by_word(3, digits)
+        with assert_raises(contains="too small"):
+            _ = least.true_divide_inexact(BDec(3), digits)
+        with assert_raises(contains="too small"):
+            _ = BDec("3E+" + most).power(digits, exponent=BDec(-1))
+    with assert_raises(contains="too small"):
+        _ = least / BDec(3)
+    # These raised, although the quotient has a scale in range.
+    var third = large.true_divide(BDec("0.3"), 5)
+    assert_equal(String(third.coefficient), "33333")
+    assert_equal(third.scale, 4 - MAX_SCALE)
+    var tenfold = large.true_divide(BDec("0.1"), 5)
+    assert_equal(String(tenfold.coefficient), "10")
+    assert_equal(tenfold.scale, -MAX_SCALE)
+    # An operand long enough to be cut before the division.
+    var long = BDec("3" * 300 + "E+" + most)
+    var ratio = BDec("6" * 300 + "E+" + most).true_divide(long, 5)
+    assert_equal(String(ratio), "2")
+    var tiny = BDec("6" * 300 + "E-" + most)
+    var other = BDec("3" * 300 + "E-20")
+    assert_equal(String(tiny.true_divide(other, 5).coefficient), "2")
+    assert_equal(tiny.true_divide(other, 5).scale, MAX_SCALE - 20)
+    with assert_raises(contains="too large"):
+        _ = large / least
+    with assert_raises(contains="too small"):
+        _ = least / large
+
+
+def test_a_product_is_checked_after_rounding() raises:
+    """Rounding can bring the scale of an exact product back in range."""
+    var x = BDec("123456E-10")
+    var y = BDec("5E-" + String(MAX_SCALE - 8))
+    with assert_raises(contains="too small"):
+        _ = x.multiply(y)
+    var product = x.multiply(y, 4)
+    assert_equal(String(product.coefficient), "6173")
+    assert_equal(product.scale, MAX_SCALE)
+    var kept = x.copy()
+    with assert_raises(contains="too small"):
+        kept.multiply_inplace(y)
+    # A product that is refused leaves the operand as it was.
+    assert_equal(String(kept), String(x))
+    kept.multiply_inplace(y, 4)
+    assert_equal(kept, product)
+
+
+def test_scaleb_past_the_limit_is_refused() raises:
+    """It moved the scale without a check, and could wrap."""
+    var one = BDec(1)
+    assert_equal(one.scaleb(MAX_SCALE).scale, -MAX_SCALE)
+    assert_equal(one.scaleb(-MAX_SCALE).scale, MAX_SCALE)
+    var least = one.scaleb(-MAX_SCALE)
+    assert_equal(least.scaleb(2 * MAX_SCALE).scale, -MAX_SCALE)
+    for n in [MAX_SCALE + 1, Int.max]:
+        with assert_raises(contains="too large"):
+            _ = one.scaleb(n)
+    with assert_raises(contains="too large"):
+        _ = least.scaleb(2 * MAX_SCALE + 1)
+    for n in [-MAX_SCALE - 1, Int.min]:
+        with assert_raises(contains="too small"):
+            _ = one.scaleb(n)
+    with assert_raises(contains="too large"):
+        _ = one.round(-MAX_SCALE - 1)
+
+
+def test_arctan2_of_exponents_far_apart() raises:
+    """The quotient of the two may have no scale when the angle does."""
+    var large = BDec("1E+" + String(MAX_SCALE))
+    var least = BDec("1E-" + String(MAX_SCALE))
+    assert_equal(String(least.arctan2(5, other=-large)), "3.1416")
+    assert_equal(
+        String(
+            least.arctan2(5, RoundingMode.ROUND_UP, other=-large),
+        ),
+        "3.1416",
+    )
+    assert_equal(String((-least).arctan2(5, other=-large)), "-3.1416")
+    assert_equal(String(large.arctan2(5, other=-least)), "1.5708")
+    assert_equal(String(large.arctan2(5, other=least)), "1.5708")
+    var long = BDec("22472" + "0" * 28 + "E+" + String(MAX_SCALE))
+    for x in [large.copy(), long.copy()]:
+        with assert_raises(contains="too small"):
+            _ = least.arctan2(5, RoundingMode.ROUND_DOWN, other=x)
+    # The digits to spare do not fit here, but the answer does.
+    var angle = BDec(5).arctan2(1, other=BDec("4265E+" + String(MAX_SCALE - 5)))
+    assert_equal(String(angle.coefficient), "1")
+    assert_equal(angle.scale, MAX_SCALE - 2)
 
 
 def main() raises:

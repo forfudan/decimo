@@ -640,5 +640,24 @@ def test_power_operators_and_limits() raises:
             _ = BigComplex("1.3+0.7j") ** BigComplex(text)
 
 
+def test_a_part_past_the_smallest_exponent_is_refused() raises:
+    """Square roots and quotients returned it with a scale past the limit."""
+    var least = BigDecimal("1E-2305843009213693950")
+    var z = BigComplex(BigDecimal("0.8"), least)
+    with testing.assert_raises(contains="too small"):
+        _ = z.sqrt()
+    # To one digit it fits, although the digits to spare do not.
+    var root = z.sqrt(1)
+    testing.assert_equal(String(root.real), "0.9")
+    testing.assert_equal(String(root.imag), "6E-2305843009213693951")
+    with testing.assert_raises(contains="too small"):
+        _ = BigComplex(least, BigDecimal()) / BigComplex("3+4j")
+    var ratio = BigComplex(least, BigDecimal()).true_divide(
+        BigComplex(BigDecimal(1), BigDecimal(3)), 1
+    )
+    testing.assert_equal(String(ratio.real), "1E-2305843009213693951")
+    testing.assert_equal(String(ratio.imag), "-3E-2305843009213693951")
+
+
 def main() raises:
     testing.TestSuite.discover_tests[__functions_in_module()]().run()
