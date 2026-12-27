@@ -14,6 +14,7 @@ This is a list of changes for the Decimo package (formerly DeciMojo).
 ### 🦋 Changed in v0.18.0
 
 1. `BigDecimal.arctan2()` works in binary inside, as `arctan()` does. At 1000 digits it is thousands of times faster (PR #418).
+1. The user manual has a page on limits: how large and how small each type can be, and what happens past that (PR #424).
 
 ### 🩹 Fixed in v0.18.0
 

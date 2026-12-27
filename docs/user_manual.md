@@ -117,6 +117,7 @@ The source is on [GitHub](https://github.com/forfudan/decimo), and the
   - [Appendix B — Traits Implemented](#appendix-b--traits-implemented)
   - [Appendix C — Complete API Tables](#appendix-c--complete-api-tables)
   - [Appendix D — Internals](#appendix-d--internals)
+  - [Appendix E — Limits and Overflow](#appendix-e--limits-and-overflow)
 
 <!-- mdbook: end skip -->
 
@@ -792,6 +793,10 @@ print(x.sqrt())                # 28 significant digits (default)
 print(x.sqrt(precision=100))   # 100 significant digits
 print(x.sqrt(precision=1000))  # 1000 significant digits
 ```
+
+The exponent is an `Int`, so a `Decimal` cannot be arbitrarily large or small.
+The limit is about `10^±2305843009213693951`. See
+[Appendix E](#appendix-e--limits-and-overflow).
 
 > [!NOTE]
 > The default precision of 28 will be configurable globally in a
@@ -3356,3 +3361,112 @@ existing `List[UInt64]` goes in as
 | `Decimal(coefficient: BigUInt, scale: Int, sign: Bool)`   | From raw components                          |
 | `Decimal.from_raw_components(words, scale=0, sign=False)` | From raw `List[BigUInt.Word]` words (unsafe) |
 | `Decimal.from_raw_components(word, scale=0, sign=False)`  | From a single `BigUInt.Word` (unsafe)        |
+
+<!-- mdbook: page file="appendix/limits.md" -->
+### Appendix E — Limits and Overflow
+
+A number in Decimo can meet two limits. One is memory, which bounds how many
+digits it has. The other is the size of its exponent, which bounds how large
+or how close to zero it is. The exponent is a 64-bit `Int`, so it has a
+largest value, and a result past it overflows.
+
+| Type                    | Digits limited by | Size limited to                 | Result too large | Result too small |
+| ----------------------- | ----------------- | ------------------------------- | ---------------- | ---------------- |
+| `BigInt`, `Rational`    | Memory            | No limit but memory             | —                | —                |
+| `Decimal`, `BigComplex` | Memory            | About `10^±2305843009213693951` | `OverflowError`  | `OverflowError`  |
+| `BigFloat`              | Memory            | About `10^±2776511644261678566` | `OverflowError`  | `OverflowError`  |
+| `Decimal128`            | 29 digits         | `1E-28` to about `7.9E+28`      | `OverflowError`  | Rounds to zero   |
+
+For `BigComplex`, the limits apply to each part.
+
+#### Memory <!-- omit from toc -->
+
+A gigabyte holds about two billion digits. When the memory runs out the
+program aborts, and `try` cannot catch that. In practice it takes an exact
+operation, or a function that needs every digit of its argument:
+
+- `Decimal("1E+1000000000000000000").add(1)` is exact, so it needs `10^18`
+  digits. The operator `+` rounds to 28 digits and is fine.
+- `sin()` of `1E+1000000000000` needs that many digits of π.
+
+#### The exponent of a `Decimal` <!-- omit from toc -->
+
+A `Decimal` is an integer times a power of ten: `1.5E+10` is `15 × 10^9`. The
+limit is on that power, the exponent of the **last** digit. It goes from `-M`
+to `M`, where
+
+```text
+M = 2^61 - 1 = 2305843009213693951
+```
+
+This is a quarter of the largest `Int`. The rest is room for adding two
+exponents, so that Decimo can see an overflow before the `Int` wraps around.
+
+```mojo
+var largest = Decimal("1E+2305843009213693951")
+print(largest * 9)              # 9E+2305843009213693951
+try:
+    print(largest * largest)
+except e:
+    print("OverflowError")      # too large
+
+var smallest = Decimal("1E-2305843009213693951")
+try:
+    print(smallest / 3)
+except e:
+    print("OverflowError")      # too small
+```
+
+As the limit is on the last digit, the first digit can be past it. This number
+has 28 digits, so its first digit is 27 places higher:
+
+```mojo
+print(Decimal("9999999999999999999999999999E+2305843009213693951"))
+# 9.999999999999999999999999999E+2305843009213693978
+```
+
+At the small end it is the other way round. More digits need a smaller
+exponent, so `1E-2305843009213693951` fits and `1.5E-2305843009213693951` does
+not.
+
+The exponent written in a string has the same limit, so the 28-digit number
+above cannot be read back from the text it prints.
+
+#### When a `Decimal` overflows <!-- omit from toc -->
+
+The result is rounded first and checked after that. If its exponent is then
+above `M` or below `-M`, the operation raises `OverflowError`. There is no
+infinity, and a result that is too small does not become zero.
+
+Python's `decimal` has lower limits: 999999 by default, and
+999999999999999999 at most. By default it raises for a result that is too
+large, as Decimo does, but one that is too small becomes zero.
+
+For a function, the limit on the result is also one on the argument:
+
+| Function                     | Fits, at 28 digits                                  |
+| ---------------------------- | --------------------------------------------------- |
+| `Decimal(10) ** n`           | Up to `n = 2305843009213693951`                     |
+| `x.exp()`, `x` above zero    | Up to about `x = 5.3094E+18`, which is `M × ln(10)` |
+| `x.exp()`, `x` below zero    | Down to `x = -5309399739799983562`                  |
+
+#### `BigFloat` <!-- omit from toc -->
+
+A `BigFloat` is an integer times a power of **two**, and that exponent can be
+any `Int`. A finite result past it raises `OverflowError` and does not give
+infinity. `exp(x)` fits up to `6393154322601327829`, which is `2^63 × ln(2)`,
+rounded down.
+
+#### `Decimal128` <!-- omit from toc -->
+
+The largest value is `79228162514264337593543950335`, which is `2^96 - 1`, and
+a larger result raises `OverflowError`. There are at most 28 digits after the
+point. A result with more is rounded, so a very small one becomes zero without
+an error.
+
+#### Conversions <!-- omit from toc -->
+
+The target type can also be too small for the value. `Int(x)` of a `BigInt`
+raises `OverflowError` outside the range of an `Int`. `Float64(x)` of a
+`Decimal` gives infinity above about `1.8E+308`, and zero for a value too close
+to zero.

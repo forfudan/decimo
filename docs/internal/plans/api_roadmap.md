@@ -58,8 +58,8 @@ Two rounds of work closed most of the original list, and the details are in
 - **Context.** `getcontext()` carries `prec` and `rounding` and the arithmetic
   methods. `Emin` decides `is_normal`, `is_subnormal` and `number_class`.
   `Emax`, `capitals`, `clamp`, `flags` and `traps` are stored and reported but
-  do not affect a result, because decimo's exponents are unbounded. There is
-  one context per process, not one per thread.
+  do not affect a result, because decimo's exponents have their own, much
+  larger limit. There is one context per process, not one per thread.
 
 ## What is open
 

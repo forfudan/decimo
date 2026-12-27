@@ -314,6 +314,22 @@ def test_exp_past_the_limit_is_refused() raises:
                     assert_equal(message, "", String(x))
 
 
+def test_the_smallest_results_are_not_refused() raises:
+    """The digits to spare do not fit there, but the answer does. The limits
+    are from mpmath."""
+    var exps = {1: "-5309399739799983625", 28: "-5309399739799983562"}
+    var sevens = {1: "-2728491725261597230", 28: "-2728491725261597198"}
+    for digits in [1, 28]:
+        var x = BDec(exps[digits])
+        assert_true(x.exp(digits).scale <= MAX_SCALE)
+        with assert_raises(contains="too small"):
+            _ = (x - BDec(1)).exp(digits)
+        var n = BDec(sevens[digits])
+        assert_true(BDec(7).power(digits, exponent=n).scale <= MAX_SCALE)
+        with assert_raises(contains="too small"):
+            _ = BDec(7).power(digits, exponent=n - BDec(1))
+
+
 def test_the_other_functions_past_the_limit_are_refused() raises:
     """They returned a value with a scale beyond the limit."""
     var beyond = BDec("5309399739799983850")

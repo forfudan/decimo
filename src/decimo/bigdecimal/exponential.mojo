@@ -631,10 +631,11 @@ def integer_power(
 
         biguint_arithmetics.floor_divide_by_2_inplace(exp_value)
 
-    # For negative exponents, compute reciprocal
+    # For negative exponents, compute reciprocal. It has digits to spare, which
+    # may take its scale out of range although the rounded power is in range.
     if is_negative_exponent:
-        result = BigDecimal(BigUInt.one(), 0, False).true_divide(
-            result, working_precision
+        result = bigdecimal_arithmetics.true_divide_general(
+            BigDecimal(BigUInt.one(), 0, False), result, working_precision
         )
 
     result.round_to_precision_inplace(
@@ -3641,10 +3642,12 @@ def exp(x: BigDecimal, precision: Int) raises -> BigDecimal:
     _check_exponential_range(x, precision)
 
     # Handle negative x using identity: exp(-x) = 1/exp(x)
+    # The scale is not checked here: `exp_rounded()` asks for digits to spare
+    # and checks the answer it rounds from them.
     if x.sign:
         var pos_result = exp(-x, precision + 2)
-        return BigDecimal(BigUInt.one(), 0, False).true_divide(
-            pos_result, precision
+        return bigdecimal_arithmetics.true_divide_general(
+            BigDecimal(BigUInt.one(), 0, False), pos_result, precision
         )
 
     # --- Aggressive range reduction ---
