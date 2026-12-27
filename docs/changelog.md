@@ -10,6 +10,7 @@ This is a list of changes for the Decimo package (formerly DeciMojo).
 1. `BigComplex` has `power()` and `**`, with a `BigComplex`, `BigDecimal` or `Int` exponent. Each part is correctly rounded, and exact powers are exact: `(3+4j) ** 1.5` is `2+11j` (PR #421).
 1. `BigComplex` has `sin()`, `cos()`, `tan()`, `sinh()`, `cosh()` and `tanh()`. Each part is correctly rounded, and the signs of zeros follow Python's `cmath` (PR #422).
 1. `BigComplex` has `arcsin()`, `arccos()`, `arctan()`, `arcsinh()`, `arccosh()` and `arctanh()`. Each part is correctly rounded. The branch cuts and the signs of zeros follow Python's `cmath` (PR #423).
+1. `BigDecimal` and `BigFloat` have `gamma()` and `lgamma()`, the gamma function and the logarithm of its magnitude. Both are correctly rounded, in any rounding mode. The Python package has them too (PR #425).
 
 ### 🦋 Changed in v0.18.0
 
@@ -38,6 +39,7 @@ This is a list of changes for the Decimo package (formerly DeciMojo).
 1. `BigDecimal.log10()` and `log()` no longer take a value such as `1.123456789012345678`, with 18, 36 or so decimal places, for one. `log10()` returned `0` below about 40 digits, and `log()` at any precision (PR #421).
 1. `BigDecimal.log10()` rounds an exact answer that is longer than the precision (PR #421).
 1. `BigDecimal.is_integer()` is true for a zero with decimal places, such as `0.00` (PR #421).
+1. `Int(x)` of a `BigDecimal` drops the digits after the point, as documented. It raised for any value with decimal places or a positive exponent, such as `5.00` or `1E+3`, and so did `factorial()` of `1E+1` (PR #425).
 
 ### 💥 Breaking in v0.18.0
 

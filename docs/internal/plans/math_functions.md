@@ -36,11 +36,12 @@ Phase 0 is done (#321-#323, Python in #337), and `BigFloat` carries the same set
 | logarithms | `ln`, `log10`, `log(x, b)`, `log1p`                                 |
 | circular   | `sin`, `cos`, `tan`, `sec`, `csc`, `cot`, their inverses, `arctan2` |
 | hyperbolic | `sinh`, `cosh`, `tanh` and their inverses                           |
+| gamma      | `gamma`, `lgamma`                                                   |
 | other      | `hypot`, `factorial`, `permutation`, `pi`, `e`                      |
 
 | group      | missing                                                  |
 | ---------- | -------------------------------------------------------- |
-| gamma      | `gamma`, `lgamma`, `digamma`, `beta`                      |
+| gamma      | `digamma`, `beta`                                         |
 | error      | `erf`, `erfc`, `erfinv`                                   |
 | zeta       | `zeta`, `polylog`                                         |
 | deep end   | Bessel, Airy, elliptic, generalised hypergeometric `pFq`  |
@@ -64,7 +65,7 @@ The items themselves are tracked in `docs/internal/todo.md`. This section keeps 
 - **Phase 0 — the elementary set.** Done.
 - **Phase 1 — the foundation.** Done; see prerequisites 2 and 3.
 - **Phase 2 — complex.** `BigComplex` over two `BigDecimal`s: arithmetic, comparison, parsing, formatting, then the elementary set over it. Decisions in `big_complex.md`.
-- **Phase 3 — special functions, by value.** `gamma` and `lgamma` by Lanczos or Spouge with a rigorous bound, after which a non-integer `factorial` follows. `erf` and `erfc` by series for small arguments and continued fraction for large. `beta` and incomplete gamma. `digamma` and `zeta` by Euler-Maclaurin, one engine for both. Then decide on a `pFq` evaluator: Bessel, Airy and elliptic are cheaper on top of one than written out separately, which is how mpmath covers them.
+- **Phase 3 — special functions, by value.** `gamma` and `lgamma` are done for real arguments, by Stirling's series after moving the argument up: its remainder is smaller than the next term, its coefficients do not depend on the precision, and it also holds for complex arguments. The Bernoulli numbers it needs are exact and cached in `bigfloat/bernoulli.mojo`. `erf` and `erfc` by series for small arguments and continued fraction for large. `beta` and incomplete gamma. `digamma` and `zeta` by Euler-Maclaurin, from the same Bernoulli numbers. Then decide on a `pFq` evaluator: Bessel, Airy and elliptic are cheaper on top of one than written out separately, which is how mpmath covers them.
 - **Phase 4 — numerics.** `findroot` (Newton with a bracketing fallback), tanh-sinh quadrature (the right default at high precision), and the series acceleration the above need.
 
 ## 5. Verification

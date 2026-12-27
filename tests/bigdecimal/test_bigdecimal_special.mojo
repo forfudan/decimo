@@ -1,10 +1,11 @@
 # ===----------------------------------------------------------------------=== #
-# Test BigDecimal special functions (factorial)
+# Test BigDecimal special functions (factorial, gamma, lgamma)
 # ===----------------------------------------------------------------------=== #
 
 from std import testing
 
 from decimo.bigdecimal.bigdecimal import BigDecimal
+from decimo.rounding_mode import RoundingMode
 
 
 def test_factorial_exact() raises:
@@ -72,6 +73,323 @@ def test_permutation() raises:
 def test_permutation_rounded() raises:
     """Test permutation rounded mode."""
     testing.assert_equal(String(BigDecimal(10).permutation(3, 2)), "7.2E+2")
+
+
+@fieldwise_init
+struct _Row(Copyable):
+    """An argument, a precision, and the two neighbours of the true value."""
+
+    var x: String
+    var precision: Int
+    var toward_zero: String
+    var away: String
+    var nearest_is_away: Bool
+
+    def expected(self, mode: RoundingMode) raises -> BigDecimal:
+        """What the true value rounds to under `mode`."""
+        var negative = self.away.startswith("-")
+        if (
+            mode == RoundingMode.ROUND_UP
+            or (mode == RoundingMode.ROUND_CEILING and not negative)
+            or (mode == RoundingMode.ROUND_FLOOR and negative)
+        ):
+            return BigDecimal(self.away)
+        if (
+            mode == RoundingMode.ROUND_DOWN
+            or mode == RoundingMode.ROUND_CEILING
+            or mode == RoundingMode.ROUND_FLOOR
+        ):
+            return BigDecimal(self.toward_zero)
+        return BigDecimal(
+            self.away if self.nearest_is_away else self.toward_zero
+        )
+
+
+def _modes() -> List[RoundingMode]:
+    """All seven of them."""
+    return [
+        RoundingMode.ROUND_DOWN,
+        RoundingMode.ROUND_UP,
+        RoundingMode.ROUND_CEILING,
+        RoundingMode.ROUND_FLOOR,
+        RoundingMode.ROUND_HALF_UP,
+        RoundingMode.ROUND_HALF_DOWN,
+        RoundingMode.ROUND_HALF_EVEN,
+    ]
+
+
+def test_gamma_against_the_table() raises:
+    """Test every mode against mpmath, next to integers and poles too."""
+    var rows: List[_Row] = [
+        _Row(
+            "0.5",
+            28,
+            "1.772453850905516027298167483",
+            "1.772453850905516027298167484",
+            False,
+        ),
+        _Row(
+            "-1.5",
+            40,
+            "2.363271801207354703064223311121526910396",
+            "2.363271801207354703064223311121526910397",
+            True,
+        ),
+        _Row(
+            "3.7",
+            28,
+            "4.170651783796603165393602998",
+            "4.170651783796603165393602999",
+            True,
+        ),
+        _Row(
+            "100.5",
+            28,
+            "9.320963104082716608349109809E+156",
+            "9.32096310408271660834910981E+156",
+            False,
+        ),
+        _Row(
+            "1E+10",
+            28,
+            "2.325796205673083365104944719E+95657055176",
+            "2.32579620567308336510494472E+95657055176",
+            True,
+        ),
+        _Row("0.1", 5, "9.5135", "9.5136", False),
+        _Row(
+            "28",
+            28,
+            "1.0888869450418352160768E+28",
+            "1.0888869450418352160768E+28",
+            True,
+        ),
+        _Row("1E+2", 10, "9.332621544E+155", "9.332621545E+155", False),
+        _Row(
+            "1.000000000000000000000000000000000000000000000000000000000001",
+            28,
+            "0.9999999999999999999999999999",
+            "1",
+            True,
+        ),
+        _Row(
+            "0.999999999999999999999999999999999999999999999999999999999999",
+            28,
+            "1",
+            "1.000000000000000000000000001",
+            False,
+        ),
+        _Row(
+            "4.000000000000000000000000000000000000000000000000000000000001",
+            28,
+            "6",
+            "6.000000000000000000000000001",
+            False,
+        ),
+        _Row(
+            "3.999999999999999999999999999999999999999999999999999999999999",
+            28,
+            "5.999999999999999999999999999",
+            "6",
+            True,
+        ),
+        _Row("1E-60", 28, "9.999999999999999999999999999E+59", "1E+60", True),
+        _Row(
+            "-1E-60", 28, "-1E+60", "-1.000000000000000000000000001E+60", False
+        ),
+        _Row(
+            "3E-60",
+            28,
+            "3.333333333333333333333333333E+59",
+            "3.333333333333333333333333334E+59",
+            False,
+        ),
+        _Row(
+            "-0.999999999999999999999999999999999999999999999999999999999999",
+            28,
+            "-1E+60",
+            "-1.000000000000000000000000001E+60",
+            False,
+        ),
+        _Row(
+            "-1.000000000000000000000000000000000000000000000000000000000008",
+            28,
+            "1.249999999999999999999999999E+59",
+            "1.25E+59",
+            True,
+        ),
+        _Row(
+            "-1.999999999999999999999999999999999999999999999999999999999999",
+            28,
+            "5E+59",
+            "5.000000000000000000000000001E+59",
+            False,
+        ),
+        _Row(
+            "-3.000000000000000000000000000000000000000000000000000000000001",
+            28,
+            "1.666666666666666666666666666E+59",
+            "1.666666666666666666666666667E+59",
+            True,
+        ),
+    ]
+    for row in rows:
+        for mode in _modes():
+            testing.assert_true(
+                BigDecimal(row.x).gamma(row.precision, mode)
+                == row.expected(mode),
+                "gamma(" + row.x + ") under " + String(mode),
+            )
+
+
+def test_lgamma_against_the_table() raises:
+    """Test every mode against mpmath, next to zeros of lgamma too."""
+    var rows: List[_Row] = [
+        _Row(
+            "0.5",
+            28,
+            "0.5723649429247000870717136756",
+            "0.5723649429247000870717136757",
+            True,
+        ),
+        _Row(
+            "1.5",
+            28,
+            "-0.1207822376352452223455184457",
+            "-0.1207822376352452223455184458",
+            True,
+        ),
+        _Row(
+            "-1.5",
+            40,
+            "0.8600470153764810145109326816703567873271",
+            "0.8600470153764810145109326816703567873272",
+            True,
+        ),
+        _Row(
+            "1E+10",
+            28,
+            "220258509288.8105814700419231",
+            "220258509288.8105814700419232",
+            False,
+        ),
+        _Row(
+            "1E+100",
+            28,
+            "2.292585092994045684017991454E+102",
+            "2.292585092994045684017991455E+102",
+            True,
+        ),
+        _Row(
+            "1E-60",
+            28,
+            "138.1551055796427410410794872",
+            "138.1551055796427410410794873",
+            True,
+        ),
+        _Row(
+            "1.00000000000000000001",
+            28,
+            "-5.772156649015328605982874197E-21",
+            "-5.772156649015328605982874198E-21",
+            False,
+        ),
+        _Row(
+            "1.000000000000000000000000000000000000000000000000000000000001",
+            28,
+            "-5.7721566490153286060651209E-61",
+            "-5.772156649015328606065120901E-61",
+            True,
+        ),
+        _Row(
+            "1.999999999999999999999999999999999999999999999999999999999999",
+            28,
+            "-4.227843350984671393934879099E-61",
+            "-4.2278433509846713939348791E-61",
+            False,
+        ),
+        _Row(
+            "-0.999999999999999999999999999999999999999999999999999999999999",
+            28,
+            "138.1551055796427410410794872",
+            "138.1551055796427410410794873",
+            True,
+        ),
+        _Row(
+            "-2.4570247382208006230394541476511795432366",
+            28,
+            "-3.169075606028381801839358415E-42",
+            "-3.169075606028381801839358416E-42",
+            False,
+        ),
+    ]
+    for row in rows:
+        for mode in _modes():
+            testing.assert_true(
+                BigDecimal(row.x).lgamma(row.precision, mode)
+                == row.expected(mode),
+                "lgamma(" + row.x + ") under " + String(mode),
+            )
+
+
+def test_gamma_of_an_integer() raises:
+    """Test that gamma(n) is (n - 1)!, exact where it fits."""
+    for n in range(1, 80):
+        var factorial = BigDecimal(n - 1).factorial()
+        testing.assert_true(BigDecimal(n).gamma(120) == factorial)
+        for mode in _modes():
+            for precision in [1, 5, 28]:
+                var expected = factorial.copy()
+                expected.round_to_precision_inplace(
+                    precision, mode, True, False
+                )
+                testing.assert_true(
+                    BigDecimal(n).gamma(precision, mode) == expected,
+                    "gamma(" + String(n) + ")",
+                )
+    testing.assert_equal(String(BigDecimal("5.00").gamma()), "24")
+    testing.assert_equal(String(BigDecimal(1).lgamma()), "0")
+    testing.assert_equal(String(BigDecimal("2.0").lgamma()), "0")
+
+
+def test_gamma_at_a_pole_raises() raises:
+    """Test zero and the negative integers."""
+    for text in ["0", "-0.0", "-1", "-7.00", "-1E+30"]:
+        with testing.assert_raises(contains="ValueError"):
+            _ = BigDecimal(text).gamma()
+        with testing.assert_raises(contains="ValueError"):
+            _ = BigDecimal(text).lgamma()
+
+
+def test_gamma_out_of_range_raises() raises:
+    """Test the results that are too large and too small."""
+    # The largest exponent is about 2.3059E+18.
+    testing.assert_equal(
+        String(BigDecimal("1.38E+17").gamma(5)), "1.5250E+2305370675420721878"
+    )
+    for text in ["1.39E+17", "1.6E+17", "1E+1000000000000000000"]:
+        with testing.assert_raises(contains="too large"):
+            _ = BigDecimal(text).gamma()
+    for text in ["-139000000000000000.5", "-1000000000000000000000.5"]:
+        with testing.assert_raises(contains="too small"):
+            _ = BigDecimal(text).gamma()
+
+
+def test_int_of_a_decimal() raises:
+    """Test that Int() takes any value whose whole part fits."""
+    testing.assert_equal(Int(BigDecimal("1.5")), 1)
+    testing.assert_equal(Int(BigDecimal("-1.9")), -1)
+    testing.assert_equal(Int(BigDecimal("5.00")), 5)
+    testing.assert_equal(Int(BigDecimal("1E+3")), 1000)
+    testing.assert_equal(Int(BigDecimal("1E-400")), 0)
+    testing.assert_equal(Int(BigDecimal("0E+30")), 0)
+    testing.assert_equal(Int(BigDecimal("9223372036854775807.9")), Int.max)
+    testing.assert_equal(Int(BigDecimal("-9223372036854775808")), Int.min)
+    for text in ["9223372036854775808", "1E+2000000000000000000"]:
+        with testing.assert_raises():
+            _ = Int(BigDecimal(text))
+    # The factorial converts its argument this way.
+    testing.assert_equal(String(BigDecimal("1E+1").factorial()), "3628800")
 
 
 def main() raises:

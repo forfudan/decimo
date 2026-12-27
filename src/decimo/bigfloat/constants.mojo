@@ -17,6 +17,9 @@
 
 """Pi, the natural logarithms of two and of ten, and Euler's number, in binary.
 
+Two more are here for the gamma function and are not public: the logarithm of
+`2 pi`, and Euler's constant, 0.5772...
+
 Each is computed rather than quoted, by a series whose terms are integers in
 a fixed-point scale of two. Working in integers is what makes the error
 countable: every term is one truncating division, so each costs less than a
@@ -43,9 +46,10 @@ from std.atomic import Atomic
 from std.bit import bit_width
 from std.ffi import _Global
 
+from decimo.bigfloat.bernoulli import bernoulli_table, terms_of_the_series
 from decimo.bigfloat.bigfloat import BigFloat
-from decimo.bigfloat.exponential import round_by_deciding
-from decimo.bigfloat.rounding import checked_precision
+from decimo.bigfloat.exponential import ln_at_width, round_by_deciding
+from decimo.bigfloat.rounding import checked_precision, working_width
 from decimo.bigint.bigint import BigInt
 from decimo.bigint.chudnovsky import (
     chudnovsky_split,
@@ -325,6 +329,103 @@ def _ln10_computed(width: Int) raises -> BigFloat:
     return BigFloat.from_rounded_parts(total, -scale, width, False)
 
 
+def _ln_two_pi_computed(width: Int) raises -> BigFloat:
+    """The natural logarithm of `2 pi` to `width` bits.
+
+    Args:
+        width: The bits wanted.
+
+    Returns:
+        The logarithm, within `_CONSTANT_SLACK` units of the last place.
+
+    Raises:
+        Error: Propagated from the arithmetic.
+
+    Notes:
+
+    This computes `pi` rather than asking the cache, because the cache is
+    busy while it computes a constant.
+    """
+    var scale = working_width(width)
+    var value = _pi_computed(scale)
+    var logarithm = ln_at_width(
+        BigFloat(
+            significand=value.significand,
+            exponent=value.exponent + 1,
+            precision=scale,
+            sign=False,
+        ),
+        scale,
+    )
+    return BigFloat.from_rounded_parts(
+        logarithm.significand, logarithm.exponent, width, False
+    )
+
+
+def _euler_gamma_computed(width: Int) raises -> BigFloat:
+    """Euler's constant, 0.5772..., to `width` bits.
+
+    Args:
+        width: The bits wanted.
+
+    Returns:
+        The constant, within `_CONSTANT_SLACK` units of the last place.
+
+    Raises:
+        Error: Propagated from the arithmetic.
+
+    Notes:
+
+    The Euler-Maclaurin formula for the harmonic number `H(n)` gives
+
+        gamma = H(n) - ln n - 1/(2n) + sum of B(2k) / (2k n^2k)
+
+    and what is left out after any term is smaller than the next one. With
+    `n = 2^j` the powers of `n` are shifts, and `ln n` is `j ln 2`.
+
+    The smallest term is about `e^(-2 pi n)`, or nine bits for each unit of
+    `n`, so an `n` above a quarter of the scale always reaches the last bit.
+    Every step truncates by at most a unit of the scale, and there are fewer
+    than `2n` steps, which the ten extra bits below `n` cover.
+    """
+    var scale = width + 2 * Int(bit_width(UInt(width))) + 10
+    var log_n = Int(bit_width(UInt(scale // 4)))
+    var n = 1 << log_n
+
+    var one = BigInt.one() << scale
+    var total = BigInt.zero()
+    for m in range(1, n + 1):
+        total += one.truncate_divide(BigInt(m))
+    total -= one >> (log_n + 1)
+
+    # `ln 2` is computed here, not read from the cache; see above.
+    var ln_two = _ln2_computed(scale + 8)
+    total -= (ln_two.significand * BigInt(log_n)) >> -(scale + ln_two.exponent)
+
+    var table = bernoulli_table(terms_of_the_series(Float64(log_n), scale))
+    var k = 1
+    while True:
+        if k > table[].count():
+            table = bernoulli_table(k + 8)
+        var shift = scale - 2 * k * log_n
+        var numerator = table[].numerator[k - 1].copy()
+        if shift >= 0:
+            numerator = numerator << shift
+        else:
+            numerator = numerator >> -shift
+        var term = numerator.truncate_divide(
+            table[].denominator[k - 1] * BigInt(2 * k)
+        )
+        if term.is_zero():
+            break
+        if k % 2 == 1:
+            total += term
+        else:
+            total -= term
+        k += 1
+    return BigFloat.from_rounded_parts(total, -scale, width, False)
+
+
 def _e_computed(width: Int) raises -> BigFloat:
     """Euler's number to `width` bits, as the sum of the reciprocal factorials.
 
@@ -365,7 +466,7 @@ floor and a doubling it would recompute the constant at every step.
 
 
 struct _ConstantCache(Movable):
-    """The four constants, each held at a wide width and at a narrow one.
+    """The constants, each held at a wide width and at a narrow one.
 
     A value held at `w` bits answers any request for `w` or fewer: truncating
     it costs less than a unit in the last place of the narrower width, and a
@@ -381,10 +482,8 @@ struct _ConstantCache(Movable):
     var busy: Atomic[Int64]
     """Nought when no thread is inside the cache."""
     var value: List[BigFloat]
-    """Pi, the logarithm of two, the number, and the logarithm of ten.
-
-    The logarithm of ten sits last rather than beside the logarithm of two,
-    so that the three slots that were here before keep the indices they had.
+    """Pi, the logarithm of two, the number, the logarithm of ten, the
+    logarithm of `2 pi`, and Euler's constant.
 
     Empty until the first constant is stored, because building a `BigFloat`
     to hold a place can raise and the global's factory cannot.
@@ -392,7 +491,7 @@ struct _ConstantCache(Movable):
     var width: List[Int]
     """What each was computed at; nought for one never computed."""
     var narrow: List[BigFloat]
-    """The same four, cut down for the narrow requests.
+    """The same constants, cut down for the narrow requests.
 
     Empty alongside `value`, and a slot whose `narrow_width` is nought holds
     a placeholder that is never read.
@@ -404,9 +503,9 @@ struct _ConstantCache(Movable):
         """An empty cache."""
         self.busy = Atomic[Int64](0)
         self.value = List[BigFloat]()
-        self.width = [0, 0, 0, 0]
+        self.width = [0, 0, 0, 0, 0, 0]
         self.narrow = List[BigFloat]()
-        self.narrow_width = [0, 0, 0, 0]
+        self.narrow_width = [0, 0, 0, 0, 0, 0]
 
 
 def _make_constant_cache() -> _ConstantCache:
@@ -435,11 +534,12 @@ which documents itself as unsafe to use from two threads at once.
 
 
 def _computed(which: Int, width: Int) raises -> BigFloat:
-    """One of the four constants, computed rather than remembered.
+    """One of the constants, computed rather than remembered.
 
     Args:
         which: Nought for pi, one for the logarithm of two, two for the
-            number, three for the logarithm of ten.
+            number, three for the logarithm of ten, four for the logarithm of
+            `2 pi`, five for Euler's constant.
         width: The bits wanted.
 
     Returns:
@@ -454,7 +554,11 @@ def _computed(which: Int, width: Int) raises -> BigFloat:
         return _ln2_computed(width)
     if which == 2:
         return _e_computed(width)
-    return _ln10_computed(width)
+    if which == 3:
+        return _ln10_computed(width)
+    if which == 4:
+        return _ln_two_pi_computed(width)
+    return _euler_gamma_computed(width)
 
 
 def _truncated(value: BigFloat, width: Int) raises -> BigFloat:
@@ -503,11 +607,12 @@ def _narrow_target(width: Int) -> Int:
 
 
 def _cached(which: Int, width: Int) raises -> BigFloat:
-    """One of the four constants, from the cache where the cache has it.
+    """One of the constants, from the cache where the cache has it.
 
     Args:
         which: Nought for pi, one for the logarithm of two, two for the
-            number, three for the logarithm of ten.
+            number, three for the logarithm of ten, four for the logarithm of
+            `2 pi`, five for Euler's constant.
         width: The bits wanted.
 
     Returns:
@@ -544,7 +649,7 @@ def _cached(which: Int, width: Int) raises -> BigFloat:
             target = cache[].width[which] * 2
         var fresh = _computed(which, target)
         if len(cache[].value) == 0:
-            # The four slots are filled on the first store, since the cache
+            # The slots are all filled on the first store, since the cache
             # cannot build a placeholder without a precision to build it at.
             var placeholder = _truncated(fresh, _CACHE_FLOOR)
             for _ in range(len(cache[].width)):
@@ -622,6 +727,36 @@ def _e_kernel(width: Int) raises -> BigFloat:
         Error: Propagated from the arithmetic.
     """
     return _cached(2, width)
+
+
+def ln_two_pi_at_width(width: Int) raises -> BigFloat:
+    """The natural logarithm of `2 pi` to `width` bits, from the cache.
+
+    Args:
+        width: The bits wanted.
+
+    Returns:
+        The value, within `_CONSTANT_SLACK` units of the last place.
+
+    Raises:
+        Error: Propagated from the arithmetic.
+    """
+    return _cached(4, width)
+
+
+def euler_gamma_at_width(width: Int) raises -> BigFloat:
+    """Euler's constant, 0.5772..., to `width` bits, from the cache.
+
+    Args:
+        width: The bits wanted.
+
+    Returns:
+        The value, within `_CONSTANT_SLACK` units of the last place.
+
+    Raises:
+        Error: Propagated from the arithmetic.
+    """
+    return _cached(5, width)
 
 
 def pi(

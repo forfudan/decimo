@@ -48,6 +48,7 @@ from decimo.bigfloat.conversion import (
     to_rounded_bigdecimal,
 )
 import decimo.bigfloat.exponential as bigfloat_exponential
+import decimo.bigfloat.gamma as bigfloat_gamma
 import decimo.bigfloat.hyperbolic as bigfloat_hyperbolic
 import decimo.bigfloat.ieee as bigfloat_ieee
 import decimo.bigfloat.power as bigfloat_power
@@ -1696,6 +1697,70 @@ struct BigFloat(
             Error: Propagated from the arithmetic.
         """
         return bigfloat_hyperbolic.arctanh(self, precision, rounding_mode)
+
+    def gamma(self) raises -> Self:
+        """Returns the gamma function of this value, correctly rounded.
+
+        Returns:
+            The value at this value's own precision, rounded half to even.
+
+        Raises:
+            Error: Propagated from the arithmetic.
+        """
+        return bigfloat_gamma.gamma(self, self.precision)
+
+    def gamma(
+        self,
+        precision: Int,
+        rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
+    ) raises -> Self:
+        """Returns the gamma function of this value, correctly rounded.
+
+        Args:
+            precision: How many bits the result keeps. Must be positive.
+            rounding_mode: Which way to round.
+
+        Returns:
+            What `gamma.gamma()` returns for the same arguments.
+
+        Raises:
+            ValueError: If `precision` is not positive.
+            OverflowError: If the result is too large or too small to
+                represent.
+            Error: Propagated from the arithmetic.
+        """
+        return bigfloat_gamma.gamma(self, precision, rounding_mode)
+
+    def lgamma(self) raises -> Self:
+        """Returns the logarithm of `|gamma(x)|` for this value, correctly rounded.
+
+        Returns:
+            The value at this value's own precision, rounded half to even.
+
+        Raises:
+            Error: Propagated from the arithmetic.
+        """
+        return bigfloat_gamma.lgamma(self, self.precision)
+
+    def lgamma(
+        self,
+        precision: Int,
+        rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
+    ) raises -> Self:
+        """Returns the logarithm of `|gamma(x)|` for this value, correctly rounded.
+
+        Args:
+            precision: How many bits the result keeps. Must be positive.
+            rounding_mode: Which way to round.
+
+        Returns:
+            What `gamma.lgamma()` returns for the same arguments.
+
+        Raises:
+            ValueError: If `precision` is not positive.
+            Error: Propagated from the arithmetic.
+        """
+        return bigfloat_gamma.lgamma(self, precision, rounding_mode)
 
     # ===------------------------------------------------------------------=== #
     # The exponentials and the logarithms

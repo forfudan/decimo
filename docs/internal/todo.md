@@ -2,7 +2,7 @@
 
 Decided work only, one item each with the reason. Measurements and settled questions are in `notes.md`; designs for larger work are in `plans/`; finished plans are in `archived/`. Updated at each release.
 
-Last updated 2026-12-18.
+Last updated 2026-12-27.
 
 ## Order of work
 
@@ -45,7 +45,8 @@ Work goes down this list. A release follows Mojo's release, not this list: when 
 The order and the reasons are in `plans/math_functions.md`.
 
 - **`BigComplex`** over two `BigDecimal`s. Gamma and zeta matter mostly off the real line, so it comes first. The type and the elementary functions are done. Design in `plans/big_complex.md`.
-- **Special functions:** `gamma`, `lgamma`, `erf`, `erfc`, `beta`, `digamma`, `zeta`.
+- **Special functions:** `digamma`, `beta`, `erf`, `erfc`, `zeta`. `gamma` and `lgamma` are done for real arguments.
+- **The special functions over `BigComplex`**, `gamma` first.
 - **Numerics:** `findroot`, tanh-sinh quadrature.
 
 ## Rational

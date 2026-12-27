@@ -1189,6 +1189,34 @@ print(Decimal(30).factorial())                # 26525285981219105863630848000000
 print(Decimal(1000).factorial(precision=20))  # 4.0238726007709377354E+2567
 ```
 
+#### Gamma function <!-- omit from toc -->
+
+*To be in v0.18.0:* <!-- [forthcoming] --> `gamma()` and `lgamma()`.
+
+`gamma()` extends the factorial beyond the integers. For a positive integer
+`gamma(n)` is `(n - 1)!`, so the factorial of any `x` is `(x + 1).gamma()`:
+
+```mojo
+print(Decimal("0.5").gamma())   # 1.772453850905516027298167483
+print(Decimal("3.5").gamma())   # 3.323350970447842551184064031
+print(Decimal("-1.5").gamma())  # 2.363271801207354703064223311
+print(Decimal(6).gamma())       # 120
+```
+
+`lgamma()` is the natural logarithm of `abs(gamma(x))`. Use it when `gamma(x)`
+would be too large, for example in a ratio of two large factorials:
+
+```mojo
+print(Decimal("0.5").lgamma())    # 0.5723649429247000870717136757
+print(Decimal("1E+100").lgamma())  # 2.292585092994045684017991455E+102
+```
+
+Both are correctly rounded in every rounding mode. Zero and the negative
+integers raise `ValueError`, because `gamma()` has no value there. Above about
+`1.38E+17` the result of `gamma()` passes the
+[largest exponent](#appendix-e--limits-and-overflow) and raises
+`OverflowError`.
+
 <!-- mdbook: page file="decimal/exp-and-log.md" -->
 ### Exponential and Logarithmic (Decimal)
 
@@ -1644,6 +1672,7 @@ more bits. This is why the last bit can be trusted.
 | `arctan2`                               | `decimo.bigfloat.trigonometric` |
 | `sinh`, `cosh`, `tanh`                  | `decimo.bigfloat.hyperbolic`    |
 | `arcsinh`, `arccosh`, `arctanh`         | `decimo.bigfloat.hyperbolic`    |
+| `gamma`, `lgamma`                       | `decimo.bigfloat.gamma`         |
 | `pi`, `ln2`, `ln10`, `e`                | `decimo.bigfloat.constants`     |
 | `fma`, `remainder`, `fmod`              | `decimo.bigfloat.ieee`          |
 
@@ -1655,6 +1684,10 @@ precision.
 `cot` and `csc` have a pole at zero and return an infinity of the zero's
 sign, the way a float does; `Decimal` raises there instead, having no
 infinity to return.
+
+*To be in v0.18.0:* <!-- [forthcoming] --> `gamma` and `lgamma`. At zero
+`gamma` returns an infinity of the zero's sign, and at a negative integer a
+NaN. `lgamma` is `ln(abs(gamma(x)))`, and is a positive infinity at both.
 
 ```mojo
 from decimo.bigfloat.constants import pi
@@ -3285,6 +3318,7 @@ take a `rounding_mode`, half to even by default.
 | `sinh`, `cosh`, `tanh`          | `x.sinh(precision=28)`              | Hyperbolic functions           |
 | `arcsinh`, `arccosh`, `arctanh` | `x.arcsinh(precision=28)`           | Their inverses                 |
 | `factorial`                     | `x.factorial(precision=0)`          | Exact unless a precision given |
+| `gamma`, `lgamma`               | `x.gamma(precision=28)`             | Gamma, and `ln(abs(gamma(x)))` |
 | `pi`, `e`                       | `Decimal.pi(precision)`             | The constants                  |
 
 #### Rational <!-- omit from toc -->
@@ -3449,6 +3483,7 @@ For a function, the limit on the result is also one on the argument:
 | `Decimal(10) ** n`           | Up to `n = 2305843009213693951`                     |
 | `x.exp()`, `x` above zero    | Up to about `x = 5.3094E+18`, which is `M × ln(10)` |
 | `x.exp()`, `x` below zero    | Down to `x = -5309399739799983562`                  |
+| `x.gamma()`                  | Up to about `x = 1.38E+17`                          |
 
 #### `BigFloat` <!-- omit from toc -->
 
