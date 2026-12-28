@@ -1,6 +1,6 @@
 [workspace]
 authors = ["ZHU Yuhao (朱宇浩) <dr.yuhao.zhu@outlook.com>"]
-channels = ["https://conda.modular.com/max", "https://repo.prefix.dev/modular-community", "conda-forge"]
+channels = ["https://conda.modular.com/max", "https://forge.mojolang.org", "conda-forge"]
 description = "An arbitrary-precision arithmetic library for Mojo, written in pure Mojo, with a Pythonic interface. It provides big integer, decimal, binary floating-point, rational, and complex number types, plus a 128-bit fixed-size decimal type."
 license = "Apache-2.0"
 name = "decimo"

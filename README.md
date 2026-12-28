@@ -11,7 +11,7 @@ The same library is packaged for Python as a near drop-in for the standard libra
 [![License](https://img.shields.io/github/license/forfudan/decimo)](https://github.com/forfudan/decimo/blob/main/LICENSE)
 [![Manual](https://img.shields.io/badge/user%20manual-decimo.mojo--lang.com-green)](https://decimo.mojo-lang.com)
 
-[![pixi](https://img.shields.io/badge/pixi%20add-decimo-purple)](https://prefix.dev/channels/modular-community/packages/decimo)
+[![pixi](https://img.shields.io/badge/pixi%20add-decimo-purple)](https://prefix.dev/channels/mojo-forge/packages/decimo)
 [![PyPI](https://img.shields.io/badge/pip%20install-decimo-blue)](https://pypi.org/project/decimo/)
 [![Homebrew](https://img.shields.io/badge/brew%20install-forfudan%2Ftap%2Fdecimo-orange)](https://github.com/forfudan/homebrew-tap)
 
@@ -126,12 +126,12 @@ general-purpose structured data parsing with a clean, simple API.
 
 ### Install Decimo library for Mojo projects
 
-Decimo is available in the modular-community
-`https://repo.prefix.dev/modular-community` package repository. To access this
-repository, add it to your `channels` list in your `pixi.toml` file:
+Decimo is available on [Mojo Forge](https://forge.mojolang.org), the package
+channel for Mojo. To use it, add it to the `channels` list in your `pixi.toml`
+file:
 
 ```toml
-channels = ["https://conda.modular.com/max", "https://repo.prefix.dev/modular-community", "conda-forge"]
+channels = ["https://conda.modular.com/max", "https://forge.mojolang.org", "conda-forge"]
 ```
 
 Then, you can install Decimo using any of these methods:
@@ -150,6 +150,9 @@ Then, you can install Decimo using any of these methods:
 1. For the latest development version in the `main` branch, clone
    [this GitHub repository](https://github.com/forfudan/decimo) and build the
    package locally using the command `pixi run package`.
+
+Versions before v0.17.0 are only in the older modular-community channel,
+`https://repo.prefix.dev/modular-community`.
 
 ---
 
