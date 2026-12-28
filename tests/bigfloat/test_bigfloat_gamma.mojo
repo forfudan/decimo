@@ -215,6 +215,11 @@ def test_digamma_against_the_table() raises:
         _Row(1000000007, 1, 7, 53, 5833080770655010, -48, True),
         _Row(1152921504606846976, 0, 0, 53, 5853107595155024, -47, False),
         _Row(-100, 1, 1, 62, 2654702271777761697, -59, False),
+        _Row(0, 1, 20, 53, -4503602106486161, -32, True),
+        _Row(0, 1, 35, 53, -4503599627446152, -17, True),
+        _Row(0, -1, 35, 53, 9007199254589678, -18, False),
+        _Row(0, 1, 100000, 53, -4503599627370496, 99948, False),
+        _Row(0, -1, 100000, 53, 9007199254740991, 99947, True),
     ]
     for row in rows:
         for mode in _modes():
@@ -262,6 +267,31 @@ def test_digamma_next_to_its_zeros() raises:
             _assert_within(value, digamma(x, 900), 99, 1, "digamma at a zero")
 
 
+def test_long_arguments_next_to_a_zero() raises:
+    """A few bits of a result that is as small as the argument is long."""
+    for start in ["1.4616321449683623", "-2.4570247382208006"]:
+        var log = start.startswith("-")
+        # The secant method, until the value is below `2^-6300`.
+        var a = BigFloat(start, 6400)
+        var b = a + BigFloat("1e-16", 6400)
+        var at_a = a.lgamma() if log else a.digamma()
+        var at_b = b.lgamma() if log else b.digamma()
+        while at_b.logb() > BigInt(-6300):
+            var next = b - at_b * (b - a) / (at_b - at_a)
+            a = b.copy()
+            at_a = at_b.copy()
+            b = next.copy()
+            at_b = b.lgamma() if log else b.digamma()
+        var x = BigFloat.from_rounded_parts(
+            b.significand, b.exponent, 6000, b.sign
+        )
+        var more = lgamma(x, 200) if log else digamma(x, 200)
+        assert_true(more.logb() < BigInt(-5980))
+        for width in [1, 24, 53]:
+            var few = lgamma(x, width) if log else digamma(x, width)
+            _assert_within(few, more, width, 1, "next to the zero at " + start)
+
+
 def test_digamma_special_values() raises:
     """Zeros, poles, infinities and a NaN."""
     var zero = BigFloat.zero(20)
@@ -281,6 +311,13 @@ def test_digamma_special_values() raises:
         digamma(BigFloat.power_of_two(Int.min + 1), 53)
         == -BigFloat.power_of_two(Int.max)
     )
+    # Its leading bit is above `Int.max`.
+    huge = BigFloat(
+        significand=BigInt(3), exponent=Int.max, precision=2, sign=False
+    )
+    assert_true(digamma(huge, 53) == ln(huge, 53))
+    with testing.assert_raises(contains="OverflowError"):
+        _ = lgamma(huge, 53)
 
 
 def test_gamma_of_an_integer_is_a_factorial() raises:

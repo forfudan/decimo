@@ -35,11 +35,12 @@ Two series do all the work.
   last bit once `x^2` is above `ln 2` times the bits wanted.
 
 In between, `erfc(x)` is `1 - erf(x)` with as many more bits as the
-subtraction loses, which is known in advance: about `x^2 / ln 2`.
+subtraction loses, which is known in advance: about `x^2 / ln 2`. The other way
+round, `erf(x)` close to 1 is `1 - erfc(x)` with that many fewer bits.
 
-`erf` comes close to 1 and -1, and `erfc` to 0, 1 and 2, without reaching them.
-Where the difference is below a guard unit, only its side matters, and the
-functions answer directly.
+Except at zero, `erf` comes close to 1 and -1, and `erfc` to 0, 1 and 2, without
+reaching them. Where the difference is below a guard unit, only its side
+matters, and the functions answer directly.
 """
 
 from std.bit import bit_width
@@ -186,8 +187,8 @@ def _sum_of_odd_factorials(square: BigFloat, working: Int) raises -> BigFloat:
     This is Smith's method. A sum is multiplied by `t^i` at the end, and its
     error with it, so the scale carries the bits of `t^m`.
     """
-    # A `t` above one makes the terms grow at first, and there are about four
-    # of them for each bit at most.
+    # A `t` above one makes the terms grow at first, and there can then be a
+    # few of them for each bit. The count only decides the size of a block.
     var leading = (leading_bit_position(square) + BigInt(2)).to_int()
     var terms = working if leading >= 0 else working // -leading + 1
     var block = 1
@@ -315,9 +316,19 @@ def erf_at_width(x: BigFloat, width: Int) raises -> BigFloat:
     if _is_past(x, width):
         result = BigFloat.from_int(1, width)
     else:
-        result = _erf_near_zero(
-            abs(x), width + Int(bit_width(UInt(width))) + 16
-        )
+        var magnitude = abs(x)
+        var working = width + Int(bit_width(UInt(width))) + 16
+        # `erfc(x)` is below `e^(-x^2)`, so only this many of its bits reach
+        # into the result. The count of decay may be five too large.
+        var needed = working - _bits_of_decay(x) + 5
+        if _is_past(x, _scale_far_out(needed)):
+            result = bigfloat_arithmetics.subtract(
+                BigFloat.from_int(1, 1),
+                _erfc_far_out(magnitude, needed),
+                working,
+            )
+        else:
+            result = _erf_near_zero(magnitude, working)
     return BigFloat.from_rounded_parts(
         result.significand, result.exponent, width, x.sign
     )
@@ -380,6 +391,8 @@ def erf(
 
     Raises:
         ValueError: If `precision` is not positive.
+        OverflowError: If `x` is too close to the smallest exponent to work
+            with.
         Error: Propagated from the arithmetic.
 
     Notes:

@@ -145,10 +145,10 @@ def _stirling_sum[
     the terms are small. It is kept as a significand and an exponent
     instead, and its significand is cut to the bits its term still needs.
     """
-    var leading = z.exponent + z.precision - 1
-    if leading > scale:
+    if leading_bit_position(z) > BigInt(scale):
         # The first term is `1/(12 z)`, or less, and below one unit.
         return BigInt.zero()
+    var leading = z.exponent + z.precision - 1
 
     # `1/z` and `1/z^2` as `value * 2^-places`.
     var bits = scale + Int(bit_width(UInt(scale))) + 8
@@ -425,7 +425,7 @@ def _sum_of_reciprocals(
         working: The bits to work in.
 
     Returns:
-        The sum, off by about one unit for each doubling of `steps`.
+        The sum, off by about one unit for each term at most.
 
     Raises:
         Error: Propagated from the arithmetic.
@@ -777,7 +777,7 @@ def lgamma_at_width(x: BigFloat, width: Int) raises -> BigFloat:
         var parts = _parts_of_lgamma(x, working)
         var value = bigfloat_arithmetics.add(parts[0], parts[1], working)
         if value.is_zero():
-            extra = 2 * extra + working
+            extra += working
             continue
         var largest = leading_bit_position(parts[2])
         var lost = (largest - leading_bit_position(value)).to_int()
@@ -786,7 +786,12 @@ def lgamma_at_width(x: BigFloat, width: Int) raises -> BigFloat:
             return BigFloat.from_rounded_parts(
                 value.significand, value.exponent, width, value.sign
             )
-        extra = lost
+        if lost + margin >= working:
+            # Only rounding errors are left, and they do not tell how much was
+            # lost. Doubling gets there in a few passes.
+            extra += working
+        else:
+            extra = lost
     raise Error("lgamma() is too close to zero here for its digits to be found")
 
 
@@ -862,7 +867,7 @@ def digamma_at_width(x: BigFloat, width: Int) raises -> BigFloat:
         var working = width + margin + extra
         var parts = _digamma_and_largest(x, working)
         if parts[0].is_zero():
-            extra = 2 * extra + working
+            extra += working
             continue
         var lost = (parts[1] - leading_bit_position(parts[0])).to_int()
         # The width of the count of steps is in the margin already.
@@ -870,7 +875,12 @@ def digamma_at_width(x: BigFloat, width: Int) raises -> BigFloat:
             return BigFloat.from_rounded_parts(
                 parts[0].significand, parts[0].exponent, width, parts[0].sign
             )
-        extra = lost
+        if lost + margin >= working:
+            # Only rounding errors are left, and they do not tell how much was
+            # lost. Doubling gets there in a few passes.
+            extra += working
+        else:
+            extra = lost
     raise Error(
         "digamma() is too close to zero here for its digits to be found"
     )

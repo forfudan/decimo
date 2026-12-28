@@ -941,8 +941,8 @@ print("[PASS] exp, ln and log10 decide their rounding under every mode")
 # --- The twenty-one functions `decimal` does not have ------------------------
 #
 # `decimal` stops at `sqrt`, `exp`, `ln` and `log10`, so there is nothing to
-# compare against directly. Two references instead. `math` answers all of
-# them at float precision, which settles the shape and the quadrant. And for
+# compare against directly. Two references instead. `math` answers all but
+# `digamma` at float precision, which settles the shape and the quadrant. And for
 # the nine that an identity reaches, `decimal`'s own `exp`, `ln` and `sqrt`
 # give a reference at full precision -- computed here, never typed in.
 

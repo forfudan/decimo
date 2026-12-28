@@ -2525,7 +2525,6 @@ struct BigDecimal(
 
         Raises:
             ValueError: If `self` is zero or a negative integer.
-            OverflowError: If the result is too large to represent.
             Error: If the underlying computation fails.
         """
         return bigdecimal_special.digamma_rounded(
@@ -2551,6 +2550,8 @@ struct BigDecimal(
             The error function of this value.
 
         Raises:
+            OverflowError: If `self` is too close to the smallest exponent to
+                work with.
             Error: If the underlying computation fails.
         """
         return bigdecimal_special.erf_rounded(self, precision, rounding_mode)

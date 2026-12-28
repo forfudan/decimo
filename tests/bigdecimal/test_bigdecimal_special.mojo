@@ -5,6 +5,8 @@
 from std import testing
 
 from decimo.bigdecimal.bigdecimal import BigDecimal
+from decimo.bigfloat.bigfloat import BigFloat
+from decimo.bigint.bigint import BigInt
 from decimo.rounding_mode import RoundingMode
 
 
@@ -322,6 +324,13 @@ def test_lgamma_against_the_table() raises:
             "-3.169075606028381801839358416E-42",
             False,
         ),
+        _Row(
+            "-12345678901234567890.0000000000000000000000000000000000000000000000000000000000003",
+            28,
+            "-530368362994617042049.8447413",
+            "-530368362994617042049.8447414",
+            False,
+        ),
     ]
     for row in rows:
         for mode in _modes():
@@ -452,6 +461,20 @@ def test_digamma_against_the_table() raises:
             28,
             "3.333333333333333333333333333E+60",
             "3.333333333333333333333333334E+60",
+            False,
+        ),
+        _Row(
+            "-0.99999999999999999999",
+            28,
+            "-99999999999999999999.57721566",
+            "-99999999999999999999.57721567",
+            False,
+        ),
+        _Row(
+            "-0.99999999999999999999999999999999999999997",
+            28,
+            "-3.333333333333333333333333333E+40",
+            "-3.333333333333333333333333334E+40",
             False,
         ),
     ]
@@ -621,6 +644,13 @@ def test_erfc_against_the_table() raises:
             "1.89696105996627650926827825971341543493690756392918618346284E-697",
             False,
         ),
+        _Row(
+            "1E-28",
+            28,
+            "0.9999999999999999999999999998",
+            "0.9999999999999999999999999999",
+            True,
+        ),
     ]
     for row in rows:
         for mode in _modes():
@@ -639,6 +669,32 @@ def test_lgamma_far_below_zero() raises:
         String(x.lgamma(60)),
         "-11412925464970228420089957273421821038005507443143979.7836299",
     )
+
+
+def test_long_arguments_next_to_a_zero() raises:
+    """Test few digits of a result that is as small as the argument is long."""
+    for start in ["1.4616321449683623", "-2.4570247382208006"]:
+        var log = start.startswith("-")
+        # The secant method, until the value is below `2^-8700`.
+        var a = BigFloat(start, 8800)
+        var b = a + BigFloat("1e-16", 8800)
+        var at_a = a.lgamma() if log else a.digamma()
+        var at_b = b.lgamma() if log else b.digamma()
+        while at_b.logb() > BigInt(-8700):
+            var next = b - at_b * (b - a) / (at_b - at_a)
+            a = b.copy()
+            at_a = at_b.copy()
+            b = next.copy()
+            at_b = b.lgamma() if log else b.digamma()
+        var x = b.to_bigdecimal_rounded(2600)
+        for precision in [1, 5]:
+            var few = x.lgamma(precision) if log else x.digamma(precision)
+            var more = x.lgamma(30) if log else x.digamma(30)
+            testing.assert_true(more.adjusted() < -2590)
+            testing.assert_true(
+                few == more.round_to_precision(precision),
+                "next to the zero at " + start,
+            )
 
 
 def test_erf_out_of_range() raises:

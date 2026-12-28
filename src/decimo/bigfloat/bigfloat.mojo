@@ -1803,6 +1803,8 @@ struct BigFloat(
             The value at this value's own precision, rounded half to even.
 
         Raises:
+            OverflowError: If this value is too close to the smallest exponent
+                to work with.
             Error: Propagated from the arithmetic.
         """
         return bigfloat_erf.erf(self, self.precision)
@@ -1823,6 +1825,8 @@ struct BigFloat(
 
         Raises:
             ValueError: If `precision` is not positive.
+            OverflowError: If this value is too close to the smallest exponent
+                to work with.
             Error: Propagated from the arithmetic.
         """
         return bigfloat_erf.erf(self, precision, rounding_mode)

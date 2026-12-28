@@ -20,7 +20,7 @@ Tests `erf()` and `erfc()` of `BigFloat`.
 
 The two tables of results come from mpmath at 6000 bits, rounded in exact
 integers. They hold ordinary arguments, and the ones a deciding loop cannot
-settle, where the result is next to 0, 1, 2 or -1.
+settle, where the result is next to 1, 2 or -1.
 
 The other tests need no reference: the two functions against each other, and
 each kernel against itself at a larger width.
@@ -143,6 +143,8 @@ def test_erf_against_the_table() raises:
         _Row(12, 0, 0, 53, 9007199254740991, -53, True),
         _Row(-30, 0, 0, 53, -9007199254740991, -53, True),
         _Row(0, 5, 20, 62, 3252331517712298065, -79, False),
+        _Row(6, 0, 0, 62, 4611686018427387804, -62, True),
+        _Row(-5, -1, 1, 53, -9007199254740925, -53, True),
     ]
     for row in rows:
         for mode in _modes():
@@ -169,6 +171,12 @@ def test_erfc_against_the_table() raises:
         _Row(-3, 0, 0, 11, 2047, -10, True),
         _Row(30, 0, 0, 62, 4130505763407024401, -1366, False),
         _Row(0, 3, 56, 53, 9007199254740991, -53, True),
+        _Row(0, 1, 46, 53, 9007199254740847, -53, True),
+        _Row(0, -1, 46, 53, 4503599627370568, -52, False),
+        _Row(2000000001, 0, 0, 11, 1831, -5770780169326633837, False),
+        _Row(0, 1, 100000, 53, 9007199254740991, -53, True),
+        _Row(0, -1, 100000, 53, 4503599627370496, -52, False),
+        _Row(-1099511627776, 0, 0, 53, 9007199254740991, -52, True),
     ]
     for row in rows:
         for mode in _modes():

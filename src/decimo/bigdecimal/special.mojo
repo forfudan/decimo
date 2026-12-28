@@ -512,7 +512,12 @@ def _lgamma_in_binary(x: BigDecimal, precision: Int) raises -> BigDecimal:
             return answer.to_bigdecimal_rounded(
                 precision, RoundingMode.ROUND_HALF_EVEN
             )
-        extra = needed
+        if needed >= extra + target:
+            # The argument is still the zero itself, as far as its bits go, and
+            # the answer does not tell how close it is.
+            extra += needed
+        else:
+            extra = needed
     raise Error("lgamma() is too close to zero here for its digits to be found")
 
 
@@ -583,7 +588,11 @@ def _digamma_in_binary(x: BigDecimal, precision: Int) raises -> BigDecimal:
             return answer.to_bigdecimal_rounded(
                 precision, RoundingMode.ROUND_HALF_EVEN
             )
-        extra = needed.to_int()
+        if needed >= BigInt(extra + target):
+            # As in `_lgamma_in_binary()`.
+            extra += needed.to_int()
+        else:
+            extra = needed.to_int()
     raise Error(
         "digamma() is too close to zero here for its digits to be found"
     )
@@ -648,7 +657,6 @@ def digamma_rounded(
 
     Raises:
         ValueError: If `x` is zero or a negative integer.
-        OverflowError: If the result is too large to represent.
         Error: Propagated from the arithmetic.
     """
     _check_gamma_domain(x, "digamma()")
@@ -766,6 +774,8 @@ def erf_rounded(
         The correctly rounded value.
 
     Raises:
+        OverflowError: If `x` is too close to the smallest exponent to work
+            with.
         Error: Propagated from the arithmetic.
     """
     if x.is_zero():

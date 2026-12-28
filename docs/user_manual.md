@@ -3292,7 +3292,9 @@ The free functions and their modules are listed in
 | `a.arcsin()`, `a.arccos()`, `a.arctan()`    | The same                                     |
 | `a.sinh()`, `a.cosh()`, `a.tanh()`          | The same                                     |
 | `a.arcsinh()`, `a.arccosh()`, `a.arctanh()` | The same                                     |
-| `a.exp(p)`, `a.exp(p, mode)`                | `sqrt`, and `exp` to `arctanh`, at `p` bits  |
+| `a.gamma()`, `a.lgamma()`, `a.digamma()`    | The same                                     |
+| `a.erf()`, `a.erfc()`                       | The same                                     |
+| `a.exp(p)`, `a.exp(p, mode)`                | `sqrt`, and `exp` to `erfc`, at `p` bits     |
 | `BigFloat.zero()`, `BigFloat.one()`         | At 53 bits                                   |
 | `a.to_bigdecimal()`                         | The exact decimal expansion                  |
 | `a.to_bigdecimal_rounded(n)`                | `n` significant digits                       |
