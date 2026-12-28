@@ -1123,40 +1123,246 @@ def PyInit__decimo() abi("C") -> PythonObject:
             # Methods with an optional argument. `def_py_method` would put
             # them on `METH_VARARGS`, which packs a tuple for every call --
             # measured at 44 ns, most of what `quantize` costs.
-            .def_py_c_method[static_method=False](method_quantize, "quantize")
-            .def_py_c_method[static_method=False](method_sqrt, "sqrt")
-            .def_py_c_method[static_method=False](method_exp, "exp")
-            .def_py_c_method[static_method=False](method_ln, "ln")
-            .def_py_c_method[static_method=False](method_log10, "log10")
+            #
+            # Each needs its docstring. Without one, the binding gives CPython
+            # a bad pointer, and reading `__doc__` crashes the interpreter.
+            # The first line is what `inspect.signature` shows.
+            .def_py_c_method[static_method=False](
+                method_quantize,
+                "quantize",
+                (
+                    "quantize($self, /, exp, rounding=None,"
+                    " context=None)\n--\n\nThe value rounded to the exponent of"
+                    " `exp`."
+                ),
+            )
+            .def_py_c_method[static_method=False](
+                method_sqrt,
+                "sqrt",
+                (
+                    "sqrt($self, /, context=None, rounding=None)\n--\n\nThe"
+                    " square root."
+                ),
+            )
+            .def_py_c_method[static_method=False](
+                method_exp,
+                "exp",
+                (
+                    "exp($self, /, context=None, rounding=None)\n--\n\n`e` to"
+                    " the power of the value."
+                ),
+            )
+            .def_py_c_method[static_method=False](
+                method_ln,
+                "ln",
+                (
+                    "ln($self, /, context=None, rounding=None)\n--\n\nThe"
+                    " natural logarithm."
+                ),
+            )
+            .def_py_c_method[static_method=False](
+                method_log10,
+                "log10",
+                (
+                    "log10($self, /, context=None, rounding=None)\n--\n\nThe"
+                    " logarithm to base 10."
+                ),
+            )
             # --- the mathematics `decimal` does not have ----------------
-            .def_py_c_method[static_method=False](method_sin, "sin")
-            .def_py_c_method[static_method=False](method_cos, "cos")
-            .def_py_c_method[static_method=False](method_tan, "tan")
-            .def_py_c_method[static_method=False](method_arctan, "arctan")
-            .def_py_c_method[static_method=False](method_arcsin, "arcsin")
-            .def_py_c_method[static_method=False](method_arccos, "arccos")
-            .def_py_c_method[static_method=False](method_expm1, "expm1")
-            .def_py_c_method[static_method=False](method_log1p, "log1p")
-            .def_py_c_method[static_method=False](method_sinh, "sinh")
-            .def_py_c_method[static_method=False](method_cosh, "cosh")
-            .def_py_c_method[static_method=False](method_tanh, "tanh")
-            .def_py_c_method[static_method=False](method_arcsinh, "arcsinh")
-            .def_py_c_method[static_method=False](method_arccosh, "arccosh")
-            .def_py_c_method[static_method=False](method_arctanh, "arctanh")
-            .def_py_c_method[static_method=False](method_gamma, "gamma")
-            .def_py_c_method[static_method=False](method_lgamma, "lgamma")
-            .def_py_c_method[static_method=False](method_digamma, "digamma")
-            .def_py_c_method[static_method=False](method_erf, "erf")
-            .def_py_c_method[static_method=False](method_erfc, "erfc")
-            .def_py_c_method[static_method=False](method_arctan2, "arctan2")
-            .def_py_c_method[static_method=False](method_hypot, "hypot")
             .def_py_c_method[static_method=False](
-                method_to_integral, "to_integral_value"
+                method_sin,
+                "sin",
+                (
+                    "sin($self, /, context=None, rounding=None)\n--\n\nThe sine"
+                    " of an angle in radians."
+                ),
             )
             .def_py_c_method[static_method=False](
-                method_to_integral, "to_integral"
+                method_cos,
+                "cos",
+                (
+                    "cos($self, /, context=None, rounding=None)\n--\n\nThe"
+                    " cosine of an angle in radians."
+                ),
             )
-            .def_py_c_method[static_method=False](fastcall_round, "__round__")
+            .def_py_c_method[static_method=False](
+                method_tan,
+                "tan",
+                (
+                    "tan($self, /, context=None, rounding=None)\n--\n\nThe"
+                    " tangent of an angle in radians."
+                ),
+            )
+            .def_py_c_method[static_method=False](
+                method_arctan,
+                "arctan",
+                (
+                    "arctan($self, /, context=None, rounding=None)\n--\n\nThe"
+                    " inverse tangent, in radians."
+                ),
+            )
+            .def_py_c_method[static_method=False](
+                method_arcsin,
+                "arcsin",
+                (
+                    "arcsin($self, /, context=None, rounding=None)\n--\n\nThe"
+                    " inverse sine, in radians."
+                ),
+            )
+            .def_py_c_method[static_method=False](
+                method_arccos,
+                "arccos",
+                (
+                    "arccos($self, /, context=None, rounding=None)\n--\n\nThe"
+                    " inverse cosine, in radians."
+                ),
+            )
+            .def_py_c_method[static_method=False](
+                method_expm1,
+                "expm1",
+                (
+                    "expm1($self, /, context=None,"
+                    " rounding=None)\n--\n\n`exp(x) - 1`, which keeps its"
+                    " digits for a small value."
+                ),
+            )
+            .def_py_c_method[static_method=False](
+                method_log1p,
+                "log1p",
+                (
+                    "log1p($self, /, context=None, rounding=None)\n--\n\n`ln(1"
+                    " + x)`, which keeps its digits for a small value."
+                ),
+            )
+            .def_py_c_method[static_method=False](
+                method_sinh,
+                "sinh",
+                (
+                    "sinh($self, /, context=None, rounding=None)\n--\n\nThe"
+                    " hyperbolic sine."
+                ),
+            )
+            .def_py_c_method[static_method=False](
+                method_cosh,
+                "cosh",
+                (
+                    "cosh($self, /, context=None, rounding=None)\n--\n\nThe"
+                    " hyperbolic cosine."
+                ),
+            )
+            .def_py_c_method[static_method=False](
+                method_tanh,
+                "tanh",
+                (
+                    "tanh($self, /, context=None, rounding=None)\n--\n\nThe"
+                    " hyperbolic tangent."
+                ),
+            )
+            .def_py_c_method[static_method=False](
+                method_arcsinh,
+                "arcsinh",
+                (
+                    "arcsinh($self, /, context=None, rounding=None)\n--\n\nThe"
+                    " inverse hyperbolic sine."
+                ),
+            )
+            .def_py_c_method[static_method=False](
+                method_arccosh,
+                "arccosh",
+                (
+                    "arccosh($self, /, context=None, rounding=None)\n--\n\nThe"
+                    " inverse hyperbolic cosine."
+                ),
+            )
+            .def_py_c_method[static_method=False](
+                method_arctanh,
+                "arctanh",
+                (
+                    "arctanh($self, /, context=None, rounding=None)\n--\n\nThe"
+                    " inverse hyperbolic tangent."
+                ),
+            )
+            .def_py_c_method[static_method=False](
+                method_gamma,
+                "gamma",
+                (
+                    "gamma($self, /, context=None, rounding=None)\n--\n\nThe"
+                    " gamma function."
+                ),
+            )
+            .def_py_c_method[static_method=False](
+                method_lgamma,
+                "lgamma",
+                (
+                    "lgamma($self, /, context=None, rounding=None)\n--\n\nThe"
+                    " natural logarithm of `abs(gamma(x))`."
+                ),
+            )
+            .def_py_c_method[static_method=False](
+                method_digamma,
+                "digamma",
+                (
+                    "digamma($self, /, context=None, rounding=None)\n--\n\nThe"
+                    " digamma function, the derivative of `ln(gamma(x))`."
+                ),
+            )
+            .def_py_c_method[static_method=False](
+                method_erf,
+                "erf",
+                (
+                    "erf($self, /, context=None, rounding=None)\n--\n\nThe"
+                    " error function."
+                ),
+            )
+            .def_py_c_method[static_method=False](
+                method_erfc,
+                "erfc",
+                (
+                    "erfc($self, /, context=None, rounding=None)\n--\n\n`1 -"
+                    " erf(x)`, which keeps its digits for a large value."
+                ),
+            )
+            .def_py_c_method[static_method=False](
+                method_arctan2,
+                "arctan2",
+                (
+                    "arctan2($self, /, other, context=None,"
+                    " rounding=None)\n--\n\nThe angle of the point `(other,"
+                    " self)`, in radians."
+                ),
+            )
+            .def_py_c_method[static_method=False](
+                method_hypot,
+                "hypot",
+                (
+                    "hypot($self, /, other, context=None,"
+                    " rounding=None)\n--\n\n`sqrt(self**2 + other**2)`."
+                ),
+            )
+            .def_py_c_method[static_method=False](
+                method_to_integral,
+                "to_integral_value",
+                (
+                    "to_integral_value($self, /, rounding=None,"
+                    " context=None)\n--\n\nThe value rounded to an integer."
+                ),
+            )
+            .def_py_c_method[static_method=False](
+                method_to_integral,
+                "to_integral",
+                (
+                    "to_integral($self, /, rounding=None,"
+                    " context=None)\n--\n\nThe same as `to_integral_value()`."
+                ),
+            )
+            .def_py_c_method[static_method=False](
+                fastcall_round,
+                "__round__",
+                (
+                    "__round__($self, ndigits=None, /)\n--\n\nThe nearest"
+                    " `int`, or the value rounded to `ndigits` places."
+                ),
+            )
             # --- comparison ---------------------------------------------
             .def_method[bigdecimal_compare]("compare")
             .def_method[bigdecimal_max]("max")
@@ -1201,7 +1407,12 @@ def PyInit__decimo() abi("C") -> PythonObject:
             .def_method[bigdecimal_is_qnan]("is_qnan")
             .def_method[bigdecimal_is_snan]("is_snan")
             .def_py_c_method[static_method=False](
-                method_to_integral, "to_integral_exact"
+                method_to_integral,
+                "to_integral_exact",
+                (
+                    "to_integral_exact($self, /, rounding=None,"
+                    " context=None)\n--\n\nThe same as `to_integral_value()`."
+                ),
             )
         )
         # --- the fixed-width type -----------------------------------
@@ -3061,6 +3272,27 @@ def _no_other_keywords(kwargs: PyObjectPtr, taken: Int) raises:
 
 
 @always_inline
+def _at_most(count: Int, limit: Int) raises:
+    """Refuse more positional arguments than the method has.
+
+    Args:
+        count: How many were given.
+        limit: How many the method takes.
+
+    Raises:
+        Error: If there are too many.
+    """
+    if count > limit:
+        raise Error(
+            "function takes at most "
+            + String(limit)
+            + (" argument (" if limit == 1 else " arguments (")
+            + String(count)
+            + " given)"
+        )
+
+
+@always_inline
 def _fastcall_argument(
     args: Pointer[PyObjectPtr, MutUntrackedOrigin],
     nargs: Py_ssize_t,
@@ -3084,11 +3316,13 @@ def method_quantize(
     try:
         ref cell = state()[]
         ref cpython = Python().cpython()
+        var given = PyObjectPtr()
         var rounding = PyObjectPtr()
         try:
             var count = Int(cpython.PyObject_Length(py_args))
-            if count < 1:
-                raise Error("quantize() takes at least 1 argument (0 given)")
+            _at_most(count, 3)
+            if count > 0:
+                given = cpython.PyTuple_GetItem(py_args, 0)
             if not py_kwargs:
                 # The common call, and the one worth keeping cheap.
                 if count > 1:
@@ -3097,6 +3331,11 @@ def method_quantize(
                 var args = PythonObject(from_borrowed=py_args)
                 var taken = 0
                 var named: PythonObject
+                (named, taken) = _keyword_argument(
+                    args, py_kwargs, 0, "exp", taken
+                )
+                if taken > 0:
+                    given = named._obj_ptr
                 (named, taken) = _keyword_argument(
                     args, py_kwargs, 1, "rounding", taken
                 )
@@ -3107,9 +3346,10 @@ def method_quantize(
                 _no_other_keywords(py_kwargs, taken)
                 if named is not PythonObject(None):
                     rounding = named._obj_ptr
+            if not given:
+                raise Error("quantize() takes at least 1 argument (0 given)")
         except e:
             return _raise_type_error(e)
-        var given = cpython.PyTuple_GetItem(py_args, 0)
 
         # The template is nearly always another decimal, and reading it in
         # place keeps its reference count out of it.
@@ -3151,9 +3391,9 @@ def _method_to_precision[
 ) -> PyObjectPtr:
     """The shared body of `sqrt`, `exp`, `ln` and `log10`.
 
-    Each takes an optional context that we ignore, and each can be handed a
-    value outside its domain, which is a `ValueError` rather than a bare
-    `Exception`.
+    Each takes an optional context that we ignore and an optional rounding, and
+    each can be handed a value outside its domain, which is a `ValueError`
+    rather than a bare `Exception`.
 
     Half to even by default, whatever the context rounding says, which is
     what `decimal` does with these. `rounding=` is decimo's own way to ask
@@ -3162,8 +3402,15 @@ def _method_to_precision[
     """
     try:
         var rounding = PyObjectPtr()
-        if py_kwargs:
-            try:
+        try:
+            ref cpython = Python().cpython()
+            var count = Int(cpython.PyObject_Length(py_args))
+            _at_most(count, 2)
+            if not py_kwargs:
+                # Positionally, `rounding` follows the ignored context.
+                if count > 1:
+                    rounding = cpython.PyTuple_GetItem(py_args, 1)
+            else:
                 var args = PythonObject(from_borrowed=py_args)
                 var taken = 0
                 var named: PythonObject
@@ -3176,19 +3423,20 @@ def _method_to_precision[
                 _no_other_keywords(py_kwargs, taken)
                 if named is not PythonObject(None):
                     rounding = named._obj_ptr
-            except e:
-                return _raise_type_error(e)
+        except e:
+            return _raise_type_error(e)
 
         var mode = RoundingMode.ROUND_HALF_EVEN
         if rounding:
             var named = PythonObject(from_borrowed=rounding)
-            try:
-                _ = _mode_or_none(named)
-            except:
-                return _raise_not_implemented(
-                    "decimo does not implement ROUND_05UP"
-                )
-            mode = rounding_from(named)
+            if named is not PythonObject(None):
+                try:
+                    _ = _mode_or_none(named)
+                except:
+                    return _raise_not_implemented(
+                        "decimo does not implement ROUND_05UP"
+                    )
+                mode = rounding_from(named)
 
         ref cell = state()[]
         var result: BigDecimal
@@ -3638,8 +3886,9 @@ def _method_pair_to_precision[
             var count = Int(cpython.PyObject_Length(py_args))
             if count < 1:
                 raise Error(
-                    String(name) + "() takes exactly 1 argument (0 given)"
+                    String(name) + "() takes at least 1 argument (0 given)"
                 )
+            _at_most(count, 3)
             if not py_kwargs:
                 # Positionally, `rounding` follows the ignored context.
                 if count > 2:
@@ -3739,8 +3988,10 @@ def method_to_integral(
         ref cpython = Python().cpython()
         var rounding = PyObjectPtr()
         try:
+            var count = Int(cpython.PyObject_Length(py_args))
+            _at_most(count, 2)
             if not py_kwargs:
-                if Int(cpython.PyObject_Length(py_args)) > 0:
+                if count > 0:
                     rounding = cpython.PyTuple_GetItem(py_args, 0)
             else:
                 var args = PythonObject(from_borrowed=py_args)
@@ -3795,6 +4046,10 @@ def fastcall_round(
     follows the context rounding, as in `decimal`.
     """
     try:
+        try:
+            _at_most(Int(nargs), 1)
+        except e:
+            return _raise_type_error(e)
         var places = _fastcall_argument(args, nargs, 0)
         if places is PythonObject(None):
             var value = _value_of(py_self)[].round(
