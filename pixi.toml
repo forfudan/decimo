@@ -5,8 +5,36 @@ description = "An arbitrary-precision arithmetic library for Mojo, written in pu
 license = "Apache-2.0"
 name = "decimo"
 platforms = ["osx-arm64", "linux-64", "linux-aarch64"]
+preview = ["pixi-build"] # For the [package] tables below
 readme = "README.md"
 version = "0.17.0"
+
+# The library as a conda package, which `.github/workflows/release_forge.yaml`
+# uploads to Mojo Forge. The package holds the source: a precompiled `.mojoc`
+# loads only in the compiler that built it, while the source serves every
+# platform and every Mojo 1.3.x.
+[package]
+name = "decimo"
+version = { workspace = true }
+description = { workspace = true }
+license = { workspace = true }
+license-file = "LICENSE"
+readme = { workspace = true }
+homepage = "https://github.com/forfudan/decimo"
+repository = "https://github.com/forfudan/decimo"
+documentation = "https://decimo.mojo-lang.com"
+
+[package.build]
+backend = { name = "pixi-build-mojo", version = "0.3.*", channels = ["https://prefix.dev/pixi-build-backends", "conda-forge"] }
+
+[package.build.config.pkg]
+name = "decimo"
+path = "src/decimo"
+format = "source"
+
+# Keep in step with `mojo` in [dependencies].
+[package.run-dependencies]
+mojo-compiler = ">=1.3.0,<1.4.0"
 
 [dependencies]
 # CLI argument parsing for the Decimo calculator. `pixi run buildcli`
