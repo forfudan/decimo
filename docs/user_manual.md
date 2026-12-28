@@ -1199,7 +1199,8 @@ print(Decimal(1000).factorial(precision=20))  # 4.0238726007709377354E+2567
 
 #### Gamma function <!-- omit from toc -->
 
-*To be in v0.18.0:* <!-- [forthcoming] --> `gamma()` and `lgamma()`.
+*To be in v0.18.0:* <!-- [forthcoming] --> `gamma()`, `lgamma()` and
+`digamma()`.
 
 `gamma()` extends the factorial beyond the integers. For a positive integer
 `gamma(n)` is `(n - 1)!`, so the factorial of any `x` is `(x + 1).gamma()`:
@@ -1219,11 +1220,44 @@ print(Decimal("0.5").lgamma())    # 0.5723649429247000870717136757
 print(Decimal("1E+100").lgamma())  # 2.292585092994045684017991455E+102
 ```
 
-Both are correctly rounded in every rounding mode. Zero and the negative
+`digamma()` is the derivative of `lgamma()`. For a positive integer `n` it is
+`1 + 1/2 + ... + 1/(n - 1)` minus Euler's constant:
+
+```mojo
+print(Decimal(1).digamma())      # -0.5772156649015328606065120901
+print(Decimal("0.5").digamma())  # -1.963510026021423479440976333
+```
+
+All three are correctly rounded in every rounding mode. Zero and the negative
 integers raise `ValueError`, because `gamma()` has no value there. Above about
 `1.38E+17` the result of `gamma()` passes the
 [largest exponent](#appendix-e--limits-and-overflow) and raises
 `OverflowError`.
+
+#### Error function <!-- omit from toc -->
+
+*To be in v0.18.0:* <!-- [forthcoming] --> `erf()` and `erfc()`.
+
+`erf()` is the error function. A normally distributed value is within `k`
+standard deviations of the mean with probability `erf(k / sqrt(2))`:
+
+```mojo
+var k = Decimal(2)
+print((k / Decimal(2).sqrt()).erf(10))  # 0.9544997361
+```
+
+`erfc(x)` is `1 - erf(x)`. For a large `x` that difference is tiny, and a
+subtraction would leave few digits of it or none. `erfc()` gets all of them
+right:
+
+```mojo
+var x = Decimal(10)
+print(Decimal(1) - x.erf())  # 0E-27
+print(x.erfc())              # 2.088487583762544757000786295E-45
+```
+
+Both are correctly rounded in every rounding mode. Above about `2.304E+9` the
+result of `erfc()` is too small to represent and raises `OverflowError`.
 
 <!-- mdbook: page file="decimal/exp-and-log.md" -->
 ### Exponential and Logarithmic (Decimal)
@@ -1680,7 +1714,8 @@ more bits. This is why the last bit can be trusted.
 | `arctan2`                               | `decimo.bigfloat.trigonometric` |
 | `sinh`, `cosh`, `tanh`                  | `decimo.bigfloat.hyperbolic`    |
 | `arcsinh`, `arccosh`, `arctanh`         | `decimo.bigfloat.hyperbolic`    |
-| `gamma`, `lgamma`                       | `decimo.bigfloat.gamma`         |
+| `gamma`, `lgamma`, `digamma`            | `decimo.bigfloat.gamma`         |
+| `erf`, `erfc`                           | `decimo.bigfloat.erf`           |
 | `pi`, `ln2`, `ln10`, `e`                | `decimo.bigfloat.constants`     |
 | `fma`, `remainder`, `fmod`              | `decimo.bigfloat.ieee`          |
 
@@ -1693,9 +1728,11 @@ precision.
 sign, the way a float does; `Decimal` raises there instead, having no
 infinity to return.
 
-*To be in v0.18.0:* <!-- [forthcoming] --> `gamma` and `lgamma`. At zero
-`gamma` returns an infinity of the zero's sign, and at a negative integer a
-NaN. `lgamma` is `ln(abs(gamma(x)))`, and is a positive infinity at both.
+*To be in v0.18.0:* <!-- [forthcoming] --> `gamma`, `lgamma`, `digamma`,
+`erf` and `erfc`. At zero `gamma` returns an infinity of the zero's sign, and
+at a negative integer a NaN. `lgamma` is `ln(abs(gamma(x)))`, and is a positive
+infinity at both. `digamma` is like `gamma`, but its infinity at zero has the
+opposite sign.
 
 ```mojo
 from decimo.bigfloat.constants import pi
@@ -3255,7 +3292,9 @@ The free functions and their modules are listed in
 | `a.arcsin()`, `a.arccos()`, `a.arctan()`    | The same                                     |
 | `a.sinh()`, `a.cosh()`, `a.tanh()`          | The same                                     |
 | `a.arcsinh()`, `a.arccosh()`, `a.arctanh()` | The same                                     |
-| `a.exp(p)`, `a.exp(p, mode)`                | `sqrt`, and `exp` to `arctanh`, at `p` bits  |
+| `a.gamma()`, `a.lgamma()`, `a.digamma()`    | The same                                     |
+| `a.erf()`, `a.erfc()`                       | The same                                     |
+| `a.exp(p)`, `a.exp(p, mode)`                | `sqrt`, and `exp` to `erfc`, at `p` bits     |
 | `BigFloat.zero()`, `BigFloat.one()`         | At 53 bits                                   |
 | `a.to_bigdecimal()`                         | The exact decimal expansion                  |
 | `a.to_bigdecimal_rounded(n)`                | `n` significant digits                       |
@@ -3327,6 +3366,8 @@ take a `rounding_mode`, half to even by default.
 | `arcsinh`, `arccosh`, `arctanh` | `x.arcsinh(precision=28)`           | Their inverses                 |
 | `factorial`                     | `x.factorial(precision=0)`          | Exact unless a precision given |
 | `gamma`, `lgamma`               | `x.gamma(precision=28)`             | Gamma, and `ln(abs(gamma(x)))` |
+| `digamma`                       | `x.digamma(precision=28)`           | The derivative of `lgamma`     |
+| `erf`, `erfc`                   | `x.erf(precision=28)`               | Error function, and `1 - erf`  |
 | `pi`, `e`                       | `Decimal.pi(precision)`             | The constants                  |
 
 #### Rational <!-- omit from toc -->
@@ -3492,6 +3533,7 @@ For a function, the limit on the result is also one on the argument:
 | `x.exp()`, `x` above zero    | Up to about `x = 5.3094E+18`, which is `M × ln(10)` |
 | `x.exp()`, `x` below zero    | Down to `x = -5309399739799983562`                  |
 | `x.gamma()`                  | Up to about `x = 1.38E+17`                          |
+| `x.erfc()`                   | Up to about `x = 2.304E+9`                          |
 
 #### `BigFloat` <!-- omit from toc -->
 

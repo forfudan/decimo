@@ -15,12 +15,14 @@
 # ===----------------------------------------------------------------------=== #
 
 
-"""The gamma function and the logarithm of its magnitude.
+"""The gamma function, the logarithm of its magnitude, and the derivative of
+that logarithm, which is the digamma function `psi`.
 
-Both come from Stirling's series, which is accurate for a large argument:
+All three come from Stirling's series, which is accurate for a large argument:
 
     ln gamma(z) = (z - 1/2) ln z - z + ln(2 pi)/2 + S(z)
     S(z) = sum of B(2k) / (2k (2k - 1) z^(2k - 1)), for k = 1, 2, ...
+    psi(z) = ln z - 1/(2z) - sum of B(2k) / (2k z^(2k))
 
 For a real `z > 0` the terms alternate, and what is left out after any of
 them is smaller than the next one. That bound is what lets the result be
@@ -32,6 +34,9 @@ negative one goes through the reflection formula,
 
     gamma(x) gamma(1 - x) = pi / sin(pi x)
 
+For `psi` the steps are subtracted, `psi(x) = psi(z) - 1/x - 1/(x + 1) - ...`,
+and the reflection is `psi(1 - x) - psi(x) = pi / tan(pi x)`.
+
 Two things need care.
 
 - `gamma` of a positive integer is an integer, and next to an integer or to
@@ -39,8 +44,9 @@ Two things need care.
   loop that decides a rounding cannot settle there, so those arguments are
   recognized first and answered directly.
 - `lgamma` is zero at one and at two, and once between each two poles from
-  -2 down. Next to a zero the parts it is made of cancel. The kernel measures
-  how many bits that cost and works again with as many more.
+  -2 down. `digamma` is zero near 1.46 and once between each two poles. Next
+  to a zero the parts it is made of cancel. The kernels measure how many bits
+  that cost and work again with as many more.
 """
 
 from std.bit import bit_width
@@ -67,14 +73,14 @@ from decimo.bigfloat.rounding import (
     rounded_beside,
     tightened,
 )
-from decimo.bigfloat.trigonometric import _sin_kernel
+from decimo.bigfloat.trigonometric import _cot_kernel, _sin_kernel
 from decimo.bigint.bigint import BigInt
 from decimo.errors import OverflowError
 from decimo.rounding_mode import RoundingMode
 
 
 comptime GAMMA_SLACK = 4
-"""Units in the last place the two kernels may be off by.
+"""Units in the last place the three kernels may be off by.
 
 Each works with enough extra bits that its own steps cost less than one unit,
 and rounds once at the end.
@@ -113,8 +119,14 @@ def _shift_target(working: Int) -> Int:
     return working // 3 + 2
 
 
-def _stirling_sum(z: BigFloat, scale: Int) raises -> BigInt:
+def _stirling_sum[
+    derivative: Bool = False
+](z: BigFloat, scale: Int) raises -> BigInt:
     """`S(z)`, the part of Stirling's series that is a sum.
+
+    Parameters:
+        derivative: Whether to return `-S'(z)` instead, the sum of
+            `B(2k) / (2k z^(2k))`.
 
     Args:
         z: The argument, positive and at least `_shift_target(scale)`.
@@ -133,10 +145,10 @@ def _stirling_sum(z: BigFloat, scale: Int) raises -> BigInt:
     the terms are small. It is kept as a significand and an exponent
     instead, and its significand is cut to the bits its term still needs.
     """
-    var leading = z.exponent + z.precision - 1
-    if leading > scale:
-        # The first term is `1/(12 z)`, below one unit.
+    if leading_bit_position(z) > BigInt(scale):
+        # The first term is `1/(12 z)`, or less, and below one unit.
         return BigInt.zero()
+    var leading = z.exponent + z.precision - 1
 
     # `1/z` and `1/z^2` as `value * 2^-places`.
     var bits = scale + Int(bit_width(UInt(scale))) + 8
@@ -145,8 +157,14 @@ def _stirling_sum(z: BigFloat, scale: Int) raises -> BigInt:
     var reciprocal_places = top + z.exponent
     var square = reciprocal * reciprocal
     var square_places = 2 * reciprocal_places
-    var power = reciprocal^
-    var power_places = reciprocal_places
+    var power: BigInt
+    var power_places: Int
+    comptime if derivative:
+        power = square.copy()
+        power_places = square_places
+    else:
+        power = reciprocal^
+        power_places = reciprocal_places
     _cut_to(power, power_places, bits)
     _cut_to(square, square_places, bits)
 
@@ -170,8 +188,11 @@ def _stirling_sum(z: BigFloat, scale: Int) raises -> BigInt:
             term = product >> shift
         else:
             term = product << -shift
+        var divisor = 2 * k
+        comptime if not derivative:
+            divisor *= 2 * k - 1
         term = term.truncate_divide(
-            table[].denominator[k - 1] * BigInt(2 * k * (2 * k - 1))
+            table[].denominator[k - 1] * BigInt(divisor)
         )
         if term.is_zero():
             return total^
@@ -301,27 +322,9 @@ def _rising_product(x: BigFloat, steps: Int, working: Int) raises -> BigFloat:
     """
     if steps == 1:
         return x.copy()
-    var short = tightened(x)
-    # An argument with few binary places is held exactly, which keeps the
-    # blocks short.
-    var places = working
-    var value: BigInt
-    var square: BigInt
-    if short.exponent > -(working // 2):
-        var own = max(-short.exponent, 0)
-        value = short.significand << (short.exponent + own)
-        square = value * value
-        value = value << own
-        places = 2 * own
-    else:
-        var shift = short.exponent + working
-        if shift >= 0:
-            value = short.significand << shift
-        else:
-            value = short.significand >> -shift
-        square = (value * value) >> working
+    var fixed = _fixed_point_of(x, working)
     var product = _blocks_of_eight(
-        value, square, places, 0, (steps - 1) // 8, working
+        fixed[0], fixed[1], fixed[2], 0, (steps - 1) // 8, working
     )
     return bigfloat_arithmetics.multiply(
         x,
@@ -377,6 +380,161 @@ def _blocks_of_eight(
     var product_places = first_places + second_places
     _cut_to(product, product_places, bits)
     return (product^, product_places)
+
+
+def _fixed_point_of(
+    x: BigFloat, working: Int
+) raises -> Tuple[BigInt, BigInt, Int]:
+    """`x` and its square, as the blocks of eight take them.
+
+    Args:
+        x: The argument, positive.
+        working: The bits of the fixed point, unless fewer hold the square
+            exactly, which keeps the blocks short.
+
+    Returns:
+        The two integers, and the power of two both are divided by.
+
+    Raises:
+        Error: Propagated from the arithmetic.
+    """
+    var short = tightened(x)
+    if short.exponent > -(working // 2):
+        var own = max(-short.exponent, 0)
+        var value = short.significand << (short.exponent + own)
+        var square = value * value
+        return (value << own, square^, 2 * own)
+    var shift = short.exponent + working
+    var value: BigInt
+    if shift >= 0:
+        value = short.significand << shift
+    else:
+        value = short.significand >> -shift
+    var square = (value * value) >> working
+    return (value^, square^, working)
+
+
+def _sum_of_reciprocals(
+    x: BigFloat, steps: Int, working: Int
+) raises -> BigFloat:
+    """`1/x + 1/(x + 1) + ... + 1/(x + steps - 1)`.
+
+    Args:
+        x: The argument, positive.
+        steps: The count of terms, one more than a multiple of eight.
+        working: The bits to work in.
+
+    Returns:
+        The sum, off by about one unit for each term at most.
+
+    Raises:
+        Error: Propagated from the arithmetic.
+
+    Notes:
+
+    This is the derivative of the logarithm of `_rising_product()`, so it is
+    `P'/P` for the product `P` of the factors after the first. One division
+    does for all of them.
+    """
+    var first = bigfloat_arithmetics.divide(BigFloat.from_int(1, 1), x, working)
+    if steps == 1:
+        return first^
+    var fixed = _fixed_point_of(x, working)
+    var parts = _blocks_and_derivative(
+        fixed[0], fixed[1], fixed[2], 0, (steps - 1) // 8, working
+    )
+    var rest = bigfloat_arithmetics.divide(
+        BigFloat.from_rounded_parts(parts[1], 0, working, False),
+        BigFloat.from_rounded_parts(parts[0], 0, working, False),
+        working,
+    )
+    return bigfloat_arithmetics.add(first, rest, working)
+
+
+def _blocks_and_derivative(
+    x: BigInt, square: BigInt, places: Int, start: Int, stop: Int, bits: Int
+) raises -> Tuple[BigInt, BigInt, Int]:
+    """What `_blocks_of_eight()` returns, and its derivative in `x`.
+
+    Args:
+        x: The argument times `2^places`.
+        square: Its square times `2^places`.
+        places: The bits of the fixed point.
+        start: The first block. Block `b` starts at the factor `x + 8b + 1`.
+        stop: One past the last block, above `start`.
+        bits: How many bits of a product to keep.
+
+    Returns:
+        The product, its derivative, and the power of two both are divided
+        by.
+
+    Raises:
+        Error: Propagated from the arithmetic.
+
+    Notes:
+
+    With `t = X (X + 7)`, a block is `f g` for `f = t (t + 12)` and
+    `g = t (t + 16) + 60`, and its derivative is
+
+        (2X + 7) ((2t + 12) g + (2t + 16) f)
+    """
+    if stop - start > 1:
+        var middle = start + (stop - start) // 2
+        var left = _blocks_and_derivative(
+            x, square, places, start, middle, bits
+        )
+        var right = _blocks_and_derivative(
+            x, square, places, middle, stop, bits
+        )
+        var product = left[0] * right[0]
+        var derivative = left[1] * right[0] + left[0] * right[1]
+        var both_places = left[2] + right[2]
+        _cut_both_to(product, derivative, both_places, bits)
+        return (product^, derivative^, both_places)
+
+    var k = 8 * start + 1
+    var one = BigInt.one() << places
+    var t = square + x * BigInt(2 * k + 7) + one * BigInt(k * (k + 7))
+    var both = t * t
+    var wide = t << places
+    var f = both + wide * BigInt(12)
+    var g = both + wide * BigInt(16) + (BigInt(60) << (2 * places))
+    var half_places = 2 * places
+    _cut_both_to(g, f, half_places, bits)
+    var twice = t << 1
+    var slope = (twice + one * BigInt(12)) * g + (twice + one * BigInt(16)) * f
+    var slope_places = places + half_places
+    _cut_to(slope, slope_places, bits)
+    slope = slope * ((x << 1) + one * BigInt(2 * k + 7))
+    slope_places += places
+
+    var product = f * g
+    var product_places = 2 * half_places
+    var shift = slope_places - product_places
+    if shift >= 0:
+        slope >>= shift
+    else:
+        slope = slope << -shift
+    _cut_both_to(product, slope, product_places, bits)
+    return (product^, slope^, product_places)
+
+
+def _cut_both_to(
+    mut value: BigInt, mut other: BigInt, mut places: Int, bits: Int
+):
+    """Drops the same low bits of two scaled integers.
+
+    Args:
+        value: The integer whose length decides, never negative.
+        other: The one that is cut along with it.
+        places: The power of two both are divided by, lowered to match.
+        bits: How many bits of `value` to keep.
+    """
+    var extra = value.bit_length() - bits
+    if extra > 0:
+        value >>= extra
+        other >>= extra
+        places -= extra
 
 
 # ===----------------------------------------------------------------------=== #
@@ -619,7 +777,7 @@ def lgamma_at_width(x: BigFloat, width: Int) raises -> BigFloat:
         var parts = _parts_of_lgamma(x, working)
         var value = bigfloat_arithmetics.add(parts[0], parts[1], working)
         if value.is_zero():
-            extra = 2 * extra + working
+            extra += working
             continue
         var largest = leading_bit_position(parts[2])
         var lost = (largest - leading_bit_position(value)).to_int()
@@ -628,7 +786,12 @@ def lgamma_at_width(x: BigFloat, width: Int) raises -> BigFloat:
             return BigFloat.from_rounded_parts(
                 value.significand, value.exponent, width, value.sign
             )
-        extra = lost
+        if lost + margin >= working:
+            # Only rounding errors are left, and they do not tell how much was
+            # lost. Doubling gets there in a few passes.
+            extra += working
+        else:
+            extra = lost
     raise Error("lgamma() is too close to zero here for its digits to be found")
 
 
@@ -674,6 +837,119 @@ def _parts_of_lgamma(
         first = -first
         second = bigfloat_arithmetics.subtract(reflected, second, working)
     return (first^, second^, largest^)
+
+
+def digamma_at_width(x: BigFloat, width: Int) raises -> BigFloat:
+    """`psi(x)` to `width` bits.
+
+    Args:
+        x: The argument, finite, and not zero or a negative integer.
+        width: The bits wanted.
+
+    Returns:
+        The value, within `GAMMA_SLACK` units of the last place.
+
+    Raises:
+        Error: Propagated from the arithmetic, or if the value is too close
+            to zero to be found.
+
+    Notes:
+
+    The parts are added up and the largest of them is compared with the sum,
+    as in `lgamma_at_width()`.
+    """
+    if leading_bit_position(x) < BigInt(-(width + 8)):
+        # `psi(x) = -1/x - 0.577...`, and the constant is out of reach.
+        return -bigfloat_arithmetics.divide(BigFloat.from_int(1, 1), x, width)
+    var margin = Int(bit_width(UInt(width))) + 16
+    var extra = 0
+    for _ in range(64):
+        var working = width + margin + extra
+        var parts = _digamma_and_largest(x, working)
+        if parts[0].is_zero():
+            extra += working
+            continue
+        var lost = (parts[1] - leading_bit_position(parts[0])).to_int()
+        # The width of the count of steps is in the margin already.
+        if lost <= extra + 8:
+            return BigFloat.from_rounded_parts(
+                parts[0].significand, parts[0].exponent, width, parts[0].sign
+            )
+        if lost + margin >= working:
+            # Only rounding errors are left, and they do not tell how much was
+            # lost. Doubling gets there in a few passes.
+            extra += working
+        else:
+            extra = lost
+    raise Error(
+        "digamma() is too close to zero here for its digits to be found"
+    )
+
+
+def _digamma_and_largest(
+    x: BigFloat, working: Int
+) raises -> Tuple[BigFloat, BigInt]:
+    """`psi(x)`, and the size of the largest part that was added up.
+
+    Args:
+        x: The argument, as `digamma_at_width()` takes it.
+        working: The bits to work in.
+
+    Returns:
+        The value, and the leading bit of the largest part. The value is off
+        by a few units of `working` bits of that part.
+
+    Raises:
+        Error: Propagated from the arithmetic.
+    """
+    var argument = x.copy()
+    if x.sign:
+        argument = bigfloat_arithmetics.subtract(
+            BigFloat.from_int(1, 1), x, working
+        )
+    var steps = _steps_up(argument, working)
+    var z = argument.copy()
+    if steps > 0:
+        z = bigfloat_arithmetics.add(
+            argument, BigFloat.from_int(steps, 64), working
+        )
+
+    # `ln z - 1/(2z) - sum of B(2k) / (2k z^(2k))`.
+    var value = ln_at_width(z, working)
+    var largest = leading_bit_position(value)
+    if leading_bit_position(z) <= BigInt(working):
+        # For a larger one `1/(2z)` is below the last place, and its exponent
+        # could be out of range.
+        value = bigfloat_arithmetics.subtract(
+            value,
+            bigfloat_arithmetics.divide(BigFloat.power_of_two(-1), z, working),
+            working,
+        )
+    var series = _stirling_sum[derivative=True](z, working)
+    if not series.is_zero():
+        value = bigfloat_arithmetics.subtract(
+            value,
+            BigFloat.from_rounded_parts(series, -working, working, False),
+            working,
+        )
+    if steps > 0:
+        var taken = _sum_of_reciprocals(argument, steps, working)
+        largest = max(largest, leading_bit_position(taken))
+        value = bigfloat_arithmetics.subtract(value, taken, working)
+    if x.sign:
+        # `cot` has the period `pi`, so the whole part does not matter.
+        var rest = _nearest_integer(x)[1].copy()
+        var turn = pi(working)
+        var reflected = bigfloat_arithmetics.multiply(
+            turn,
+            _cot_kernel(
+                bigfloat_arithmetics.multiply(turn, rest, working), working
+            ),
+            working,
+        )
+        largest = max(largest, leading_bit_position(reflected))
+        value = bigfloat_arithmetics.subtract(value, reflected, working)
+    return (value^, largest^)
 
 
 # ===----------------------------------------------------------------------=== #
@@ -774,6 +1050,56 @@ def _beside_an_exact_value(
     )
 
 
+def _digamma_beside_a_pole(
+    x: BigFloat, precision: Int, rounding_mode: RoundingMode
+) raises -> Optional[BigFloat]:
+    """`psi(x)` when `x` is so close to a pole that `-1/d` is nearly exact.
+
+    Args:
+        x: The argument, finite and not a pole.
+        precision: The bits the result keeps.
+        rounding_mode: How to round.
+
+    Returns:
+        The rounded value, or nothing when the loop can settle.
+
+    Raises:
+        Error: Propagated from the arithmetic.
+
+    Notes:
+
+    With `d` the distance to the pole at `-n`:
+
+        psi(-n + d) = -1/d + psi(n + 1) + ...
+
+    `-1/d` is a binary fraction only when `d` is a power of two. Only the
+    side of the correction matters then: `psi(1)` is negative, and `psi` of
+    every larger integer is positive.
+    """
+    if not x.sign and leading_bit_position(x) >= BigInt(-1):
+        return None
+    var parts = _nearest_integer(x)
+    var distance = tightened(parts[1])
+    if distance.precision != 1 or distance.exponent == Int.min:
+        return None
+    var exact = BigFloat.power_of_two(-distance.exponent)
+    if not distance.sign:
+        exact = -exact
+    # `|psi(n + 1)|` is below the bit length of `n`, and one more.
+    var correction = BigInt(distance.exponent) + BigInt(
+        2 + Int(bit_width(UInt(parts[0].bit_length() + 1)))
+    )
+    var tight = tightened(exact)
+    if correction > BigInt(-(tight.precision + guard_bits(tight, precision))):
+        return None
+    return rounded_beside(
+        tight,
+        precision,
+        rounding_mode,
+        parts[0].is_zero() == distance.sign,
+    )
+
+
 # ===----------------------------------------------------------------------=== #
 # The functions
 # ===----------------------------------------------------------------------=== #
@@ -860,5 +1186,50 @@ def lgamma(
     if x == BigFloat.from_int(1, 1) or x == BigFloat.from_int(2, 2):
         return BigFloat.zero(precision)
     return round_by_deciding_at[lgamma_at_width, GAMMA_SLACK](
+        x, precision, rounding_mode
+    )
+
+
+def digamma(
+    x: BigFloat,
+    precision: Int,
+    rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
+) raises -> BigFloat:
+    """The digamma function of a value, correctly rounded.
+
+    Args:
+        x: The argument.
+        precision: How many bits the result keeps. Must be positive.
+        rounding_mode: Which way to round.
+
+    Returns:
+        The float of `precision` bits nearest `psi(x)`, the derivative of
+        `ln |gamma(x)|`.
+
+    Raises:
+        ValueError: If `precision` is not positive.
+        OverflowError: If the result is too large to represent.
+        Error: Propagated from the arithmetic.
+
+    Notes:
+
+    A zero gives an infinity of the opposite sign, and a negative integer or a
+    negative infinity a NaN.
+    """
+    _ = checked_precision(precision, "digamma()")
+    if x.is_nan():
+        return BigFloat.nan(precision)
+    if x.is_infinite():
+        if x.sign:
+            return BigFloat.nan(precision)
+        return BigFloat.infinity(precision, False)
+    if x.is_zero():
+        return BigFloat.infinity(precision, not x.sign)
+    if _is_a_pole(x):
+        return BigFloat.nan(precision)
+    var beside = _digamma_beside_a_pole(x, precision, rounding_mode)
+    if beside:
+        return beside.take()
+    return round_by_deciding_at[digamma_at_width, GAMMA_SLACK](
         x, precision, rounding_mode
     )
