@@ -21,8 +21,8 @@
 """Implements functions for special operations on BigDecimal objects.
 
 The factorial and the permutations are products of integers. The gamma
-function and its logarithm are worked out in binary, in `bigfloat.gamma`, and
-the last digit is decided here.
+functions and the error functions are worked out in binary, in
+`bigfloat.gamma` and `bigfloat.erf`, and the last digit is decided here.
 """
 
 from decimo.bigdecimal.bigdecimal import BigDecimal
@@ -35,7 +35,9 @@ from decimo.bigdecimal.exponential import (
 )
 from decimo.bigfloat.bigfloat import BigFloat
 from decimo.bigfloat.constants import euler_gamma_at_width
+import decimo.bigfloat.erf as bigfloat_erf
 import decimo.bigfloat.gamma as bigfloat_gamma
+from decimo.bigint.bigint import BigInt
 from decimo.errors import OverflowError, ValueError
 from decimo.rounding_mode import RoundingMode
 
@@ -211,8 +213,8 @@ def permutation(x: BigDecimal, k: Int, precision: Int = 0) raises -> BigDecimal:
 
 
 comptime GAMMA_SLACK = 4
-"""Units in the last place `gamma` and `lgamma` may be off by at the width
-they are asked for.
+"""Units in the last place `gamma`, `lgamma` and `digamma` may be off by at the
+width they are asked for.
 """
 
 comptime _GAMMA_LARGEST_ARGUMENT = 150_000_000_000_000_000
@@ -279,6 +281,39 @@ def _bits_of_distance(distance: BigDecimal) -> Int:
     if distance.is_zero() or places <= 0:
         return 0
     return (places * 10 + 2) // 3
+
+
+def _distance_to_a_pole(x: BigDecimal) raises -> Tuple[BigDecimal, BigDecimal]:
+    """The integer nearest to a negative `x`, and what is left over.
+
+    Args:
+        x: The argument. Not a positive number above a half.
+
+    Returns:
+        The integer `n`, and `x - n` exactly.
+
+    Raises:
+        Error: Propagated from the arithmetic.
+    """
+    if x.adjusted() < -1:
+        return (BigDecimal.zero(), x.copy())
+    var whole = x.to_integral_value(RoundingMode.ROUND_HALF_EVEN)
+    var rest = x.subtract(whole)
+    return (whole^, rest^)
+
+
+def _bits_before_the_point(x: BigDecimal) -> Int:
+    """Enough bits for the whole part of `x`.
+
+    Args:
+        x: The value.
+
+    Returns:
+        The bits, or zero when `x` is below one in magnitude.
+    """
+    if x.adjusted() < 0:
+        return 0
+    return ((x.adjusted() + 1) * 10 + 2) // 3
 
 
 def _gamma_in_binary(x: BigDecimal, precision: Int) raises -> BigDecimal:
@@ -460,10 +495,15 @@ def _lgamma_in_binary(x: BigDecimal, precision: Int) raises -> BigDecimal:
                 return parts[1].multiply(slope, precision)
             extra = _bits_of_distance(parts[1])
         elif n < 0 or (n == 0 and x.adjusted() == -1):
-            extra = _bits_of_distance(parts[1])
-            steep = extra
+            steep = _bits_of_distance(parts[1])
+            extra = steep + _bits_before_the_point(x)
         # Closer to zero the distance to the pole there is `x` itself, and
         # rounding `x` changes that by no more than a unit of its own.
+    elif x.sign:
+        # Without the bits of the whole part, the rest would be lost and the
+        # argument could become a pole.
+        steep = _bits_of_distance(_distance_to_a_pole(x)[1])
+        extra = steep + _bits_before_the_point(x)
     for _ in range(64):
         var argument = BigFloat.from_bigdecimal(x, target + extra)
         var answer = bigfloat_gamma.lgamma_at_width(argument, target)
@@ -499,5 +539,277 @@ def lgamma_rounded(
         # The only two integers where it is rational.
         return BigDecimal.zero()
     return _round_by_deciding[_lgamma_in_binary, GAMMA_SLACK](
+        x, precision, rounding_mode
+    )
+
+
+def _digamma_in_binary(x: BigDecimal, precision: Int) raises -> BigDecimal:
+    """`psi(x)` to `precision` digits, worked out in the binary layer.
+
+    Args:
+        x: The argument, not a pole.
+        precision: The significant digits wanted.
+
+    Returns:
+        The value, within `GAMMA_SLACK` units of the last place.
+
+    Raises:
+        Error: Propagated from the conversions or the binary function, or if
+            the value is too close to zero to be found.
+
+    Notes:
+
+    Rounding `x` to binary moves the value by `x psi'(x)` times as much. For a
+    negative `x`, `psi'(x)` is below `3/d^2 + 10`, with `d` the distance to a
+    pole. How much that is next to the value itself is known once there is
+    one, as in `_lgamma_in_binary()`. A negative argument keeps its whole part
+    and the rest, or it could become a pole.
+    """
+    var target = _bits_for_digits(precision)
+    var extra = 0
+    var steep = 0
+    # Closer to zero the distance to the pole there is `x` itself, and rounding
+    # `x` changes that by no more than a unit of its own.
+    if x.sign and x.adjusted() >= -1:
+        steep = 2 * _bits_of_distance(_distance_to_a_pole(x)[1])
+        extra = steep + _bits_before_the_point(x)
+    for _ in range(64):
+        var argument = BigFloat.from_bigdecimal(x, target + extra)
+        var answer = bigfloat_gamma.digamma_at_width(argument, target)
+        # `x psi'(x)` is below `1/x + 2` for a positive `x`, however large.
+        var size = argument.logb() if x.sign else BigInt.zero()
+        var needed = size - answer.logb() + BigInt(steep + 8)
+        if needed <= BigInt(extra + _GAMMA_ROOM):
+            return answer.to_bigdecimal_rounded(
+                precision, RoundingMode.ROUND_HALF_EVEN
+            )
+        extra = needed.to_int()
+    raise Error(
+        "digamma() is too close to zero here for its digits to be found"
+    )
+
+
+def _digamma_beside_a_pole(
+    x: BigDecimal, precision: Int, rounding_mode: RoundingMode
+) raises -> Optional[BigDecimal]:
+    """`psi(x)` when `x` is so close to a pole that `-1/d` is nearly exact.
+
+    Args:
+        x: The argument, not a pole.
+        precision: The digits the result keeps.
+        rounding_mode: How to round.
+
+    Returns:
+        The rounded value, or nothing when the deciding loop can settle.
+
+    Raises:
+        Error: Propagated from the arithmetic.
+
+    Notes:
+
+    `_digamma_beside_a_pole()` in `bigfloat.gamma` has the formula. Next to
+    the pole at `-n` the value is `-1/d + psi(n + 1)`, and `psi(1)` is
+    negative while `psi` of every larger integer is positive.
+    """
+    if not x.sign and x.adjusted() >= -1:
+        return None
+    var parts = _distance_to_a_pole(x)
+    # `|psi(n + 1)|` is below `ln(n + 1) + 1`, so below ten to this power.
+    var digits = 1
+    if not parts[0].is_zero():
+        digits = String(3 * parts[0].adjusted() + 4).byte_length()
+    # As in `_gamma_beside_an_exact_value()`.
+    var small = -(parts[1].adjusted() + 4 + digits)
+    if small < precision:
+        return None
+    var reciprocal = _exact_reciprocal(parts[1], precision)
+    if not reciprocal:
+        return None
+    var exact = -reciprocal.take()
+    if small < _significant_digits(exact):
+        return None
+    return _rounded_beside(
+        exact, precision, rounding_mode, parts[0].is_zero() == parts[1].sign
+    )
+
+
+def digamma_rounded(
+    x: BigDecimal, precision: Int, rounding_mode: RoundingMode
+) raises -> BigDecimal:
+    """Returns `psi(x)` rounded to `precision` digits, decided not assumed.
+
+    Args:
+        x: The argument.
+        precision: The number of significant digits wanted.
+        rounding_mode: How to round the result.
+
+    Returns:
+        The correctly rounded value of the digamma function.
+
+    Raises:
+        ValueError: If `x` is zero or a negative integer.
+        OverflowError: If the result is too large to represent.
+        Error: Propagated from the arithmetic.
+    """
+    _check_gamma_domain(x, "digamma()")
+    var beside = _digamma_beside_a_pole(x, precision, rounding_mode)
+    if beside:
+        return beside.take()
+    return _round_by_deciding[_digamma_in_binary, GAMMA_SLACK](
+        x, precision, rounding_mode
+    )
+
+
+# ===----------------------------------------------------------------------=== #
+# The error function
+# ===----------------------------------------------------------------------=== #
+
+
+comptime ERF_SLACK = 4
+"""Units in the last place `erf` and `erfc` may be off by at the width they
+are asked for.
+"""
+
+comptime _ERFC_LARGEST_ARGUMENT = 2_500_000_000
+"""An argument whose `erfc` is out of range for sure.
+
+`erfc(2.5E+9)` is about `10^(-2.7E+18)`, and the smallest exponent is about
+`-2.3E+18`. The exact limit is a little lower and is found from the result.
+"""
+
+
+def _erf_is_saturated(x: BigDecimal, precision: Int) raises -> Bool:
+    """Whether `erfc(|x|)` is below `10^-(precision + 3)`.
+
+    Args:
+        x: The argument.
+        precision: The digits the result keeps.
+
+    Returns:
+        True when it surely is. Close to the limit it may say no.
+
+    Raises:
+        Error: Propagated from the arithmetic.
+
+    Notes:
+
+    `erfc(|x|)` is below `e^(-x^2)`, and `ln 10` is below 2.303.
+    """
+    if x.adjusted() > 9:
+        return True
+    if x.adjusted() < 0:
+        return False
+    var bound = BigDecimal(precision + 3).multiply(BigDecimal("2.303"))
+    return x.multiply(x, 18, RoundingMode.ROUND_DOWN) > bound
+
+
+def _erf_in_binary(x: BigDecimal, precision: Int) raises -> BigDecimal:
+    """`erf(x)` to `precision` digits, worked out in the binary layer.
+
+    Args:
+        x: The argument, not zero.
+        precision: The significant digits wanted.
+
+    Returns:
+        The value, within `ERF_SLACK` units of the last place.
+
+    Raises:
+        Error: Propagated from the conversions or the binary function.
+
+    Notes:
+
+    Rounding `x` to binary never changes the result by more than as much,
+    relatively.
+    """
+    var target = _bits_for_digits(precision)
+    return bigfloat_erf.erf_at_width(
+        BigFloat.from_bigdecimal(x, target), target
+    ).to_bigdecimal_rounded(precision, RoundingMode.ROUND_HALF_EVEN)
+
+
+def _erfc_in_binary(x: BigDecimal, precision: Int) raises -> BigDecimal:
+    """`erfc(x)` to `precision` digits, worked out in the binary layer.
+
+    Args:
+        x: The argument, not zero and at most `_ERFC_LARGEST_ARGUMENT`.
+        precision: The significant digits wanted.
+
+    Returns:
+        The value, within `ERF_SLACK` units of the last place.
+
+    Raises:
+        OverflowError: If the value is too small to represent.
+        Error: Propagated from the conversions or the binary function.
+
+    Notes:
+
+    Rounding `x` to binary changes the result by about `2 x^2` times as much,
+    relatively. That is below `2^64`, which the guard bits cover.
+    """
+    var target = _bits_for_digits(precision)
+    return bigfloat_erf.erfc_at_width(
+        BigFloat.from_bigdecimal(x, target), target
+    ).to_bigdecimal_rounded(precision, RoundingMode.ROUND_HALF_EVEN)
+
+
+def erf_rounded(
+    x: BigDecimal, precision: Int, rounding_mode: RoundingMode
+) raises -> BigDecimal:
+    """Returns `erf(x)` rounded to `precision` digits, decided not assumed.
+
+    Args:
+        x: The argument.
+        precision: The number of significant digits wanted.
+        rounding_mode: How to round the result.
+
+    Returns:
+        The correctly rounded value.
+
+    Raises:
+        Error: Propagated from the arithmetic.
+    """
+    if x.is_zero():
+        return BigDecimal.zero()
+    if _erf_is_saturated(x, precision):
+        return _rounded_beside(
+            BigDecimal(-1 if x.sign else 1), precision, rounding_mode, True
+        )
+    return _round_by_deciding[_erf_in_binary, ERF_SLACK](
+        x, precision, rounding_mode
+    )
+
+
+def erfc_rounded(
+    x: BigDecimal, precision: Int, rounding_mode: RoundingMode
+) raises -> BigDecimal:
+    """Returns `1 - erf(x)` rounded to `precision` digits, decided.
+
+    Args:
+        x: The argument.
+        precision: The number of significant digits wanted.
+        rounding_mode: How to round the result.
+
+    Returns:
+        The correctly rounded value.
+
+    Raises:
+        OverflowError: If the result is too small to represent.
+        Error: Propagated from the arithmetic.
+    """
+    if x.is_zero():
+        return BigDecimal(1)
+    if x.adjusted() < -(precision + 3):
+        # `erfc(x) = 1 - 1.128... x`.
+        return _rounded_beside(
+            BigDecimal(1), precision, rounding_mode, not x.sign
+        )
+    if x.sign and _erf_is_saturated(x, precision):
+        return _rounded_beside(BigDecimal(2), precision, rounding_mode, True)
+    if x > BigDecimal(_ERFC_LARGEST_ARGUMENT):
+        raise OverflowError(
+            message="The result is too small to represent.",
+            function="erfc()",
+        )
+    return _round_by_deciding[_erfc_in_binary, ERF_SLACK](
         x, precision, rounding_mode
     )

@@ -938,7 +938,7 @@ with decimo.localcontext(prec=9):
 print("[PASS] exp, ln and log10 decide their rounding under every mode")
 
 
-# --- The eighteen functions `decimal` does not have ------------------------
+# --- The twenty-one functions `decimal` does not have ------------------------
 #
 # `decimal` stops at `sqrt`, `exp`, `ln` and `log10`, so there is nothing to
 # compare against directly. Two references instead. `math` answers all of
@@ -1041,7 +1041,7 @@ for _y, _x in [("0", "0"), ("-0", "0"), ("0", "-0"), ("-0", "-0"), ("-0", "1")]:
     assert math.copysign(1, _ours) == math.copysign(1, _theirs), (_y, _x)
 print("[PASS] arcsin, arccos and arctan2 by identity and quadrant")
 
-# All eighteen against `math` at float precision, which is the cheapest check
+# All of them against `math` at float precision, which is the cheapest check
 # that none of them is wired to the wrong function.
 for _name, _stdlib, _text in [
     ("sin", math.sin, "1.25"),
@@ -1062,6 +1062,10 @@ for _name, _stdlib, _text in [
     ("gamma", math.gamma, "-1.25"),
     ("lgamma", math.lgamma, "0.25"),
     ("lgamma", math.lgamma, "100.5"),
+    ("erf", math.erf, "0.75"),
+    ("erf", math.erf, "-2.5"),
+    ("erfc", math.erfc, "-0.75"),
+    ("erfc", math.erfc, "6.5"),
 ]:
     with decimo.localcontext(prec=28):
         _ours = float(getattr(decimo.Decimal(_text), _name)())
@@ -1080,7 +1084,13 @@ with decimo.localcontext(prec=28):
 assert str(decimo.Decimal(30).gamma(rounding=decimo.ROUND_FLOOR)) == (
     "8.841761993739701954543616000E+30"
 ), "gamma(30) is 29!"
-print("[PASS] all eighteen agree with math at float precision")
+assert str(decimo.Decimal(1).digamma(rounding=decimo.ROUND_UP)) == (
+    "-0.5772156649015328606065120901"
+), "digamma(1) is minus Euler's constant"
+assert str(decimo.Decimal(100).erf(rounding=decimo.ROUND_DOWN)) == (
+    "0.9999999999999999999999999999"
+), "erf never reaches one"
+print("[PASS] they agree with math at float precision")
 
 # `rounding=` is decimo's own here too, and the two directed modes have to
 # bracket the default rather than merely differ from it.
@@ -1126,6 +1136,8 @@ for _text, _name in [
     ("0", "gamma"),
     ("-3", "lgamma"),
     ("1e18", "gamma"),
+    ("-1", "digamma"),
+    ("1e10", "erfc"),
 ]:
     try:
         getattr(decimo.Decimal(_text), _name)()

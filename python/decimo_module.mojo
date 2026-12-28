@@ -1145,6 +1145,9 @@ def PyInit__decimo() abi("C") -> PythonObject:
             .def_py_c_method[static_method=False](method_arctanh, "arctanh")
             .def_py_c_method[static_method=False](method_gamma, "gamma")
             .def_py_c_method[static_method=False](method_lgamma, "lgamma")
+            .def_py_c_method[static_method=False](method_digamma, "digamma")
+            .def_py_c_method[static_method=False](method_erf, "erf")
+            .def_py_c_method[static_method=False](method_erfc, "erfc")
             .def_py_c_method[static_method=False](method_arctan2, "arctan2")
             .def_py_c_method[static_method=False](method_hypot, "hypot")
             .def_py_c_method[static_method=False](
@@ -3304,7 +3307,7 @@ def method_log10(
 # --- The mathematics `decimal` does not have -------------------------------
 #
 # `decimal` offers `sqrt`, `exp`, `ln` and `log10` and stops there. The
-# eighteen below are decimo's own, and they are exposed exactly as those four
+# twenty-one below are decimo's own, and they are exposed exactly as those four
 # are: the context precision, an optional context that is accepted and
 # ignored, and an optional `rounding` which is decimo's addition and defaults
 # to half to even. Each answer is decided rather than approximated, because
@@ -3410,6 +3413,24 @@ def _do_lgamma(
     value: BigDecimal, digits: Int, mode: RoundingMode
 ) raises -> BigDecimal:
     return value.lgamma(digits, mode)
+
+
+def _do_digamma(
+    value: BigDecimal, digits: Int, mode: RoundingMode
+) raises -> BigDecimal:
+    return value.digamma(digits, mode)
+
+
+def _do_erf(
+    value: BigDecimal, digits: Int, mode: RoundingMode
+) raises -> BigDecimal:
+    return value.erf(digits, mode)
+
+
+def _do_erfc(
+    value: BigDecimal, digits: Int, mode: RoundingMode
+) raises -> BigDecimal:
+    return value.erfc(digits, mode)
 
 
 def method_sin(
@@ -3559,6 +3580,36 @@ def method_lgamma(
     return _method_to_precision[
         _do_lgamma,
         "lgamma() needs a value that is not zero or a negative integer",
+    ](py_self, py_args, py_kwargs)
+
+
+def method_digamma(
+    py_self: PyObjectPtr, py_args: PyObjectPtr, py_kwargs: PyObjectPtr
+) abi("C") -> PyObjectPtr:
+    """`digamma(context=None, rounding=None)`, to the context precision."""
+    return _method_to_precision[
+        _do_digamma,
+        "digamma() needs a value that is not zero or a negative integer",
+    ](py_self, py_args, py_kwargs)
+
+
+def method_erf(
+    py_self: PyObjectPtr, py_args: PyObjectPtr, py_kwargs: PyObjectPtr
+) abi("C") -> PyObjectPtr:
+    """`erf(context=None, rounding=None)`, to the context precision."""
+    return _method_to_precision[
+        _do_erf,
+        "erf() needs a finite value",
+    ](py_self, py_args, py_kwargs)
+
+
+def method_erfc(
+    py_self: PyObjectPtr, py_args: PyObjectPtr, py_kwargs: PyObjectPtr
+) abi("C") -> PyObjectPtr:
+    """`erfc(context=None, rounding=None)`, to the context precision."""
+    return _method_to_precision[
+        _do_erfc,
+        "erfc() needs a finite value, and a result in range",
     ](py_self, py_args, py_kwargs)
 
 

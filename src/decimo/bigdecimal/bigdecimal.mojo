@@ -2505,6 +2505,80 @@ struct BigDecimal(
         """
         return bigdecimal_special.lgamma_rounded(self, precision, rounding_mode)
 
+    def digamma(
+        self,
+        precision: Int = PRECISION,
+        rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
+    ) raises -> Self:
+        """Returns the digamma function of this value.
+
+        This is the derivative of `ln(abs(gamma(x)))`. For a positive integer
+        it is `1 + 1/2 + ... + 1/(n - 1)` minus Euler's constant.
+
+        Args:
+            precision: The number of significant digits for the result.
+            rounding_mode: How to round the result, which is correctly
+                rounded in every mode.
+
+        Returns:
+            The digamma function of this value.
+
+        Raises:
+            ValueError: If `self` is zero or a negative integer.
+            OverflowError: If the result is too large to represent.
+            Error: If the underlying computation fails.
+        """
+        return bigdecimal_special.digamma_rounded(
+            self, precision, rounding_mode
+        )
+
+    def erf(
+        self,
+        precision: Int = PRECISION,
+        rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
+    ) raises -> Self:
+        """Returns the error function of this value.
+
+        This is `2/sqrt(pi)` times the integral of `e^(-t^2)` from zero to
+        `self`. It lies between -1 and 1.
+
+        Args:
+            precision: The number of significant digits for the result.
+            rounding_mode: How to round the result, which is correctly
+                rounded in every mode.
+
+        Returns:
+            The error function of this value.
+
+        Raises:
+            Error: If the underlying computation fails.
+        """
+        return bigdecimal_special.erf_rounded(self, precision, rounding_mode)
+
+    def erfc(
+        self,
+        precision: Int = PRECISION,
+        rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
+    ) raises -> Self:
+        """Returns `1 - erf(self)`, the complementary error function.
+
+        Every digit is right for a large `self` too, where subtracting
+        `erf()` from one would keep none.
+
+        Args:
+            precision: The number of significant digits for the result.
+            rounding_mode: How to round the result, which is correctly
+                rounded in every mode.
+
+        Returns:
+            The complementary error function of this value.
+
+        Raises:
+            OverflowError: If the result is too small to represent.
+            Error: If the underlying computation fails.
+        """
+        return bigdecimal_special.erfc_rounded(self, precision, rounding_mode)
+
     @always_inline
     def ln(
         self,

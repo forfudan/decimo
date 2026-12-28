@@ -47,6 +47,7 @@ from decimo.bigfloat.conversion import (
     to_exact_bigdecimal,
     to_rounded_bigdecimal,
 )
+import decimo.bigfloat.erf as bigfloat_erf
 import decimo.bigfloat.exponential as bigfloat_exponential
 import decimo.bigfloat.gamma as bigfloat_gamma
 import decimo.bigfloat.hyperbolic as bigfloat_hyperbolic
@@ -1761,6 +1762,103 @@ struct BigFloat(
             Error: Propagated from the arithmetic.
         """
         return bigfloat_gamma.lgamma(self, precision, rounding_mode)
+
+    def digamma(self) raises -> Self:
+        """Returns the digamma function of this value, correctly rounded.
+
+        Returns:
+            The value at this value's own precision, rounded half to even.
+
+        Raises:
+            OverflowError: If the result is too large to represent.
+            Error: Propagated from the arithmetic.
+        """
+        return bigfloat_gamma.digamma(self, self.precision)
+
+    def digamma(
+        self,
+        precision: Int,
+        rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
+    ) raises -> Self:
+        """Returns the digamma function of this value, correctly rounded.
+
+        Args:
+            precision: How many bits the result keeps. Must be positive.
+            rounding_mode: Which way to round.
+
+        Returns:
+            What `gamma.digamma()` returns for the same arguments.
+
+        Raises:
+            ValueError: If `precision` is not positive.
+            OverflowError: If the result is too large to represent.
+            Error: Propagated from the arithmetic.
+        """
+        return bigfloat_gamma.digamma(self, precision, rounding_mode)
+
+    def erf(self) raises -> Self:
+        """Returns the error function of this value, correctly rounded.
+
+        Returns:
+            The value at this value's own precision, rounded half to even.
+
+        Raises:
+            Error: Propagated from the arithmetic.
+        """
+        return bigfloat_erf.erf(self, self.precision)
+
+    def erf(
+        self,
+        precision: Int,
+        rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
+    ) raises -> Self:
+        """Returns the error function of this value, correctly rounded.
+
+        Args:
+            precision: How many bits the result keeps. Must be positive.
+            rounding_mode: Which way to round.
+
+        Returns:
+            What `erf.erf()` returns for the same arguments.
+
+        Raises:
+            ValueError: If `precision` is not positive.
+            Error: Propagated from the arithmetic.
+        """
+        return bigfloat_erf.erf(self, precision, rounding_mode)
+
+    def erfc(self) raises -> Self:
+        """Returns `1 - erf(x)` for this value, correctly rounded.
+
+        Returns:
+            The value at this value's own precision, rounded half to even.
+
+        Raises:
+            OverflowError: If the result is too small to represent.
+            Error: Propagated from the arithmetic.
+        """
+        return bigfloat_erf.erfc(self, self.precision)
+
+    def erfc(
+        self,
+        precision: Int,
+        rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
+    ) raises -> Self:
+        """Returns `1 - erf(x)` for this value, correctly rounded.
+
+        Args:
+            precision: How many bits the result keeps. Must be positive.
+            rounding_mode: Which way to round.
+
+        Returns:
+            What `erf.erfc()` returns for the same arguments.
+
+        Raises:
+            ValueError: If `precision` is not positive.
+            OverflowError: If the result is too small to represent.
+            Error: Propagated from the arithmetic.
+        """
+        return bigfloat_erf.erfc(self, precision, rounding_mode)
 
     # ===------------------------------------------------------------------=== #
     # The exponentials and the logarithms

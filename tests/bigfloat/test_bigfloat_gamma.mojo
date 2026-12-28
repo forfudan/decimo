@@ -16,11 +16,13 @@
 
 
 """
-Tests `gamma()` and `lgamma()` of `BigFloat`, and the tables under them.
+Tests `gamma()`, `lgamma()` and `digamma()` of `BigFloat`, and the tables
+under them.
 
-The two tables of results come from mpmath at 3000 bits, rounded in exact
+The three tables of results come from mpmath at 3000 bits, rounded in exact
 integers. They hold ordinary arguments, and the ones a deciding loop cannot
-settle: next to an integer, next to a pole, and next to a zero of `lgamma`.
+settle: next to an integer, next to a pole, and next to a zero of `lgamma` or
+`digamma`.
 
 The other tests need no reference: the recurrence, the reflection formula, and
 each kernel against itself at a larger width.
@@ -40,6 +42,8 @@ from decimo.bigfloat.constants import (
 from decimo.bigfloat.exponential import exp, ln
 from decimo.bigfloat.gamma import (
     GAMMA_SLACK,
+    digamma,
+    digamma_at_width,
     gamma,
     gamma_at_width,
     lgamma,
@@ -190,6 +194,95 @@ def test_lgamma_against_the_table() raises:
             )
 
 
+def test_digamma_against_the_table() raises:
+    """Every mode, against mpmath."""
+    var rows: List[_Row] = [
+        _Row(1, 0, 0, 53, -5199096506725912, -53, True),
+        _Row(0, 1, 1, 62, -4527545867022497631, -61, True),
+        _Row(10, 0, 0, 53, 5070496060525717, -51, False),
+        _Row(0, -1, 1, 53, 5258759462805642, -57, False),
+        _Row(-3, -1, 2, 62, 2574632749369671400, -59, True),
+        _Row(1, 1, 1, 53, 5258759462805642, -57, False),
+        _Row(0, 1, 300, 53, -4503599627370496, 248, False),
+        _Row(0, -1, 300, 53, 9007199254740991, 247, True),
+        _Row(0, 3, 300, 53, -6004799503160661, 246, False),
+        _Row(-1, 1, 90, 24, -16777215, 66, True),
+        _Row(-1, -1, 90, 24, 8388608, 67, False),
+        _Row(-7, 1, 90, 24, -16777215, 66, True),
+        _Row(-7, -1, 90, 1, 1, 90, False),
+        _Row(-1000000007, -1, 120, 53, 4503599627370496, 68, False),
+        _Row(-7, 3, 90, 24, -11184810, 65, True),
+        _Row(1000000007, 1, 7, 53, 5833080770655010, -48, True),
+        _Row(1152921504606846976, 0, 0, 53, 5853107595155024, -47, False),
+        _Row(-100, 1, 1, 62, 2654702271777761697, -59, False),
+    ]
+    for row in rows:
+        for mode in _modes():
+            row.check(
+                digamma(row.argument(), row.precision, mode), mode, "digamma"
+            )
+
+
+def test_digamma_of_an_integer_and_a_half() raises:
+    """`psi(n)` is `1 + 1/2 + ... + 1/(n - 1)` less Euler's constant."""
+    var sum = BigFloat.zero(300)
+    for n in range(1, 60):
+        _assert_within(
+            digamma(BigFloat.from_int(n, 20), 200),
+            subtract(sum, euler_gamma_at_width(300), 300),
+            190,
+            1,
+            "digamma of an integer",
+        )
+        sum = add(
+            sum,
+            divide(BigFloat.from_int(1, 1), BigFloat.from_int(n, 20), 300),
+            300,
+        )
+    # The reflection formula has nothing to add half way between two poles.
+    for n in range(1, 10):
+        var x = BigFloat.from_int(2 * n - 1, 20).scaleb(-1)
+        assert_true(
+            digamma(subtract(BigFloat.from_int(1, 1), x, 60), 100)
+            == digamma(x, 100)
+        )
+
+
+def test_digamma_next_to_its_zeros() raises:
+    """The positive zero, and the one between -1 and 0."""
+    var zeros = [
+        "1.46163214496836234126265954232572132846819620400644635129599",
+        "-0.50408300826445540925826930453330249895538518236857984517727",
+    ]
+    for text in zeros:
+        for bits in [20, 60, 150]:
+            var x = BigFloat(text, bits)
+            var value = digamma(x, 100)
+            assert_true(value.logb() < BigInt(6 - bits))
+            _assert_within(value, digamma(x, 900), 99, 1, "digamma at a zero")
+
+
+def test_digamma_special_values() raises:
+    """Zeros, poles, infinities and a NaN."""
+    var zero = BigFloat.zero(20)
+    var infinity = BigFloat.infinity(20, False)
+    assert_true(digamma(zero, 53).is_infinite() and digamma(zero, 53).sign)
+    assert_true(digamma(-zero, 53).is_infinite())
+    assert_true(not digamma(-zero, 53).sign)
+    assert_true(digamma(infinity, 53).is_infinite())
+    assert_true(not digamma(infinity, 53).sign)
+    assert_true(digamma(-infinity, 53).is_nan())
+    assert_true(digamma(BigFloat.nan(20), 53).is_nan())
+    assert_true(digamma(BigFloat.from_int(-3, 20), 53).is_nan())
+    # Far out it is the logarithm.
+    var huge = BigFloat.power_of_two(Int.max)
+    assert_true(digamma(huge, 53) == ln(huge, 53))
+    assert_true(
+        digamma(BigFloat.power_of_two(Int.min + 1), 53)
+        == -BigFloat.power_of_two(Int.max)
+    )
+
+
 def test_gamma_of_an_integer_is_a_factorial() raises:
     """Exact where it fits, in every mode, and rounded once where not."""
     for n in range(1, 60):
@@ -320,6 +413,13 @@ def test_the_kernels_keep_to_their_bound() raises:
                 GAMMA_SLACK // 2,
                 "lgamma_at_width of " + text,
             )
+            _assert_within(
+                digamma_at_width(x, width),
+                digamma_at_width(x, width + 200),
+                width,
+                GAMMA_SLACK // 2,
+                "digamma_at_width of " + text,
+            )
 
 
 def test_bernoulli_numbers() raises:
@@ -368,6 +468,11 @@ def test_the_methods() raises:
     assert_true(
         x.lgamma(40, RoundingMode.ROUND_UP)
         == lgamma(x, 40, RoundingMode.ROUND_UP)
+    )
+    assert_true(x.digamma() == digamma(x, 80))
+    assert_true(
+        x.digamma(40, RoundingMode.ROUND_UP)
+        == digamma(x, 40, RoundingMode.ROUND_UP)
     )
 
 

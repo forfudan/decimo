@@ -332,6 +332,348 @@ def test_lgamma_against_the_table() raises:
             )
 
 
+def test_digamma_against_the_table() raises:
+    """Test every mode against mpmath."""
+    var rows: List[_Row] = [
+        _Row(
+            "0.5",
+            28,
+            "-1.963510026021423479440976332",
+            "-1.963510026021423479440976333",
+            True,
+        ),
+        _Row(
+            "-1.5",
+            40,
+            "0.7031566406452431872256903336679110994735",
+            "0.7031566406452431872256903336679110994736",
+            False,
+        ),
+        _Row(
+            "1",
+            28,
+            "-0.5772156649015328606065120900",
+            "-0.5772156649015328606065120901",
+            True,
+        ),
+        _Row(
+            "100.5",
+            28,
+            "4.605174352581845211868678785",
+            "4.605174352581845211868678786",
+            True,
+        ),
+        _Row(
+            "0.001",
+            12,
+            "-1000.57557193",
+            "-1000.57557194",
+            False,
+        ),
+        _Row(
+            "1.461632144968362341262659542325721328468",
+            28,
+            "-1.898611714837602976558325268E-40",
+            "-1.898611714837602976558325269E-40",
+            True,
+        ),
+        _Row(
+            "-0.504083008264455409258269304533302498955",
+            28,
+            "3.443452783502240665525515093E-39",
+            "3.443452783502240665525515094E-39",
+            False,
+        ),
+        _Row(
+            "1E-60",
+            28,
+            "-1.000000000000000000000000000E+60",
+            "-1.000000000000000000000000001E+60",
+            False,
+        ),
+        _Row(
+            "-1E-60",
+            28,
+            "9.999999999999999999999999999E+59",
+            "1.000000000000000000000000000E+60",
+            True,
+        ),
+        _Row(
+            "3E-60",
+            28,
+            "-3.333333333333333333333333333E+59",
+            "-3.333333333333333333333333334E+59",
+            False,
+        ),
+        _Row(
+            "-1.99999999999999999999999999999999999999999999999999",
+            28,
+            "-9.999999999999999999999999999E+49",
+            "-1.000000000000000000000000000E+50",
+            True,
+        ),
+        _Row(
+            "-3.0000000000000000000000000000000000000004",
+            9,
+            "2.50000000E+39",
+            "2.50000001E+39",
+            False,
+        ),
+        _Row(
+            "-100000000000000000000000000000000000000000000000000.5",
+            28,
+            "115.1292546497022842008995727",
+            "115.1292546497022842008995728",
+            False,
+        ),
+        _Row(
+            "-1000000000000000000000000000000.00000000000000000001",
+            9,
+            "1.00000000E+20",
+            "1.00000001E+20",
+            False,
+        ),
+        _Row(
+            "1E+300",
+            28,
+            "690.7755278982137052053974364",
+            "690.7755278982137052053974365",
+            False,
+        ),
+        _Row(
+            "-100000000000000000000000000000000000000000000000006.9",
+            2,
+            "1.0E+2",
+            "1.1E+2",
+            True,
+        ),
+        _Row(
+            "-1.0000000000000000000000000000000000000000000000000000000000003",
+            28,
+            "3.333333333333333333333333333E+60",
+            "3.333333333333333333333333334E+60",
+            False,
+        ),
+    ]
+    for row in rows:
+        for mode in _modes():
+            testing.assert_equal(
+                String(BigDecimal(row.x).digamma(row.precision, mode)),
+                String(row.expected(mode)),
+                "digamma of " + row.x + " under " + String(mode),
+            )
+
+
+def test_erf_against_the_table() raises:
+    """Test every mode against mpmath."""
+    var rows: List[_Row] = [
+        _Row(
+            "0.5",
+            28,
+            "0.5204998778130465376827466538",
+            "0.5204998778130465376827466539",
+            True,
+        ),
+        _Row(
+            "-1.25",
+            40,
+            "-0.9229001282564582301365234811972811404236",
+            "-0.9229001282564582301365234811972811404237",
+            False,
+        ),
+        _Row(
+            "2",
+            28,
+            "0.9953222650189527341620692563",
+            "0.9953222650189527341620692564",
+            True,
+        ),
+        _Row(
+            "6.2",
+            28,
+            "0.9999999999999999981833243827",
+            "0.9999999999999999981833243828",
+            True,
+        ),
+        _Row(
+            "8",
+            28,
+            "0.9999999999999999999999999999",
+            "1.000000000000000000000000000",
+            True,
+        ),
+        _Row(
+            "-8",
+            28,
+            "-0.9999999999999999999999999999",
+            "-1.000000000000000000000000000",
+            True,
+        ),
+        _Row(
+            "1E-60",
+            28,
+            "1.128379167095512573896158903E-60",
+            "1.128379167095512573896158904E-60",
+            False,
+        ),
+        _Row("1000", 9, "0.999999999", "1.00000000", True),
+        _Row(
+            "3.5",
+            5,
+            "0.99999",
+            "1.0000",
+            True,
+        ),
+        _Row(
+            "0.0001",
+            16,
+            "0.0001128379163334248",
+            "0.0001128379163334249",
+            True,
+        ),
+    ]
+    for row in rows:
+        for mode in _modes():
+            testing.assert_equal(
+                String(BigDecimal(row.x).erf(row.precision, mode)),
+                String(row.expected(mode)),
+                "erf of " + row.x + " under " + String(mode),
+            )
+
+
+def test_erfc_against_the_table() raises:
+    """Test every mode against mpmath."""
+    var rows: List[_Row] = [
+        _Row(
+            "0.5",
+            28,
+            "0.4795001221869534623172533461",
+            "0.4795001221869534623172533462",
+            False,
+        ),
+        _Row(
+            "-1.25",
+            40,
+            "1.922900128256458230136523481197281140423",
+            "1.922900128256458230136523481197281140424",
+            True,
+        ),
+        _Row(
+            "2",
+            28,
+            "0.004677734981047265837930743632",
+            "0.004677734981047265837930743633",
+            True,
+        ),
+        _Row(
+            "6.2",
+            28,
+            "1.816675617238131072378240345E-18",
+            "1.816675617238131072378240346E-18",
+            True,
+        ),
+        _Row(
+            "8",
+            28,
+            "1.122429717298292707996788844E-29",
+            "1.122429717298292707996788845E-29",
+            False,
+        ),
+        _Row(
+            "-8",
+            28,
+            "1.999999999999999999999999999",
+            "2.000000000000000000000000000",
+            True,
+        ),
+        _Row(
+            "1E-60",
+            28,
+            "0.9999999999999999999999999999",
+            "1.000000000000000000000000000",
+            True,
+        ),
+        _Row(
+            "-1E-60",
+            28,
+            "1.000000000000000000000000000",
+            "1.000000000000000000000000001",
+            False,
+        ),
+        _Row(
+            "3.5",
+            5,
+            "7.4309E-7",
+            "7.4310E-7",
+            True,
+        ),
+        _Row(
+            "20.25",
+            28,
+            "2.272956417880783670852495026E-180",
+            "2.272956417880783670852495027E-180",
+            False,
+        ),
+        _Row(
+            "40",
+            60,
+            "1.89696105996627650926827825971341543493690756392918618346283E-697",
+            "1.89696105996627650926827825971341543493690756392918618346284E-697",
+            False,
+        ),
+    ]
+    for row in rows:
+        for mode in _modes():
+            testing.assert_equal(
+                String(BigDecimal(row.x).erfc(row.precision, mode)),
+                String(row.expected(mode)),
+                "erfc of " + row.x + " under " + String(mode),
+            )
+
+
+def test_lgamma_far_below_zero() raises:
+    """Test a negative argument with more digits than the precision."""
+    var x = BigDecimal("-100000000000000000000000000000000000000000000000000.5")
+    testing.assert_equal(String(x.lgamma(2)), "-1.1E+52")
+    testing.assert_equal(
+        String(x.lgamma(60)),
+        "-11412925464970228420089957273421821038005507443143979.7836299",
+    )
+
+
+def test_erf_out_of_range() raises:
+    """Test zero, and results next to a limit or past the exponent range."""
+    testing.assert_equal(String(BigDecimal(0).erf()), "0")
+    testing.assert_equal(String(BigDecimal(0).erfc()), "1")
+    var huge = BigDecimal("1E+2000000000000000000")
+    testing.assert_true(huge.erf() == BigDecimal(1))
+    testing.assert_equal(
+        String(huge.erf(5, RoundingMode.ROUND_DOWN)), "0.99999"
+    )
+    testing.assert_true((-huge).erfc() == BigDecimal(2))
+    testing.assert_equal(
+        String((-huge).erfc(5, RoundingMode.ROUND_FLOOR)), "1.9999"
+    )
+    testing.assert_equal(
+        String(BigDecimal("2.3E+9").erfc(5)), "1.3038E-2297417809268202178"
+    )
+    for text in ["2.305E+9", "2.6E+9", "1E+2000000000000000000"]:
+        with testing.assert_raises(contains="too small"):
+            _ = BigDecimal(text).erfc()
+
+
+def test_digamma_at_the_ends_of_the_range() raises:
+    """Test the largest and the smallest exponents."""
+    testing.assert_equal(
+        String(BigDecimal("1E+2305843009213693951").digamma()),
+        "5309399739799983625.155108668",
+    )
+    testing.assert_equal(
+        String(BigDecimal("3E-2305843009213693951").digamma(5)),
+        "-3.3333E+2305843009213693950",
+    )
+
+
 def test_gamma_of_an_integer() raises:
     """Test that gamma(n) is (n - 1)!, exact where it fits."""
     for n in range(1, 80):
@@ -359,6 +701,8 @@ def test_gamma_at_a_pole_raises() raises:
             _ = BigDecimal(text).gamma()
         with testing.assert_raises(contains="ValueError"):
             _ = BigDecimal(text).lgamma()
+        with testing.assert_raises(contains="ValueError"):
+            _ = BigDecimal(text).digamma()
 
 
 def test_gamma_out_of_range_raises() raises:
