@@ -16,7 +16,7 @@ This is a list of changes for the Decimo package (formerly DeciMojo).
 
 1. `BigDecimal.arctan2()` works in binary inside, as `arctan()` does. At 1000 digits it is thousands of times faster (PR #418).
 1. The user manual has a page on limits: how large and how small each type can be, and what happens past that (PR #424).
-1. Decimo is on [Mojo Forge](https://forge.mojolang.org), the new package channel for Mojo, starting with v0.17.0. The installation instructions use it (PR #427).
+1. Decimo is on [Mojo Forge](https://forge.mojolang.org), a new package channel for Mojo, starting with v0.17.0. The installation instructions use it (PR #427).
 
 ### 🩹 Fixed in v0.18.0
 

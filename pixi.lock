@@ -21,8 +21,8 @@ environments:
   benchdoc:
     channels:
     - url: https://conda.modular.com/max/
-    - url: https://forge.mojolang.org/
     - url: https://conda.anaconda.org/conda-forge/
+    - url: https://forge.mojolang.org/
     indexes:
     - https://pypi.org/simple
     packages:
@@ -236,8 +236,8 @@ environments:
   default:
     channels:
     - url: https://conda.modular.com/max/
-    - url: https://forge.mojolang.org/
     - url: https://conda.anaconda.org/conda-forge/
+    - url: https://forge.mojolang.org/
     packages:
       linux-64:
       - conda: https://conda.anaconda.org/conda-forge/linux-64/_openmp_mutex-4.5-20_gnu.conda
@@ -441,8 +441,8 @@ environments:
   publish:
     channels:
     - url: https://conda.modular.com/max/
-    - url: https://forge.mojolang.org/
     - url: https://conda.anaconda.org/conda-forge/
+    - url: https://forge.mojolang.org/
     packages:
       linux-64:
       - conda: https://conda.anaconda.org/conda-forge/linux-64/_openmp_mutex-4.5-20_gnu.conda
@@ -770,8 +770,8 @@ environments:
   py313:
     channels:
     - url: https://conda.modular.com/max/
-    - url: https://forge.mojolang.org/
     - url: https://conda.anaconda.org/conda-forge/
+    - url: https://forge.mojolang.org/
     packages:
       linux-64:
       - conda: https://conda.anaconda.org/conda-forge/linux-64/_openmp_mutex-4.5-20_gnu.conda
@@ -1099,8 +1099,8 @@ environments:
   py314:
     channels:
     - url: https://conda.modular.com/max/
-    - url: https://forge.mojolang.org/
     - url: https://conda.anaconda.org/conda-forge/
+    - url: https://forge.mojolang.org/
     packages:
       linux-64:
       - conda: https://conda.anaconda.org/conda-forge/linux-64/_openmp_mutex-4.5-20_gnu.conda

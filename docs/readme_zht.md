@@ -128,11 +128,11 @@ Mojo 實現的輕量級 TOML v1.0
 ### 安裝 Decimo 庫（Mojo 項目）
 
 Decimo 可在 Mojo 的包倉庫 [Mojo Forge](https://forge.mojolang.org)
-中獲取。爲了訪問此倉庫，請將其添加到您的 `pixi.toml` 文件中的 `channels`
-列表：
+中獲取。爲了訪問此倉庫，請將其添加到您的 `pixi.toml` 文件中 `channels`
+列表的末尾：
 
 ```toml
-channels = ["https://conda.modular.com/max", "https://forge.mojolang.org", "conda-forge"]
+channels = ["https://conda.modular.com/max", "conda-forge", "https://forge.mojolang.org"]
 ```
 
 接下來，您可以使用以下任一方法進行安裝：
@@ -152,8 +152,9 @@ channels = ["https://conda.modular.com/max", "https://forge.mojolang.org", "cond
    [此 GitHub 倉庫](https://github.com/forfudan/decimo) 並使用命令
    `pixi run package` 在本地構建包。
 
-v0.17.0 之前的版本只在較早的 modular-community 倉庫中：
-`https://repo.prefix.dev/modular-community`。
+更早的版本在 modular-community 倉庫中：
+`https://repo.prefix.dev/modular-community`。其中 v0.7.0 及之前的包名爲
+`decimojo`。
 
 下表總結了包版本及其對應的 Mojo 版本：
 
