@@ -1,0 +1,113 @@
+name: Publish to Mojo Forge
+
+# Builds the `decimo` library as a conda package and uploads it to Mojo Forge
+# (https://forge.mojolang.org).
+#
+# Three ways in:
+#
+#   * push a tag -- `git tag v0.18.0 && git push origin v0.18.0`. The tag has
+#     to match the library version in `pixi.toml`, or the run stops.
+#   * by hand from the Actions tab -> "Publish to Mojo Forge" -> Run workflow,
+#     with an existing tag, for when a run failed or never started.
+#   * a pull request that touches the package tables or this file builds and
+#     tests the package, and uploads nothing.
+#
+# Uploading uses trusted publishing: the claim of the name `decimo` on Mojo
+# Forge lists this repository and this file name, so there is no API key.
+# Renaming this file breaks publishing.
+#
+# The package holds the source, so one build serves every platform.
+
+on:
+  pull_request:
+    paths:
+      - "pixi.toml"
+      - ".github/workflows/release_forge.yaml"
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Existing tag to publish, e.g. v0.17.0"
+        required: true
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  publish:
+    name: Build, test and publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      id-token: write # For trusted publishing
+    env:
+      # Empty on a pull request.
+      TAG: ${{ inputs.tag || (github.ref_type == 'tag' && github.ref_name) || '' }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.tag && format('refs/tags/{0}', inputs.tag) || github.ref }}
+          fetch-depth: 0
+
+      - uses: prefix-dev/setup-pixi@v0.10.2
+        with:
+          run-install: false
+
+      # v0.17.0 is older than the package tables, so it takes the manifest of
+      # the commit this workflow runs from. The source stays that of the tag.
+      - name: Add the package tables to v0.17.0
+        if: env.TAG == 'v0.17.0'
+        run: |
+          git checkout "$GITHUB_SHA" -- pixi.toml pixi.lock
+          pixi workspace version set 0.17.0
+
+      - name: Check the tag against the library version
+        if: env.TAG != ''
+        run: |
+          library=$(sed -n 's/^version = "\(.*\)"/\1/p' pixi.toml | head -1)
+          if [ "$TAG" != "v$library" ]; then
+            echo "tag $TAG and pixi.toml $library disagree" >&2
+            exit 1
+          fi
+
+      # Install the package in an empty project, as a user would.
+      - name: Build and test the package
+        run: |
+          channel="$RUNNER_TEMP/channel"
+          project="$RUNNER_TEMP/project"
+          mkdir -p "$channel" "$project"
+          pixi publish --target-channel "file://$channel"
+          cat > "$project/pixi.toml" <<EOF
+          [workspace]
+          name = "project"
+          channels = ["file://$channel", "https://conda.modular.com/max", "conda-forge"]
+          platforms = ["linux-64"]
+
+          [dependencies]
+          decimo = "*"
+          mojo = "*"
+          EOF
+          cat > "$project/main.mojo" <<'EOF'
+          from decimo import BigDecimal, BigInt
+
+
+          def main() raises:
+              print(BigInt("2") ** 100)
+              print(BigDecimal("2").sqrt(precision=30))
+          EOF
+          cd "$project"
+          pixi run mojo run main.mojo | tee output.txt
+          diff output.txt - <<'EOF'
+          1267650600228229401496703205376
+          1.41421356237309504880168872421
+          EOF
+
+      - name: Publish
+        if: env.TAG != ''
+        run: pixi publish --target-channel https://prefix.dev/mojo-forge --generate-attestation
