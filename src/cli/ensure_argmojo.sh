@@ -4,7 +4,7 @@
 #
 # Two sources, tried in order:
 #
-#   1. The conda package `argmojo` from the modular-community channel
+#   1. The conda package `argmojo` from the Mojo Forge channel
 #      (declared in pixi.toml's [dependencies]).  If the environment already
 #      provides argmojo, nothing else is done.
 #
