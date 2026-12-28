@@ -125,7 +125,7 @@ The source is on [GitHub](https://github.com/forfudan/decimo), and the
 ## Installation
 
 Decimo is a [pixi](https://pixi.sh) package on
-[Mojo Forge](https://forge.mojolang.org), the package channel for Mojo. It
+[Mojo Forge](https://forge.mojolang.org), a package channel for Mojo. It
 needs Mojo 1.3.
 
 To start a new project with Decimo:
@@ -133,17 +133,17 @@ To start a new project with Decimo:
 ```bash
 pixi init my-project \
     -c https://conda.modular.com/max \
-    -c https://forge.mojolang.org \
-    -c conda-forge
+    -c conda-forge \
+    -c https://forge.mojolang.org
 cd my-project
 pixi add mojo decimo
 ```
 
-For an existing project, add the Mojo Forge channel to the `channels`
-list in `pixi.toml`:
+For an existing project, add the Mojo Forge channel at the end of the
+`channels` list in `pixi.toml`:
 
 ```toml
-channels = ["https://conda.modular.com/max", "https://forge.mojolang.org", "conda-forge"]
+channels = ["https://conda.modular.com/max", "conda-forge", "https://forge.mojolang.org"]
 ```
 
 Then run `pixi add decimo`, or add the dependency by hand and run
@@ -153,8 +153,13 @@ Then run `pixi add decimo`, or add the dependency by hand and run
 decimo = ">=0.17.0, <0.18.0"
 ```
 
-Versions before v0.17.0 are only in the older modular-community channel,
-`https://repo.prefix.dev/modular-community`.
+Mojo Forge comes last because some of its packages have the same name as an
+unrelated one on conda-forge, and pixi takes a package only from the first
+channel that has it.
+
+Older versions are in the modular-community channel,
+`https://repo.prefix.dev/modular-community`, up to v0.7.0 under the name
+`decimojo`.
 
 To check that it works, save this as `hello.mojo`:
 

@@ -126,12 +126,12 @@ general-purpose structured data parsing with a clean, simple API.
 
 ### Install Decimo library for Mojo projects
 
-Decimo is available on [Mojo Forge](https://forge.mojolang.org), the package
-channel for Mojo. To use it, add it to the `channels` list in your `pixi.toml`
-file:
+Decimo is available on [Mojo Forge](https://forge.mojolang.org), a package
+channel for Mojo. To use it, add it at the end of the `channels` list in your
+`pixi.toml` file:
 
 ```toml
-channels = ["https://conda.modular.com/max", "https://forge.mojolang.org", "conda-forge"]
+channels = ["https://conda.modular.com/max", "conda-forge", "https://forge.mojolang.org"]
 ```
 
 Then, you can install Decimo using any of these methods:
@@ -151,8 +151,9 @@ Then, you can install Decimo using any of these methods:
    [this GitHub repository](https://github.com/forfudan/decimo) and build the
    package locally using the command `pixi run package`.
 
-Versions before v0.17.0 are only in the older modular-community channel,
-`https://repo.prefix.dev/modular-community`.
+Older versions are in the modular-community channel,
+`https://repo.prefix.dev/modular-community`, up to v0.7.0 under the name
+`decimojo`.
 
 ---
 
