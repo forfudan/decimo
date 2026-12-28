@@ -938,7 +938,7 @@ with decimo.localcontext(prec=9):
 print("[PASS] exp, ln and log10 decide their rounding under every mode")
 
 
-# --- The sixteen functions `decimal` does not have ------------------------
+# --- The eighteen functions `decimal` does not have ------------------------
 #
 # `decimal` stops at `sqrt`, `exp`, `ln` and `log10`, so there is nothing to
 # compare against directly. Two references instead. `math` answers all of
@@ -1041,7 +1041,7 @@ for _y, _x in [("0", "0"), ("-0", "0"), ("0", "-0"), ("-0", "-0"), ("-0", "1")]:
     assert math.copysign(1, _ours) == math.copysign(1, _theirs), (_y, _x)
 print("[PASS] arcsin, arccos and arctan2 by identity and quadrant")
 
-# All sixteen against `math` at float precision, which is the cheapest check
+# All eighteen against `math` at float precision, which is the cheapest check
 # that none of them is wired to the wrong function.
 for _name, _stdlib, _text in [
     ("sin", math.sin, "1.25"),
@@ -1058,6 +1058,10 @@ for _name, _stdlib, _text in [
     ("arcsinh", math.asinh, "1.25"),
     ("arccosh", math.acosh, "1.25"),
     ("arctanh", math.atanh, "0.625"),
+    ("gamma", math.gamma, "4.75"),
+    ("gamma", math.gamma, "-1.25"),
+    ("lgamma", math.lgamma, "0.25"),
+    ("lgamma", math.lgamma, "100.5"),
 ]:
     with decimo.localcontext(prec=28):
         _ours = float(getattr(decimo.Decimal(_text), _name)())
@@ -1073,7 +1077,10 @@ with decimo.localcontext(prec=28):
         math.hypot(3.5, 7.25),
         rel_tol=1e-15,
     )
-print("[PASS] all sixteen agree with math at float precision")
+assert str(decimo.Decimal(30).gamma(rounding=decimo.ROUND_FLOOR)) == (
+    "8.841761993739701954543616000E+30"
+), "gamma(30) is 29!"
+print("[PASS] all eighteen agree with math at float precision")
 
 # `rounding=` is decimo's own here too, and the two directed modes have to
 # bracket the default rather than merely differ from it.
@@ -1116,6 +1123,9 @@ for _text, _name in [
     ("0.5", "arccosh"),
     ("1", "arctanh"),
     ("-2", "log1p"),
+    ("0", "gamma"),
+    ("-3", "lgamma"),
+    ("1e18", "gamma"),
 ]:
     try:
         getattr(decimo.Decimal(_text), _name)()

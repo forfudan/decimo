@@ -18,10 +18,26 @@
 #
 # ===----------------------------------------------------------------------=== #
 
-"""Implements functions for special operations on BigDecimal objects."""
+"""Implements functions for special operations on BigDecimal objects.
+
+The factorial and the permutations are products of integers. The gamma
+function and its logarithm are worked out in binary, in `bigfloat.gamma`, and
+the last digit is decided here.
+"""
 
 from decimo.bigdecimal.bigdecimal import BigDecimal
-from decimo.errors import ValueError
+from decimo.bigdecimal.exponential import (
+    _bits_for_digits,
+    _exact_reciprocal,
+    _round_by_deciding,
+    _rounded_beside,
+    _significant_digits,
+)
+from decimo.bigfloat.bigfloat import BigFloat
+from decimo.bigfloat.constants import euler_gamma_at_width
+import decimo.bigfloat.gamma as bigfloat_gamma
+from decimo.errors import OverflowError, ValueError
+from decimo.rounding_mode import RoundingMode
 
 # Extra significant digits carried during a rounded factorial, on top of the
 # requested precision and the digit count of `n`. Covers the rounding error
@@ -187,3 +203,301 @@ def permutation(x: BigDecimal, k: Int, precision: Int = 0) raises -> BigDecimal:
     for i in range(n - k + 1, n + 1):
         result = result.multiply(BigDecimal(i), working_precision)
     return result.multiply(BigDecimal(1), precision)
+
+
+# ===----------------------------------------------------------------------=== #
+# The gamma function
+# ===----------------------------------------------------------------------=== #
+
+
+comptime GAMMA_SLACK = 4
+"""Units in the last place `gamma` and `lgamma` may be off by at the width
+they are asked for.
+"""
+
+comptime _GAMMA_LARGEST_ARGUMENT = 150_000_000_000_000_000
+"""An argument whose `gamma` is out of range for sure.
+
+`gamma(1.5E+17)` is about `10^(2.5E+18)`, and the largest exponent is about
+`2.3E+18`. The exact limit is a little lower and is found from the result.
+"""
+
+comptime _GAMMA_ROOM = 64
+"""Bits an argument's rounding may cost before more are asked for.
+
+`_bits_for_digits()` carries ninety-six more bits than the digits need.
+"""
+
+
+def _nearest_integer(x: BigDecimal) raises -> Tuple[Int, BigDecimal]:
+    """The integer nearest to `x`, and what is left over.
+
+    Args:
+        x: The argument, below `10^18` in magnitude.
+
+    Returns:
+        The integer `n`, and `x - n` exactly.
+
+    Raises:
+        Error: Propagated from the arithmetic.
+    """
+    if x.adjusted() < -1:
+        return (0, x.copy())
+    var whole = x.to_integral_value(RoundingMode.ROUND_HALF_EVEN)
+    var rest = x.subtract(whole)
+    return (Int(whole), rest^)
+
+
+def _check_gamma_domain(x: BigDecimal, function: String) raises:
+    """Raises when `x` is zero or a negative integer.
+
+    Args:
+        x: The argument.
+        function: The caller, for the message.
+
+    Raises:
+        ValueError: At those arguments, which are the poles of `gamma`.
+    """
+    if x.is_zero() or (x.sign and x.is_integer()):
+        raise ValueError(
+            message=function
+            + " is not defined for zero or for a negative integer.",
+            function=function,
+        )
+
+
+def _bits_of_distance(distance: BigDecimal) -> Int:
+    """What a small distance is worth in bits.
+
+    Args:
+        distance: How far the argument is from a pole or a zero.
+
+    Returns:
+        The bits before its first digit, or zero when it is not small.
+    """
+    var places = -distance.adjusted()
+    if distance.is_zero() or places <= 0:
+        return 0
+    return (places * 10 + 2) // 3
+
+
+def _gamma_in_binary(x: BigDecimal, precision: Int) raises -> BigDecimal:
+    """`gamma(x)` to `precision` digits, worked out in the binary layer.
+
+    Args:
+        x: The argument, not a pole and within `_GAMMA_LARGEST_ARGUMENT`.
+        precision: The significant digits wanted.
+
+    Returns:
+        The value, within `GAMMA_SLACK` units of the last place.
+
+    Raises:
+        OverflowError: If the value is too large or too small to represent.
+        Error: Propagated from the conversions or the binary function.
+
+    Notes:
+
+    Rounding `x` to binary changes the result by `x psi(x)` times as much,
+    relatively, with `psi` the digamma function. Away from the poles that is
+    below 2^64, which the guard bits cover. At a distance `d` from a pole
+    `psi` is about `1/d`, so the argument is given the bits of `d` as well.
+    """
+    var target = _bits_for_digits(precision)
+    var extra = 0
+    # Closer to zero the distance to the pole there is `x` itself, and rounding
+    # `x` changes that by no more than a unit of its own.
+    if x.sign and x.adjusted() >= -1:
+        extra = _bits_of_distance(_nearest_integer(x)[1])
+    return bigfloat_gamma.gamma_at_width(
+        BigFloat.from_bigdecimal(x, target + extra), target
+    ).to_bigdecimal_rounded(precision, RoundingMode.ROUND_HALF_EVEN)
+
+
+def _gamma_beside_an_exact_value(
+    x: BigDecimal, precision: Int, rounding_mode: RoundingMode
+) raises -> Optional[BigDecimal]:
+    """`gamma(x)` when `x` is an integer or very close to one.
+
+    Args:
+        x: The argument, not a pole and within `_GAMMA_LARGEST_ARGUMENT`.
+        precision: The digits the result keeps.
+        rounding_mode: How to round.
+
+    Returns:
+        The rounded value, or nothing when the deciding loop can settle.
+
+    Raises:
+        Error: Propagated from the arithmetic.
+
+    Notes:
+
+    `_beside_an_exact_value()` in `bigfloat.gamma` has the formulas. Next to
+    a positive integer `n` the result is next to `(n - 1)!`, and next to 0, -1
+    and -2 it is next to `1/d`, `-1/d` and `1/(2 d)`. Next to any other pole
+    a factor of three is left in the denominator, so it does not terminate.
+
+    `(n - 1)!` has more than `precision + 1` significant digits once `n` is
+    above `2 precision + 17`, trailing zeros left out, and the loop settles.
+    """
+    var parts = _nearest_integer(x)
+    var n = parts[0]
+    if n < -2 or n > 2 * precision + 17:
+        return None
+    var exact: BigDecimal
+    if parts[1].is_zero():
+        exact = product_range(2, n - 1)
+        exact.round_to_precision_inplace(
+            precision,
+            rounding_mode,
+            remove_extra_digit_due_to_rounding=True,
+            fill_zeros_to_precision=False,
+        )
+        return exact^
+
+    # `|psi(n)|` is below a hundred and the terms after the first add less
+    # than as much again, so the correction is below `10^(A + 4)`, relatively,
+    # for `A` the adjusted exponent of the distance. A guard unit is above
+    # `10^-(m + 2)`, for `m` the larger of the two counts of digits.
+    var small = -(parts[1].adjusted() + 6)
+    if small < precision:
+        return None
+    if n >= 1:
+        exact = product_range(2, n - 1)
+    else:
+        # `2!` is two, and `0!` and `1!` are one.
+        var reciprocal = _exact_reciprocal(
+            parts[1].multiply(BigDecimal(2 if n == -2 else 1)), precision
+        )
+        if not reciprocal:
+            return None
+        exact = reciprocal.take()
+        if n == -1:
+            exact = -exact
+        n = 1 - n
+    if small < _significant_digits(exact):
+        return None
+    # `psi(1)` is negative, and `psi` of every larger integer is positive.
+    return _rounded_beside(
+        exact, precision, rounding_mode, (n == 1) != parts[1].sign
+    )
+
+
+def gamma_rounded(
+    x: BigDecimal, precision: Int, rounding_mode: RoundingMode
+) raises -> BigDecimal:
+    """Returns `gamma(x)` rounded to `precision` digits, decided not assumed.
+
+    Args:
+        x: The argument.
+        precision: The number of significant digits wanted.
+        rounding_mode: How to round the result.
+
+    Returns:
+        The correctly rounded value.
+
+    Raises:
+        ValueError: If `x` is zero or a negative integer.
+        OverflowError: If the result is too large or too small to represent.
+        Error: Propagated from the arithmetic.
+    """
+    _check_gamma_domain(x, "gamma()")
+    if x.compare_absolute(BigDecimal(_GAMMA_LARGEST_ARGUMENT)) > 0:
+        raise OverflowError(
+            message=(
+                "The result is too small to represent." if x.sign else "The result is too large to represent."
+            ),
+            function="gamma()",
+        )
+    var beside = _gamma_beside_an_exact_value(x, precision, rounding_mode)
+    if beside:
+        return beside.take()
+    return _round_by_deciding[_gamma_in_binary, GAMMA_SLACK](
+        x, precision, rounding_mode
+    )
+
+
+def _lgamma_in_binary(x: BigDecimal, precision: Int) raises -> BigDecimal:
+    """`ln |gamma(x)|` to `precision` digits, worked out in the binary layer.
+
+    Args:
+        x: The argument, not a pole, and not one or two.
+        precision: The significant digits wanted.
+
+    Returns:
+        The value, within `GAMMA_SLACK` units of the last place.
+
+    Raises:
+        Error: Propagated from the conversions or the binary function, or if
+            the value is too close to zero to be found.
+
+    Notes:
+
+    Next to one and two the value is `-0.577 d` and `0.423 d`, and a distance
+    `d` below the last digit asked for is answered that way. It would
+    otherwise take as many bits as `d` has zeros.
+
+    Rounding `x` to binary moves the value by `x psi(x)` times as much. How
+    much that is next to the value itself is known once there is one, so
+    each attempt says how many bits the argument needed.
+    """
+    var target = _bits_for_digits(precision)
+    var extra = 0
+    # The bits of `psi(x)`, which is below `ln |x| + 4/d` for the distance `d`
+    # to a pole.
+    var steep = 0
+    if x.adjusted() <= 17:
+        var parts = _nearest_integer(x)
+        var n = parts[0]
+        if n == 1 or n == 2:
+            if -parts[1].adjusted() >= precision + 3:
+                var slope = euler_gamma_at_width(target).to_bigdecimal_rounded(
+                    precision + 9, RoundingMode.ROUND_HALF_EVEN
+                )
+                if n == 1:
+                    slope = -slope
+                else:
+                    slope = BigDecimal(1).subtract(slope)
+                return parts[1].multiply(slope, precision)
+            extra = _bits_of_distance(parts[1])
+        elif n < 0 or (n == 0 and x.adjusted() == -1):
+            extra = _bits_of_distance(parts[1])
+            steep = extra
+        # Closer to zero the distance to the pole there is `x` itself, and
+        # rounding `x` changes that by no more than a unit of its own.
+    for _ in range(64):
+        var argument = BigFloat.from_bigdecimal(x, target + extra)
+        var answer = bigfloat_gamma.lgamma_at_width(argument, target)
+        var needed = (argument.logb() - answer.logb()).to_int() + steep + 8
+        if needed <= extra + _GAMMA_ROOM:
+            return answer.to_bigdecimal_rounded(
+                precision, RoundingMode.ROUND_HALF_EVEN
+            )
+        extra = needed
+    raise Error("lgamma() is too close to zero here for its digits to be found")
+
+
+def lgamma_rounded(
+    x: BigDecimal, precision: Int, rounding_mode: RoundingMode
+) raises -> BigDecimal:
+    """Returns `ln |gamma(x)|` rounded to `precision` digits, decided.
+
+    Args:
+        x: The argument.
+        precision: The number of significant digits wanted.
+        rounding_mode: How to round the result.
+
+    Returns:
+        The correctly rounded value.
+
+    Raises:
+        ValueError: If `x` is zero or a negative integer.
+        OverflowError: If the result is too large to represent.
+        Error: Propagated from the arithmetic.
+    """
+    _check_gamma_domain(x, "lgamma()")
+    if x == BigDecimal(1) or x == BigDecimal(2):
+        # The only two integers where it is rational.
+        return BigDecimal.zero()
+    return _round_by_deciding[_lgamma_in_binary, GAMMA_SLACK](
+        x, precision, rounding_mode
+    )

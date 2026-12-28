@@ -830,7 +830,15 @@ struct BigDecimal(
         Raises:
             ValueError: If the value cannot be represented as an `Int`.
         """
-        return Int(self.to_string())
+        if self.coefficient.is_zero() or self.adjusted() < 0:
+            return 0
+        if self.adjusted() > 18:
+            # Past `Int.max`, and possibly too long to write out.
+            raise ValueError(
+                message="The value is out of the range of Int.",
+                function="BigDecimal.__int__()",
+            )
+        return Int(self.truncate().to_string(force_plain=True))
 
     def __float__(self) raises -> Float64:
         """Converts the BigDecimal to a floating-point number.
@@ -2443,6 +2451,59 @@ struct BigDecimal(
                 negative, or `k` is larger than 10^6.
         """
         return bigdecimal_special.permutation(self, k, precision)
+
+    def gamma(
+        self,
+        precision: Int = PRECISION,
+        rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
+    ) raises -> Self:
+        """Returns the gamma function of this value.
+
+        `gamma(n)` is `(n - 1)!` for a positive integer, and the function
+        carries the factorial to every other value: `x!` is
+        `(x + 1).gamma()`.
+
+        Args:
+            precision: The number of significant digits for the result.
+            rounding_mode: How to round the result, which is correctly
+                rounded in every mode.
+
+        Returns:
+            The gamma function of this value.
+
+        Raises:
+            ValueError: If `self` is zero or a negative integer.
+            OverflowError: If the result is too large or too small to
+                represent.
+            Error: If the underlying computation fails.
+        """
+        return bigdecimal_special.gamma_rounded(self, precision, rounding_mode)
+
+    def lgamma(
+        self,
+        precision: Int = PRECISION,
+        rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
+    ) raises -> Self:
+        """Returns the natural logarithm of the magnitude of `gamma(self)`.
+
+        This has a value long after `gamma()` is too large. The sign of
+        `gamma()` is lost: it is negative when `floor(self)` is negative and
+        odd.
+
+        Args:
+            precision: The number of significant digits for the result.
+            rounding_mode: How to round the result, which is correctly
+                rounded in every mode.
+
+        Returns:
+            The logarithm.
+
+        Raises:
+            ValueError: If `self` is zero or a negative integer.
+            OverflowError: If the result is too large to represent.
+            Error: If the underlying computation fails.
+        """
+        return bigdecimal_special.lgamma_rounded(self, precision, rounding_mode)
 
     @always_inline
     def ln(

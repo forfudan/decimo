@@ -1143,6 +1143,8 @@ def PyInit__decimo() abi("C") -> PythonObject:
             .def_py_c_method[static_method=False](method_arcsinh, "arcsinh")
             .def_py_c_method[static_method=False](method_arccosh, "arccosh")
             .def_py_c_method[static_method=False](method_arctanh, "arctanh")
+            .def_py_c_method[static_method=False](method_gamma, "gamma")
+            .def_py_c_method[static_method=False](method_lgamma, "lgamma")
             .def_py_c_method[static_method=False](method_arctan2, "arctan2")
             .def_py_c_method[static_method=False](method_hypot, "hypot")
             .def_py_c_method[static_method=False](
@@ -3302,7 +3304,7 @@ def method_log10(
 # --- The mathematics `decimal` does not have -------------------------------
 #
 # `decimal` offers `sqrt`, `exp`, `ln` and `log10` and stops there. The
-# sixteen below are decimo's own, and they are exposed exactly as those four
+# eighteen below are decimo's own, and they are exposed exactly as those four
 # are: the context precision, an optional context that is accepted and
 # ignored, and an optional `rounding` which is decimo's addition and defaults
 # to half to even. Each answer is decided rather than approximated, because
@@ -3396,6 +3398,18 @@ def _do_arctanh(
     value: BigDecimal, digits: Int, mode: RoundingMode
 ) raises -> BigDecimal:
     return value.arctanh(digits, mode)
+
+
+def _do_gamma(
+    value: BigDecimal, digits: Int, mode: RoundingMode
+) raises -> BigDecimal:
+    return value.gamma(digits, mode)
+
+
+def _do_lgamma(
+    value: BigDecimal, digits: Int, mode: RoundingMode
+) raises -> BigDecimal:
+    return value.lgamma(digits, mode)
 
 
 def method_sin(
@@ -3522,6 +3536,29 @@ def method_arctanh(
     return _method_to_precision[
         _do_arctanh,
         "arctanh() needs a value strictly between minus one and one",
+    ](py_self, py_args, py_kwargs)
+
+
+def method_gamma(
+    py_self: PyObjectPtr, py_args: PyObjectPtr, py_kwargs: PyObjectPtr
+) abi("C") -> PyObjectPtr:
+    """`gamma(context=None, rounding=None)`, to the context precision."""
+    return _method_to_precision[
+        _do_gamma,
+        (
+            "gamma() needs a value that is not zero or a negative integer, and"
+            " a result in range"
+        ),
+    ](py_self, py_args, py_kwargs)
+
+
+def method_lgamma(
+    py_self: PyObjectPtr, py_args: PyObjectPtr, py_kwargs: PyObjectPtr
+) abi("C") -> PyObjectPtr:
+    """`lgamma(context=None, rounding=None)`, to the context precision."""
+    return _method_to_precision[
+        _do_lgamma,
+        "lgamma() needs a value that is not zero or a negative integer",
     ](py_self, py_args, py_kwargs)
 
 
