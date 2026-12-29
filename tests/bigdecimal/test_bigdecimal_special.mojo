@@ -107,6 +107,18 @@ struct _Row(Copyable):
         )
 
 
+@fieldwise_init
+struct _Pair(Copyable):
+    """Two arguments, a precision, and the two neighbours of the true value."""
+
+    var a: String
+    var b: String
+    var precision: Int
+    var toward_zero: String
+    var away: String
+    var nearest_is_away: Bool
+
+
 def _modes() -> List[RoundingMode]:
     """All seven of them."""
     return [
@@ -659,6 +671,276 @@ def test_erfc_against_the_table() raises:
                 String(row.expected(mode)),
                 "erfc of " + row.x + " under " + String(mode),
             )
+
+
+def test_beta_against_the_table() raises:
+    """Test every mode against mpmath and exact fractions, both ways round."""
+    var rows: List[_Pair] = [
+        _Pair("1", "0.9999999", 1, "1", "2", False),
+        _Pair(
+            "2",
+            "3",
+            28,
+            "8333333333333333333333333333E-29",
+            "8333333333333333333333333334E-29",
+            False,
+        ),
+        _Pair("1", "8", 28, "125E-3", "125E-3", False),
+        _Pair(
+            "0.5",
+            "0.5",
+            28,
+            "3141592653589793238462643383E-27",
+            "3141592653589793238462643384E-27",
+            False,
+        ),
+        _Pair("-0.5", "2", 9, "-4E0", "-4E0", False),
+        _Pair(
+            "-1.5",
+            "-2.25",
+            28,
+            "-1537613301244009999547900531E-26",
+            "-1537613301244009999547900532E-26",
+            True,
+        ),
+        _Pair(
+            "-7.3",
+            "2.5",
+            40,
+            "-8909803724929758209549387285281781056125E-42",
+            "-8909803724929758209549387285281781056126E-42",
+            True,
+        ),
+        _Pair(
+            "-3",
+            "2",
+            28,
+            "1666666666666666666666666666E-28",
+            "1666666666666666666666666667E-28",
+            True,
+        ),
+        _Pair(
+            "0.1",
+            "0.2",
+            28,
+            "1459937149276482994287309662E-26",
+            "1459937149276482994287309663E-26",
+            True,
+        ),
+        _Pair(
+            "1E+30",
+            "2.5",
+            28,
+            "1329340388179137020473625612E-102",
+            "1329340388179137020473625613E-102",
+            True,
+        ),
+        _Pair(
+            "-1234567890123456.5",
+            "0.25",
+            28,
+            "4325012160636292370749992851E-31",
+            "4325012160636292370749992852E-31",
+            False,
+        ),
+        _Pair(
+            "1.000000000000000000000000000000000000000000000000000000000001",
+            "0.25",
+            28,
+            "3999999999999999999999999999E-27",
+            "4E0",
+            True,
+        ),
+        _Pair(
+            "1.000000000000000000000000000000000000000000000000000000000001",
+            "-0.25",
+            9,
+            "-4E0",
+            "-400000001E-8",
+            False,
+        ),
+        _Pair(
+            "4.000000000000000000000000000000000000000000000000000000000001",
+            "5",
+            28,
+            "3571428571428571428571428571E-30",
+            "3571428571428571428571428572E-30",
+            False,
+        ),
+        _Pair(
+            "2.000000000000000000000000000000000000000000000000000000000001",
+            "4",
+            28,
+            "4999999999999999999999999999E-29",
+            "5E-2",
+            True,
+        ),
+        _Pair(
+            "2.000000000000000000000000000000000000000000000000000000000001",
+            "-0.5",
+            28,
+            "-4E0",
+            "-4000000000000000000000000001E-27",
+            False,
+        ),
+        _Pair(
+            "1E-60", "2.5", 28, "9999999999999999999999999999E32", "1E60", True
+        ),
+        _Pair(
+            "-1.000000000000000000000000000000000000000000000000000000000001",
+            "1.25",
+            28,
+            "2499999999999999999999999999E32",
+            "25E58",
+            True,
+        ),
+        _Pair(
+            "-2.000000000000000000000000000000000000000000000000000000000001",
+            "0.5",
+            28,
+            "-3749999999999999999999999999E32",
+            "-375E57",
+            True,
+        ),
+        _Pair(
+            "1E-90",
+            "1E-90",
+            28,
+            "1999999999999999999999999999E63",
+            "2E90",
+            True,
+        ),
+        _Pair(
+            "1E-90",
+            "-5E-91",
+            28,
+            "-1E90",
+            "-1000000000000000000000000001E63",
+            False,
+        ),
+        _Pair(
+            "-1E-90",
+            "-1E-90",
+            28,
+            "-1999999999999999999999999999E63",
+            "-2E90",
+            True,
+        ),
+        _Pair(
+            "1.000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001",
+            "0.999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999",
+            28,
+            "1E0",
+            "1000000000000000000000000001E-27",
+            False,
+        ),
+        _Pair(
+            "-2.000000000000000000000000000000000000000000000000000000000000000000000000000000000000000002",
+            "0.999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999",
+            28,
+            "-7499999999999999999999999999E-28",
+            "-75E-2",
+            True,
+        ),
+        _Pair(
+            "1E-90",
+            "1E-20",
+            28,
+            "1E90",
+            "1000000000000000000000000001E63",
+            False,
+        ),
+        _Pair(
+            "2",
+            "1E+200",
+            28,
+            "9999999999999999999999999999E-428",
+            "1E-400",
+            True,
+        ),
+        _Pair(
+            "4",
+            "1E+200",
+            28,
+            "5999999999999999999999999999E-827",
+            "6E-800",
+            True,
+        ),
+        _Pair(
+            "1E-60",
+            "1E+30",
+            28,
+            "9999999999999999999999999999E32",
+            "1E60",
+            True,
+        ),
+        _Pair(
+            "1E-60",
+            "4E+40",
+            28,
+            "9999999999999999999999999999E32",
+            "1E60",
+            True,
+        ),
+    ]
+    for row in rows:
+        var a = BigDecimal(row.a)
+        var b = BigDecimal(row.b)
+        var expected = _Row(
+            row.a,
+            row.precision,
+            row.toward_zero,
+            row.away,
+            row.nearest_is_away,
+        )
+        for mode in _modes():
+            for value in [
+                a.beta(row.precision, mode, other=b),
+                b.beta(row.precision, mode, other=a),
+            ]:
+                testing.assert_true(
+                    value == expected.expected(mode),
+                    "beta("
+                    + row.a
+                    + ", "
+                    + row.b
+                    + ") under "
+                    + String(mode)
+                    + " gave "
+                    + String(value),
+                )
+
+
+def test_beta_special_values() raises:
+    """Test zero, poles, exact results and the ends of the range."""
+    var half = BigDecimal("0.5")
+    testing.assert_equal(
+        String(BigDecimal(1).beta(other=BigDecimal(4))), "0.25"
+    )
+    testing.assert_equal(
+        String(BigDecimal("0.1").beta(other=BigDecimal(1))), "10"
+    )
+    testing.assert_equal(String(half.beta(other=BigDecimal("-2.5"))), "0")
+    testing.assert_equal(
+        String(BigDecimal(-2).beta(other=BigDecimal(1))), "-0.5"
+    )
+    for text in ["0 1", "0 0", "-2 0.5", "-2 3", "-2 -2", "-1E+30 0.5"]:
+        var parts = text.split(" ")
+        with testing.assert_raises(contains="ValueError"):
+            _ = BigDecimal(String(parts[0])).beta(
+                other=BigDecimal(String(parts[1]))
+            )
+    var tiny = BigDecimal("1E-2000000000000000000")
+    testing.assert_equal(
+        String(tiny.beta(4, RoundingMode.ROUND_DOWN, other=tiny)),
+        "1.999E+2000000000000000000",
+    )
+    var huge = BigDecimal("1E+2000000000000000000")
+    testing.assert_true(huge.beta(other=tiny) == huge)
+    testing.assert_true(huge.beta(other=BigDecimal(1)) == tiny)
+    for other in ["2", "1.5", "1E+30"]:
+        with testing.assert_raises(contains="OverflowError"):
+            _ = huge.beta(other=BigDecimal(other))
 
 
 def test_lgamma_far_below_zero() raises:

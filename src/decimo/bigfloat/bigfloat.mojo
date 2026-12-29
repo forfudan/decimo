@@ -41,6 +41,7 @@ from std.memory import bitcast
 
 from decimo.bigdecimal.bigdecimal import BigDecimal
 import decimo.bigfloat.arithmetics as bigfloat_arithmetics
+import decimo.bigfloat.beta as bigfloat_beta
 import decimo.bigfloat.comparison as bigfloat_comparison
 from decimo.bigfloat.conversion import (
     from_decimal_parts,
@@ -1795,6 +1796,52 @@ struct BigFloat(
             Error: Propagated from the arithmetic.
         """
         return bigfloat_gamma.digamma(self, precision, rounding_mode)
+
+    def beta(self, *, other: Self) raises -> Self:
+        """Returns the beta function of this value and another, correctly rounded.
+
+        Args:
+            other: The second argument.
+
+        Returns:
+            The value at the wider of the two precisions, rounded half to
+            even.
+
+        Raises:
+            OverflowError: If the result is too large or too small to
+                represent, or an argument is too close to the smallest
+                exponent to work with.
+            Error: Propagated from the arithmetic.
+        """
+        return bigfloat_beta.beta(
+            self, other, max(self.precision, other.precision)
+        )
+
+    def beta(
+        self,
+        precision: Int,
+        rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
+        *,
+        other: Self,
+    ) raises -> Self:
+        """Returns the beta function of this value and another, correctly rounded.
+
+        Args:
+            precision: How many bits the result keeps. Must be positive.
+            rounding_mode: Which way to round.
+            other: The second argument.
+
+        Returns:
+            What `beta.beta()` returns for the same arguments.
+
+        Raises:
+            ValueError: If `precision` is not positive.
+            OverflowError: If the result is too large or too small to
+                represent, or an argument is too close to the smallest
+                exponent to work with.
+            Error: Propagated from the arithmetic.
+        """
+        return bigfloat_beta.beta(self, other, precision, rounding_mode)
 
     def erf(self) raises -> Self:
         """Returns the error function of this value, correctly rounded.

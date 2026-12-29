@@ -940,7 +940,7 @@ with decimo.localcontext(prec=9):
 print("[PASS] exp, ln and log10 decide their rounding under every mode")
 
 
-# --- The twenty-one functions `decimal` does not have ------------------------
+# --- The twenty-two functions `decimal` does not have ------------------------
 #
 # `decimal` stops at `sqrt`, `exp`, `ln` and `log10`, so there is nothing to
 # compare against directly. Two references instead. `math` answers all but
@@ -1092,6 +1092,19 @@ assert str(decimo.Decimal(1).digamma(rounding=decimo.ROUND_UP)) == (
 assert str(decimo.Decimal(100).erf(rounding=decimo.ROUND_DOWN)) == (
     "0.9999999999999999999999999999"
 ), "erf never reaches one"
+assert str(decimo.Decimal(2).beta(3, rounding=decimo.ROUND_UP)) == (
+    "0.08333333333333333333333333334"
+), "beta(2, 3) is 1/12"
+assert str(decimo.Decimal("0.5").beta(decimo.Decimal("0.5"))) == (
+    "3.141592653589793238462643383"
+), "beta(1/2, 1/2) is pi"
+for _pair in [(0, 1), (-2, 3)]:
+    try:
+        decimo.Decimal(_pair[0]).beta(_pair[1])
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("beta at a pole should raise")
 print("[PASS] they agree with math at float precision")
 
 # `rounding=` is decimo's own here too, and the two directed modes have to

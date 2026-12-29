@@ -4,6 +4,7 @@ Modules:
 - bigfloat: Core struct with constructors, conversions, dunders and methods
 - arithmetics: add, subtract, multiply, divide
 - bernoulli: the Bernoulli numbers, which the gamma functions need
+- beta: beta
 - comparison: compare, compare_total, the six operators, min, max
 - constants: pi, ln2, ln10, e
 - conversion: the bridge to and from the decimal side

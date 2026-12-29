@@ -2531,6 +2531,40 @@ struct BigDecimal(
             self, precision, rounding_mode
         )
 
+    def beta(
+        self,
+        precision: Int = PRECISION,
+        rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
+        *,
+        other: Self,
+    ) raises -> Self:
+        """Returns the beta function of this value and another.
+
+        This is `gamma(a) * gamma(b) / gamma(a + b)`, and the order of the two
+        does not matter. It is zero when only `a + b` is zero or a negative
+        integer.
+
+        Args:
+            precision: The number of significant digits for the result.
+            rounding_mode: How to round the result, which is correctly
+                rounded in every mode.
+            other: The second argument.
+
+        Returns:
+            The beta function of the two values.
+
+        Raises:
+            ValueError: If an argument is zero or a negative integer. The only
+                exception is a negative integer `-n` or below next to a
+                positive integer `n`, where the value is finite.
+            OverflowError: If the result is too large or too small to
+                represent.
+            Error: If the underlying computation fails.
+        """
+        return bigdecimal_special.beta_rounded(
+            self, other, precision, rounding_mode
+        )
+
     def erf(
         self,
         precision: Int = PRECISION,

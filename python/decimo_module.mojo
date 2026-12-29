@@ -1307,6 +1307,15 @@ def PyInit__decimo() abi("C") -> PythonObject:
                 ),
             )
             .def_py_c_method[static_method=False](
+                method_beta,
+                "beta",
+                (
+                    "beta($self, /, other, context=None,"
+                    " rounding=None)\n--\n\nThe beta function,"
+                    " `gamma(a) * gamma(b) / gamma(a + b)`."
+                ),
+            )
+            .def_py_c_method[static_method=False](
                 method_erf,
                 "erf",
                 (
@@ -3555,7 +3564,7 @@ def method_log10(
 # --- The mathematics `decimal` does not have -------------------------------
 #
 # `decimal` offers `sqrt`, `exp`, `ln` and `log10` and stops there. The
-# twenty-one below are decimo's own, and they are exposed exactly as those four
+# twenty-two below are decimo's own, and they are exposed exactly as those four
 # are: the context precision, an optional context that is accepted and
 # ignored, and an optional `rounding` which is decimo's addition and defaults
 # to half to even. Each answer is decided rather than approximated, because
@@ -3870,7 +3879,7 @@ def _method_pair_to_precision[
 ](py_self: PyObjectPtr, py_args: PyObjectPtr, py_kwargs: PyObjectPtr) abi(
     "C"
 ) -> PyObjectPtr:
-    """The shared body of `arctan2` and `hypot`, which take a second value.
+    """The shared body of `arctan2`, `hypot` and `beta`, which take a second value.
 
     The shape is `quantize`'s rather than `sqrt`'s, because the first
     argument is a value and not a context: `other` is positional and
@@ -3955,6 +3964,12 @@ def _do_hypot(
     return value.hypot(digits, mode, other=other)
 
 
+def _do_beta(
+    value: BigDecimal, other: BigDecimal, digits: Int, mode: RoundingMode
+) raises -> BigDecimal:
+    return value.beta(digits, mode, other=other)
+
+
 def method_arctan2(
     py_self: PyObjectPtr, py_args: PyObjectPtr, py_kwargs: PyObjectPtr
 ) abi("C") -> PyObjectPtr:
@@ -3974,6 +3989,17 @@ def method_hypot(
     """`hypot(other, context=None, rounding=None)`, the other leg's length."""
     return _method_pair_to_precision[
         _do_hypot, "hypot", "hypot() is undefined for this pair"
+    ](py_self, py_args, py_kwargs)
+
+
+def method_beta(
+    py_self: PyObjectPtr, py_args: PyObjectPtr, py_kwargs: PyObjectPtr
+) abi("C") -> PyObjectPtr:
+    """`beta(other, context=None, rounding=None)`, to the context precision."""
+    return _method_pair_to_precision[
+        _do_beta,
+        "beta",
+        "beta() is undefined for this pair, or its result is out of range",
     ](py_self, py_args, py_kwargs)
 
 

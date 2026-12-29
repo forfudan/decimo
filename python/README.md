@@ -95,7 +95,7 @@ Everything a `decimal` program normally touches:
 decimo.pi(1000)  # 1000 digits of pi, by Chudnovsky with binary splitting
 decimo.e(50)  # 50 digits of e
 Decimal(2).sqrt(rounding=ROUND_FLOOR)  # and exp, ln, log10 too
-Decimal(1).sinh()  # and twenty more, listed below
+Decimal(1).sinh()  # and twenty-one more, listed below
 ```
 
 `pi()` and `e()` use the context precision when given no argument; `decimal`
@@ -103,14 +103,15 @@ has neither, and its documentation gives a recipe to write your own.
 
 The mathematics is `sin`, `cos`, `tan`, `arctan`, `arcsin`, `arccos`,
 `arctan2`, `expm1`, `log1p`, `hypot`, `sinh`, `cosh`, `tanh`, `arcsinh`,
-`arccosh`, `arctanh`, `gamma`, `lgamma`, `digamma`, `erf` and `erfc`. Each takes
-the context precision and an optional `rounding=`, like the four above, and each
-is correctly rounded. `arctan2` and `hypot` take the second value first:
-`y.arctan2(x)` is `atan2(y, x)`, and `x.hypot(y)` is the hypotenuse. `expm1` and
+`arccosh`, `arctanh`, `gamma`, `lgamma`, `digamma`, `beta`, `erf` and `erfc`. Each
+takes the context precision and an optional `rounding=`, like the four above, and
+each is correctly rounded. `arctan2`, `hypot` and `beta` take the second value
+first: `y.arctan2(x)` is `atan2(y, x)`, and `x.hypot(y)` is the hypotenuse. `expm1` and
 `log1p` are there for the same reason `math` has them -- near zero they keep the
 digits that `exp(x) - 1` and `ln(1 + x)` lose. `gamma` extends the factorial
 beyond the integers, with `gamma(n) = (n - 1)!`, `lgamma` is `ln(abs(gamma(x)))`
-and `digamma` is its derivative. `erf` is the error function, and `erfc` is
+and `digamma` is its derivative. `a.beta(b)` is
+`gamma(a) * gamma(b) / gamma(a + b)`. `erf` is the error function, and `erfc` is
 `1 - erf(x)` with every digit right for a large `x`.
 
 `rounding=` on `sqrt`, `exp`, `ln` and `log10` is decimo's own: `decimal`
