@@ -1149,7 +1149,7 @@ print("[PASS] rounding= brackets the answer for the new functions")
 
 # A rounding given by position counts, and one argument too many is refused.
 _given = decimo.Decimal("2.5")
-for _name in "sqrt exp ln log10 sin arctan sinh gamma erf zeta".split():
+for _name in "sqrt exp ln log10 sin arctan sinh gamma erf erfc zeta".split():
     _method = getattr(_given, _name)
     _down = str(_method(None, decimo.ROUND_DOWN))
     _up = str(_method(None, decimo.ROUND_UP))

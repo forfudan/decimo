@@ -702,6 +702,13 @@ def _from_decimal_by_scaling(
         )
         var whole = scaled >> guards
         var rest = scaled - (whole << guards)
+        # A rest that cannot be read is looked at first. Just below a power of
+        # two, a narrow guard takes the value for the power itself, and the
+        # length would then move the place there and back without end.
+        var sits = _where_the_rest_sits(rest, guards)
+        if sits == _UNREADABLE:
+            guards += guards
+            continue
         var length = whole.bit_length()
         if length != precision:
             # The place was out by exactly what the bit length says, and the
@@ -711,10 +718,6 @@ def _from_decimal_by_scaling(
             continue
         # The value sits on no boundary, so something is always dropped and
         # which side of the half it falls is the only question.
-        var sits = _where_the_rest_sits(rest, guards)
-        if sits == _UNREADABLE:
-            guards += guards
-            continue
         reaches_half = sits == _ABOVE_HALF
         passes_half = True
         kept = whole^

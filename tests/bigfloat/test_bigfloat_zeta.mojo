@@ -225,6 +225,7 @@ def test_special_values() raises:
     var infinity = BigFloat.infinity(20, False)
     assert_true(zeta(one, 53) == infinity)
     assert_true(zeta(infinity, 53) == one)
+    assert_true(zeta(infinity, 53, RoundingMode.ROUND_UP) == one)
     assert_true(zeta(-infinity, 53).is_nan())
     assert_true(zeta(BigFloat.nan(20), 53).is_nan())
     assert_true(zeta(-BigFloat.zero(20), 53) == BigFloat("-0.5", 20))
@@ -263,6 +264,23 @@ def test_long_arguments() raises:
         zeta(below, 53, down)
         == -BigFloat.from_int((1 << 53) - 1, 53).scaleb(200000 - 53)
     )
+
+
+def test_high_precisions() raises:
+    """Integers of a size where few powers are needed, and many bits."""
+    for item in [(217, 1024), (183, 856), (357, 2048), (365, 2048)]:
+        var s = BigFloat.from_int(item[0], 10)
+        var wide = zeta(s, item[1] + 500)
+        assert_true(
+            zeta(s, item[1])
+            == BigFloat.from_rounded_parts(
+                wide.significand, wide.exponent, item[1], False
+            ),
+            "zeta of " + String(item[0]),
+        )
+    for width in [40, 100, 333, 856, 1024]:
+        for s in range(2, width + 20):
+            _ = _zeta_kernel(BigFloat.from_int(s, 12), width)
 
 
 def test_the_even_integers() raises:
@@ -320,7 +338,7 @@ def test_the_kernel_keeps_to_its_bound() raises:
         "7.3",
         "61",
         "150.2",
-        "-1e-9",
+        "-0.001",
         "-0.4",
         "-1",
         "-2.00001",

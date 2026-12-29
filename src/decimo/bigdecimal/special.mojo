@@ -1086,14 +1086,13 @@ def _zeta_in_binary(x: BigDecimal, precision: Int) raises -> BigDecimal:
         + bigfloat_zeta.bits_of_growth(BigFloat.from_bigdecimal(x, 64))
         + 16
     )
-    var half = x.multiply(BigDecimal("0.5"))
-    var whole = half.to_integral_value(RoundingMode.ROUND_HALF_EVEN)
+    var half = _nearest_integer(x.multiply(BigDecimal("0.5")))
     return bigfloat_zeta.zeta_at_width(
         bigfloat_zeta.ZetaArgument(
             BigFloat.from_bigdecimal(x, bits),
             BigFloat.from_bigdecimal(x.subtract(BigDecimal(1)), bits),
-            BigFloat.from_bigdecimal(half.subtract(whole), bits),
-            Int(whole) % 2 != 0,
+            BigFloat.from_bigdecimal(half[1], bits),
+            half[0] % 2 != 0,
         ),
         target,
     ).to_bigdecimal_rounded(precision, RoundingMode.ROUND_HALF_EVEN)
@@ -1141,10 +1140,10 @@ def zeta_rounded(
                 message="The result is too large to represent.",
                 function="zeta()",
             )
-    elif x.adjusted() > 17 or x > BigDecimal((precision + 3) * 10 // 3 + 3):
+    elif x > BigDecimal((precision + 3) * 10 // 3 + 3):
         # `zeta(x) = 1 + 2^(-x) + ...`.
         return _rounded_beside(one, precision, rounding_mode, False)
-    elif x.adjusted() >= -1 and x.adjusted() <= 0:
+    else:
         # `zeta(x) = 1/d + 0.577...`, as in `_digamma_beside_a_pole()`.
         var distance = x.subtract(one)
         var small = -(distance.adjusted() + 4)

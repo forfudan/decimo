@@ -1183,6 +1183,26 @@ def test_zeta_special_values() raises:
     testing.assert_equal(
         String(BigDecimal("1E+2000000000000000000").zeta(5, up)), "1.0001"
     )
+    testing.assert_equal(String(BigDecimal(1000000).zeta(5, up)), "1.0001")
+    # The last odd integer that fits.
+    var last = BigDecimal("-144764920314121409")
+    testing.assert_equal(
+        String(last.zeta()),
+        "-4.029410290941836160739698672E+2305843009213693975",
+    )
+    with testing.assert_raises(contains="OverflowError"):
+        _ = (last - BigDecimal(2)).zeta()
+    # These raised, because too few terms were taken.
+    for item in [(184, 230), (227, 300), (543, 1000)]:
+        var x = BigDecimal(item[0])
+        testing.assert_true(
+            x.zeta(item[1]) == x.zeta(item[1] + 200).round_to_precision(item[1])
+        )
+    # The conversion to binary never came back from this one.
+    testing.assert_true(
+        BigDecimal("0." + "9" * 40 + "4" + "9" * 479).zeta()
+        == BigDecimal("-2E+40")
+    )
     # Next to the pole, with far more digits than the result.
     testing.assert_equal(
         String(BigDecimal("1." + "0" * 49999 + "1").zeta(5, up)),

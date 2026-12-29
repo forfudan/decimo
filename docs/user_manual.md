@@ -1288,7 +1288,7 @@ print(Decimal(-1).zeta())     # -0.08333333333333333333333333333
 
 It is correctly rounded in every rounding mode. One raises `ValueError`. The
 negative even integers give zero. Between them the values grow quickly, and
-below about `-1.447E+17` they are too large to represent and raise
+below about `-1.448E+17` they are too large to represent and raise
 `OverflowError`.
 
 <!-- mdbook: page file="decimal/exp-and-log.md" -->
@@ -1769,7 +1769,8 @@ infinity at both. `digamma` is like `gamma`, but its infinity at zero has the
 opposite sign. `beta` is an infinity of the zero's sign if one argument is
 zero, and a NaN if one is a negative integer, except where `Decimal` has a value
 too. For an infinite argument it is the limit, or a NaN if there is none. `zeta`
-is a positive infinity at one.
+is a positive infinity at one, one at a positive infinity, and a NaN at a
+negative one.
 
 ```mojo
 from decimo.bigfloat.constants import pi
@@ -3575,7 +3576,7 @@ For a function, the limit on the result is also one on the argument:
 | `x.exp()`, `x` below zero    | Down to `x = -5309399739799983562`                  |
 | `x.gamma()`                  | Up to about `x = 1.38E+17`                          |
 | `x.erfc()`                   | Up to about `x = 2.304E+9`                          |
-| `x.zeta()`                   | Down to about `x = -1.447E+17`                      |
+| `x.zeta()`                   | Down to about `x = -1.448E+17`                      |
 
 #### `BigFloat` <!-- omit from toc -->
 

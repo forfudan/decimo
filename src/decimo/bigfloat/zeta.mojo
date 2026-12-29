@@ -33,9 +33,9 @@ A negative `s` is reflected, with `t = 1 - s`:
     zeta(1 - t) = 2 (2 pi)^(-t) cos(pi t / 2) gamma(t) zeta(t)
 
 Three kinds of argument are answered directly, because the loop that decides a
-rounding cannot settle there: a large `s`, where the value is next to one, and
-an `s` next to zero or to the pole at one, where it is next to `-1/2` and to
-`1/(s - 1)`.
+rounding cannot settle there, or only at a great width: a large `s`, where the
+value is next to one, an `s` next to zero, where it is next to `-1/2`, and an `s`
+next to one, where it is next to `1/(s - 1)`, if that is a float.
 """
 
 from std.bit import bit_width
@@ -61,6 +61,8 @@ from decimo.bigfloat.rounding import (
     leading_bit_position,
     rounded_beside,
     tightened,
+    to_fixed_point,
+    working_width,
 )
 from decimo.bigfloat.trigonometric import _sin_kernel
 from decimo.bigint.bigint import BigInt
@@ -132,21 +134,8 @@ def _powers_of_integers(
             ),
             width,
         )
-        result.append(_fixed(power, scale))
+        result.append(to_fixed_point(power, scale))
     return result^
-
-
-def _fixed(value: BigFloat, scale: Int) -> BigInt:
-    """`value * 2^scale`, truncated.
-
-    Args:
-        value: The value, not negative.
-        scale: The bits of the fixed point.
-
-    Returns:
-        The integer.
-    """
-    return _shifted(value.significand, value.exponent + scale)
 
 
 def _shifted(value: BigInt, shift: Int) -> BigInt:
@@ -170,7 +159,7 @@ def _zeta_of_positive(
     """`zeta(s)` for a positive `s`.
 
     Args:
-        s: The argument, below about `2 width`.
+        s: The argument, at most about `width`.
         distance: `s - 1`, not zero.
         width: The bits wanted.
 
@@ -183,15 +172,18 @@ def _zeta_of_positive(
     Notes:
 
     With `N` a quarter of the bits, about an eighth of them is the count of
-    Bernoulli numbers. A large `s` needs fewer terms: past `2^(bits / s)` the
-    powers themselves are too small.
+    Bernoulli numbers. The terms then fall until they are far below the last
+    bit. A large `s` needs fewer: from some `N` on, the powers themselves are
+    below it, even after they are multiplied by `s`, and no Bernoulli number is
+    needed at all.
     """
-    var bits = width + Int(bit_width(UInt(width))) + 12
+    var bits = working_width(width)
     var count = bits // 4 + 4
     var terms = bits // 8 + 8
     var size = s.to_float64()
     if size > 2.0:
-        var enough = Float64(bits) / size
+        # `N^(-s)` below `2^-scale / s`, for the scale below.
+        var enough = Float64(bits + 3 * Int(bit_width(UInt(bits)))) / size
         if enough < 40 and Int(2.0**enough) + 2 < count:
             count = Int(2.0**enough) + 2
             terms = 1
@@ -230,7 +222,7 @@ def _euler_maclaurin(
     # and an exponent, with the bits that the next term still needs.
     var square = BigInt(count) * BigInt(count)
     var unit = BigInt.one() << scale
-    var rising = _fixed(s, scale)
+    var rising = to_fixed_point(s, scale)
     var step = powers[count - 1] * rising
     var places = 2 * scale
     var bits = scale + 32
@@ -300,7 +292,7 @@ struct ZetaArgument(Copyable, Movable):
     var distance: BigFloat
     """`s - 1`."""
     var rest: BigFloat
-    """`s / 2` less the nearest integer."""
+    """`s / 2` less the nearest integer. Only read for a negative `s`."""
     var is_odd: Bool
     """Whether that integer is odd."""
 
@@ -332,8 +324,8 @@ def bits_of_growth(s: BigFloat) raises -> Int:
         s: The argument.
 
     Returns:
-        About `log2(|s| ln |s|)` for a negative argument, and a few bits for a
-        positive one.
+        About `log2(|s| ln |s|)` for an argument below minus one, and a few
+        bits for any other one.
 
     Raises:
         Error: Propagated from the arithmetic.
@@ -349,7 +341,8 @@ def zeta_at_width(argument: ZetaArgument, width: Int) raises -> BigFloat:
 
     Args:
         argument: The argument, not zero, not one and not a negative even
-            integer. Its parts are good to `width + bits_of_growth(s) + 16`
+            integer. At most about `width`, and not below `2^-width` in
+            magnitude. Its parts are good to `width + bits_of_growth(s) + 16`
             bits.
         width: The bits wanted.
 
@@ -365,13 +358,7 @@ def zeta_at_width(argument: ZetaArgument, width: Int) raises -> BigFloat:
     var leading = leading_bit_position(s)
     var result: BigFloat
     if not s.sign:
-        if leading >= BigInt(62) or s.to_float64() > Float64(working):
-            result = BigFloat.from_int(1, working)
-        else:
-            result = _zeta_of_positive(s, argument.distance, working)
-    elif leading < BigInt(-working):
-        # `zeta(s) = -1/2 - 0.918... s`.
-        result = -BigFloat.power_of_two(-1)
+        result = _zeta_of_positive(s, argument.distance, working)
     else:
         if leading >= BigInt(60):
             raise OverflowError(
@@ -388,6 +375,9 @@ def zeta_at_width(argument: ZetaArgument, width: Int) raises -> BigFloat:
             power = bigfloat_arithmetics.add(
                 power, lgamma_at_width(t, bits), bits
             )
+        # Next to a zero the exponential can be out of range although the
+        # product is not, so it is taken in two halves.
+        var half = exp_at_width(power.scaleb(-1), working)
         result = bigfloat_arithmetics.multiply(
             _sin_kernel(
                 bigfloat_arithmetics.multiply(
@@ -395,9 +385,10 @@ def zeta_at_width(argument: ZetaArgument, width: Int) raises -> BigFloat:
                 ),
                 working,
             ),
-            exp_at_width(power, working),
+            half,
             working,
         )
+        result = bigfloat_arithmetics.multiply(result, half, working)
         # `2 zeta(t)`, and `t - 1` is `-s`.
         if t.to_float64() <= Float64(working):
             result = bigfloat_arithmetics.multiply(
@@ -428,7 +419,7 @@ def _zeta_kernel(s: BigFloat, width: Int) raises -> BigFloat:
     var bits = width + bits_of_growth(s) + 16
     var rest = BigFloat.zero(1)
     var is_odd = False
-    if s.sign and leading_bit_position(s) < BigInt(60):
+    if s.sign:
         var parts = _nearest_integer(s.scaleb(-1))
         rest = parts[1].copy()
         is_odd = _is_odd(parts[0])
@@ -484,34 +475,32 @@ def zeta(
         return -BigFloat.from_rounded_parts(BigInt.one(), -1, precision, False)
     if s == one:
         return BigFloat.infinity(precision, False)
-    var leading = leading_bit_position(s)
     if s.sign and tightened(s).exponent >= 1:
         return BigFloat.zero(precision)
 
-    if leading < BigInt(-(precision + 4)):
+    if leading_bit_position(s) < BigInt(-(precision + 4)):
         # `zeta(s) = -1/2 - 0.918... s`.
         return rounded_beside(
             -BigFloat.power_of_two(-1), precision, rounding_mode, s.sign
         )
     if not s.sign:
-        if leading >= BigInt(62) or s > BigFloat.from_int(precision + 4, 64):
+        if s > BigFloat.from_int(precision + 4, 64):
             # `zeta(s) = 1 + 2^(-s) + ...`.
             return rounded_beside(one, precision, rounding_mode, False)
-        if leading >= BigInt(-1) and leading <= BigInt.zero():
-            var distance = tightened(
-                bigfloat_arithmetics.subtract(s, one, s.precision + 2)
-            )
-            if distance.precision == 1:
-                # `zeta(s) = 1/(s - 1) + 0.577...`.
-                var exact = BigFloat.power_of_two(-distance.exponent)
-                if distance.sign:
-                    exact = -exact
-                if leading_bit_position(distance) < BigInt(
-                    -(guard_bits(exact, precision) + 3)
-                ):
-                    return rounded_beside(
-                        exact, precision, rounding_mode, distance.sign
-                    )
+        var distance = tightened(
+            bigfloat_arithmetics.subtract(s, one, s.precision + 2)
+        )
+        if distance.precision == 1:
+            # `zeta(s) = 1/(s - 1) + 0.577...`.
+            var exact = BigFloat.power_of_two(-distance.exponent)
+            if distance.sign:
+                exact = -exact
+            if leading_bit_position(distance) < BigInt(
+                -(guard_bits(exact, precision) + 3)
+            ):
+                return rounded_beside(
+                    exact, precision, rounding_mode, distance.sign
+                )
     return round_by_deciding_at[_zeta_kernel, ZETA_SLACK](
         s, precision, rounding_mode
     )
