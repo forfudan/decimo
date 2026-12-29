@@ -21,18 +21,25 @@
 """Implements functions for special operations on BigDecimal objects.
 
 The factorial and the permutations are products of integers. The gamma
-functions and the error functions are worked out in binary, in
-`bigfloat.gamma` and `bigfloat.erf`, and the last digit is decided here.
+functions, the beta function and the error functions are worked out in binary,
+in `bigfloat.gamma`, `bigfloat.beta` and `bigfloat.erf`, and the last digit is
+decided here.
 """
 
+import decimo.bigdecimal.arithmetics as bigdecimal_arithmetics
 from decimo.bigdecimal.bigdecimal import BigDecimal
 from decimo.bigdecimal.exponential import (
+    _ZIV_START,
     _bits_for_digits,
+    _deciding_limit,
     _exact_reciprocal,
     _round_by_deciding,
     _rounded_beside,
+    _settled_answer,
     _significant_digits,
+    _tightened,
 )
+import decimo.bigfloat.beta as bigfloat_beta
 from decimo.bigfloat.bigfloat import BigFloat
 from decimo.bigfloat.constants import euler_gamma_at_width
 import decimo.bigfloat.erf as bigfloat_erf
@@ -665,6 +672,228 @@ def digamma_rounded(
         return beside.take()
     return _round_by_deciding[_digamma_in_binary, GAMMA_SLACK](
         x, precision, rounding_mode
+    )
+
+
+# ===----------------------------------------------------------------------=== #
+# The beta function
+# ===----------------------------------------------------------------------=== #
+
+
+def _as_scaled(x: BigDecimal) raises -> bigfloat_beta.Scaled[10]:
+    """A decimal as an integer and a power of ten.
+
+    Args:
+        x: The value, not zero.
+
+    Returns:
+        The same value, without trailing zeros.
+
+    Raises:
+        Error: Propagated from the arithmetic.
+    """
+    var tight = _tightened(x)
+    return bigfloat_beta.Scaled[10](
+        BigInt.from_biguint(tight.coefficient, tight.sign), -tight.scale
+    )
+
+
+def _scale_of(power: BigInt) raises -> Int:
+    """The scale of an integer times a power of ten, before it is rounded.
+
+    Args:
+        power: The power of ten.
+
+    Returns:
+        The scale. One that is out of range stays so, and is for the caller to
+        check when the digits it does not keep are gone.
+
+    Raises:
+        Error: Propagated from the conversion.
+    """
+    # Far outside the range of a scale, and still inside an `Int`.
+    var limit = BigInt(Int.max // 2)
+    return -max(min(power, limit), -limit).to_int()
+
+
+def _rounded_fraction(
+    fraction: bigfloat_beta.NearFraction,
+    precision: Int,
+    rounding_mode: RoundingMode,
+) raises -> BigDecimal:
+    """An exact fraction, rounded once.
+
+    Args:
+        fraction: The fraction, not zero.
+        precision: The digits the result keeps.
+        rounding_mode: How to round.
+
+    Returns:
+        The value. One that is exact has no trailing zeros, like the result of
+        a division.
+
+    Raises:
+        OverflowError: If the value is too large or too small to represent.
+        Error: Propagated from the arithmetic.
+    """
+    var magnitude = abs(fraction.numerator)
+    var places = max(
+        fraction.denominator.number_of_digits()
+        - magnitude.number_of_digits()
+        + precision
+        + 2,
+        0,
+    )
+    var parts = (magnitude * BigInt(10).power(places)).__divmod__(
+        fraction.denominator
+    )
+    var coefficient = parts[0].copy()
+    var is_exact = parts[1].is_zero()
+    if not is_exact:
+        # A last digit that says there is more.
+        coefficient = coefficient * BigInt(10) + BigInt.one()
+        places += 1
+    var result = BigDecimal(
+        coefficient.to_biguint(),
+        _scale_of(fraction.power - BigInt(places)),
+        fraction.numerator.is_negative(),
+    )
+    if is_exact:
+        result = _tightened(result)
+    result.round_to_precision_inplace(
+        precision,
+        rounding_mode,
+        remove_extra_digit_due_to_rounding=True,
+        fill_zeros_to_precision=False,
+    )
+    _ = bigdecimal_arithmetics.checked_scale(result.scale, "beta()")
+    return result^
+
+
+def _rounded_beside_fraction(
+    fraction: bigfloat_beta.NearFraction,
+    precision: Int,
+    rounding_mode: RoundingMode,
+) raises -> Optional[BigDecimal]:
+    """The value next to a fraction, if the fraction is a decimal.
+
+    Args:
+        fraction: The fraction, with a side.
+        precision: The digits the result keeps.
+        rounding_mode: How to round.
+
+    Returns:
+        The rounded value. Nothing when the fraction does not end, and the
+        deciding loop can settle, or when the value is not close enough.
+
+    Raises:
+        OverflowError: If the value is too large or too small to represent.
+        Error: Propagated from the arithmetic.
+    """
+    # What is left of the denominator without its twos and fives has to divide
+    # the numerator.
+    var twos = fraction.denominator.trailing_zeros()
+    var rest = fraction.denominator >> twos
+    var fives = 0
+    var five = BigInt(5)
+    while True:
+        var parts = rest.__divmod__(five)
+        if not parts[1].is_zero():
+            break
+        rest = parts[0].copy()
+        fives += 1
+    var parts = abs(fraction.numerator).__divmod__(rest)
+    if not parts[1].is_zero():
+        return None
+    var places = max(twos, fives)
+    var coefficient = (parts[0] * five.power(places - fives)) << (places - twos)
+    var exact = BigDecimal(
+        coefficient.to_biguint(),
+        _scale_of(fraction.power - BigInt(places)),
+        fraction.numerator.is_negative(),
+    )
+    # A guard unit of `_rounded_beside()` is above ten to minus this.
+    var digits = max(_significant_digits(exact), precision) + 3
+    if fraction.room <= BigInt((digits * 10 + 2) // 3):
+        return None
+    return _rounded_beside(exact, precision, rounding_mode, fraction.side < 0)
+
+
+def beta_rounded(
+    a: BigDecimal,
+    b: BigDecimal,
+    precision: Int,
+    rounding_mode: RoundingMode,
+) raises -> BigDecimal:
+    """Returns `beta(a, b)` rounded to `precision` digits, decided.
+
+    Args:
+        a: The first argument.
+        b: The second argument.
+        precision: The number of significant digits wanted.
+        rounding_mode: How to round the result.
+
+    Returns:
+        The correctly rounded value.
+
+    Raises:
+        ValueError: If an argument is zero or a negative integer, unless the
+            other one is a positive integer `n` and this one is `-n` or
+            below.
+        OverflowError: If the result is too large or too small to represent.
+        Error: Propagated from the arithmetic.
+    """
+    if a.is_zero() or b.is_zero():
+        raise ValueError(
+            message="beta() is not defined for zero.", function="beta()"
+        )
+    var arguments = bigfloat_beta.BetaArguments[10](
+        _as_scaled(a), _as_scaled(b)
+    )
+    if arguments.is_at_a_pole():
+        raise ValueError(
+            message=(
+                "beta() is not defined for a negative integer, unless the"
+                " other argument is a positive integer and the sum is not"
+                " positive."
+            ),
+            function="beta()",
+        )
+    if arguments.is_a_zero():
+        return BigDecimal.zero()
+
+    var bits = (precision * 10 + 2) // 3
+    var exact = bigfloat_beta.rational_beta(arguments, bits)
+    if exact:
+        return _rounded_fraction(exact.value(), precision, rounding_mode)
+    var beside = bigfloat_beta.fraction_beside_beta(arguments, bits)
+    if beside:
+        var rounded = _rounded_beside_fraction(
+            beside.value(), precision, rounding_mode
+        )
+        if rounded:
+            return rounded.take()
+
+    var limit = _deciding_limit(
+        precision, a.number_of_digits() + b.number_of_digits()
+    )
+    var width = precision + _ZIV_START
+    while width - precision <= limit:
+        var settled = _settled_answer(
+            bigfloat_beta.beta_at_width(
+                arguments, _bits_for_digits(width)
+            ).to_bigdecimal_rounded(width, RoundingMode.ROUND_HALF_EVEN),
+            width,
+            bigfloat_beta.BETA_SLACK,
+            precision,
+            rounding_mode,
+        )
+        if settled:
+            return settled.take()
+        width += width - precision
+    raise Error(
+        "the rounding of this value could not be decided; the kernel is"
+        " further from the true value than its stated bound allows"
     )
 
 
