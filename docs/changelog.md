@@ -42,6 +42,8 @@ This is a list of changes for the Decimo package (formerly DeciMojo).
 1. `BigDecimal.log10()` rounds an exact answer that is longer than the precision (PR #421).
 1. `BigDecimal.is_integer()` is true for a zero with decimal places, such as `0.00` (PR #421).
 1. `Int(x)` of a `BigDecimal` drops the digits after the point, as documented. It raised for any value with decimal places or a positive exponent, such as `5.00` or `1E+3`, and so did `factorial()` of `1E+1` (PR #425).
+1. In Python, `help(Decimal)` and the `__doc__` of a method such as `Decimal.sqrt` no longer crash the interpreter. These methods now have a docstring and a signature (PR #430).
+1. In Python, `sqrt()`, `exp()`, `sin()` and the other functions of one value use a rounding mode given by position, as in `x.sqrt(None, ROUND_UP)`. It was ignored. Too many arguments raise `TypeError`, and `quantize(exp=y)` works (PR #430).
 
 ### 💥 Breaking in v0.18.0
 

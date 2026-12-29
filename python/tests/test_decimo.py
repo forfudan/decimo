@@ -7,9 +7,11 @@ modes and the error types.
 
 import copy
 import decimal
+import inspect
 import math
 import operator
 import pickle
+import pydoc
 from pathlib import Path
 import sys
 
@@ -1125,6 +1127,45 @@ with decimo.localcontext(prec=20):
         decimo.Decimal(1).arctan2(decimo.Decimal(1))
     )
 print("[PASS] rounding= brackets the answer for the new functions")
+
+# A rounding given by position counts, and one argument too many is refused.
+_given = decimo.Decimal("2.5")
+for _name in "sqrt exp ln log10 sin arctan sinh gamma erf erfc".split():
+    _method = getattr(_given, _name)
+    _down = str(_method(None, decimo.ROUND_DOWN))
+    _up = str(_method(None, decimo.ROUND_UP))
+    assert _down != _up, _name
+    assert _down == str(_method(rounding=decimo.ROUND_DOWN)), _name
+    assert _up == str(_method(rounding=decimo.ROUND_UP)), _name
+    assert str(_method(None, None)) == str(_method()), _name
+for _name, _args in [
+    ("sqrt", (None, None, None)),
+    ("hypot", (_given, None, None, None)),
+    ("quantize", (_given, None, None, None)),
+    ("to_integral_value", (None, None, None)),
+    ("__round__", (1, 2)),
+]:
+    try:
+        getattr(_given, _name)(*_args)
+    except TypeError as _error:
+        assert "at most" in str(_error), str(_error)
+    else:
+        raise AssertionError(_name + " took too many arguments")
+assert str(_given.quantize(exp=decimo.Decimal("0.01"))) == "2.50"
+print("[PASS] arguments by position, and too many of them")
+
+# Reading the docstring of some methods crashed the interpreter.
+for _type in (decimo.Decimal, decimo.Decimal128):
+    for _name in dir(_type):
+        getattr(getattr(_type, _name), "__doc__", None)
+assert "square root" in decimo.Decimal.sqrt.__doc__
+assert str(inspect.signature(decimo.Decimal.sqrt)) == (
+    "(self, /, context=None, rounding=None)"
+)
+assert "erfc(self, /, context=None, rounding=None)" in pydoc.render_doc(
+    decimo.Decimal, renderer=pydoc.plaintext
+)
+print("[PASS] docstrings and signatures can be read")
 
 # Outside the domain is a ValueError, as it is for sqrt, ln and log10.
 for _text, _name in [
