@@ -2614,6 +2614,31 @@ struct BigDecimal(
         """
         return bigdecimal_special.erfc_rounded(self, precision, rounding_mode)
 
+    def zeta(
+        self,
+        precision: Int = PRECISION,
+        rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
+    ) raises -> Self:
+        """Returns the Riemann zeta function of this value.
+
+        Above one this is `1 + 1/2^x + 1/3^x + ...`. It is defined for every
+        other value but one, and is zero at the negative even integers.
+
+        Args:
+            precision: The number of significant digits for the result.
+            rounding_mode: How to round the result, which is correctly
+                rounded in every mode.
+
+        Returns:
+            The zeta function of this value.
+
+        Raises:
+            ValueError: If `self` is one.
+            OverflowError: If the result is too large to represent.
+            Error: If the underlying computation fails.
+        """
+        return bigdecimal_special.zeta_rounded(self, precision, rounding_mode)
+
     @always_inline
     def ln(
         self,

@@ -940,12 +940,12 @@ with decimo.localcontext(prec=9):
 print("[PASS] exp, ln and log10 decide their rounding under every mode")
 
 
-# --- The twenty-two functions `decimal` does not have ------------------------
+# --- The twenty-three functions `decimal` does not have ------------------------
 #
 # `decimal` stops at `sqrt`, `exp`, `ln` and `log10`, so there is nothing to
 # compare against directly. Two references instead. `math` answers all but
-# `digamma` and `beta` at float precision, which settles the shape and the
-# quadrant. And for the nine that an identity reaches, `decimal`'s own `exp`,
+# `digamma`, `beta` and `zeta` at float precision, which settles the shape and
+# the quadrant. And for the nine that an identity reaches, `decimal`'s own `exp`,
 # `ln` and `sqrt` give a reference at full precision -- computed here, never
 # typed in.
 
@@ -1093,6 +1093,10 @@ assert str(decimo.Decimal(1).digamma(rounding=decimo.ROUND_UP)) == (
 assert str(decimo.Decimal(100).erf(rounding=decimo.ROUND_DOWN)) == (
     "0.9999999999999999999999999999"
 ), "erf never reaches one"
+assert str(decimo.Decimal(2).zeta(rounding=decimo.ROUND_DOWN)) == (
+    "1.644934066848226436472415166"
+), "zeta(2) is pi squared over six"
+assert str(decimo.Decimal(-2).zeta()) == "0", "zeta(-2) is zero"
 assert str(decimo.Decimal(2).beta(3, rounding=decimo.ROUND_UP)) == (
     "0.08333333333333333333333333334"
 ), "beta(2, 3) is 1/12"
@@ -1145,7 +1149,7 @@ print("[PASS] rounding= brackets the answer for the new functions")
 
 # A rounding given by position counts, and one argument too many is refused.
 _given = decimo.Decimal("2.5")
-for _name in "sqrt exp ln log10 sin arctan sinh gamma erf erfc".split():
+for _name in "sqrt exp ln log10 sin arctan sinh gamma erf zeta".split():
     _method = getattr(_given, _name)
     _down = str(_method(None, decimo.ROUND_DOWN))
     _up = str(_method(None, decimo.ROUND_UP))
@@ -1195,6 +1199,7 @@ for _text, _name in [
     ("1e18", "gamma"),
     ("-1", "digamma"),
     ("1e10", "erfc"),
+    ("1", "zeta"),
 ]:
     try:
         getattr(decimo.Decimal(_text), _name)()

@@ -13,6 +13,7 @@ This is a list of changes for the Decimo package (formerly DeciMojo).
 1. `BigDecimal` and `BigFloat` have `gamma()` and `lgamma()`, the gamma function and the logarithm of its magnitude. Both are correctly rounded, in any rounding mode. The Python package has them too (PR #425).
 1. `BigDecimal` and `BigFloat` have `digamma()`, the derivative of `lgamma()`, and the error functions `erf()` and `erfc()`. All are correctly rounded, in any rounding mode. The Python package has them too (PR #429).
 1. `BigDecimal` and `BigFloat` have `beta()`, the beta function of two values: `a.beta(other=b)`. It is correctly rounded, in any rounding mode, for negative arguments too. The Python package has it as `a.beta(b)` (PR #431).
+1. `BigDecimal` and `BigFloat` have `zeta()`, the Riemann zeta function. It is correctly rounded, in any rounding mode, for every argument but one, where it has a pole. The Python package has it too (PR #432).
 
 ### 🦋 Changed in v0.18.0
 

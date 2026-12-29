@@ -1273,6 +1273,24 @@ print(x.erfc())              # 2.088487583762544757000786295E-45
 Both are correctly rounded in every rounding mode. Above about `2.304E+9` the
 result of `erfc()` is too small to represent and raises `OverflowError`.
 
+#### Zeta function <!-- omit from toc -->
+
+*To be in v0.18.0:* <!-- [forthcoming] --> `zeta()`.
+
+`zeta(x)` is the Riemann zeta function, `1 + 1/2^x + 1/3^x + ...` for an `x`
+above one. It has a value for every other `x` too, except one:
+
+```mojo
+print(Decimal(2).zeta())      # 1.644934066848226436472415167
+print(Decimal("0.5").zeta())  # -1.460354508809586812889499153
+print(Decimal(-1).zeta())     # -0.08333333333333333333333333333
+```
+
+It is correctly rounded in every rounding mode. One raises `ValueError`. The
+negative even integers give zero. Between them the values grow quickly, and
+below about `-1.447E+17` they are too large to represent and raise
+`OverflowError`.
+
 <!-- mdbook: page file="decimal/exp-and-log.md" -->
 ### Exponential and Logarithmic (Decimal)
 
@@ -1731,6 +1749,7 @@ more bits. This is why the last bit can be trusted.
 | `gamma`, `lgamma`, `digamma`            | `decimo.bigfloat.gamma`         |
 | `beta`                                  | `decimo.bigfloat.beta`          |
 | `erf`, `erfc`                           | `decimo.bigfloat.erf`           |
+| `zeta`                                  | `decimo.bigfloat.zeta`          |
 | `pi`, `ln2`, `ln10`, `e`                | `decimo.bigfloat.constants`     |
 | `fma`, `remainder`, `fmod`              | `decimo.bigfloat.ieee`          |
 
@@ -1744,12 +1763,13 @@ sign, the way a float does; `Decimal` raises there instead, having no
 infinity to return.
 
 *To be in v0.18.0:* <!-- [forthcoming] --> `gamma`, `lgamma`, `digamma`,
-`beta`, `erf` and `erfc`. At zero `gamma` returns an infinity of the zero's sign, and
+`beta`, `erf`, `erfc` and `zeta`. At zero `gamma` returns an infinity of the zero's sign, and
 at a negative integer a NaN. `lgamma` is `ln(abs(gamma(x)))`, and is a positive
 infinity at both. `digamma` is like `gamma`, but its infinity at zero has the
 opposite sign. `beta` is an infinity of the zero's sign if one argument is
 zero, and a NaN if one is a negative integer, except where `Decimal` has a value
-too. For an infinite argument it is the limit, or a NaN if there is none.
+too. For an infinite argument it is the limit, or a NaN if there is none. `zeta`
+is a positive infinity at one.
 
 ```mojo
 from decimo.bigfloat.constants import pi
@@ -3310,8 +3330,8 @@ The free functions and their modules are listed in
 | `a.sinh()`, `a.cosh()`, `a.tanh()`          | The same                                     |
 | `a.arcsinh()`, `a.arccosh()`, `a.arctanh()` | The same                                     |
 | `a.gamma()`, `a.lgamma()`, `a.digamma()`    | The same                                     |
-| `a.erf()`, `a.erfc()`                       | The same                                     |
-| `a.exp(p)`, `a.exp(p, mode)`                | `sqrt`, and `exp` to `erfc`, at `p` bits     |
+| `a.erf()`, `a.erfc()`, `a.zeta()`           | The same                                     |
+| `a.exp(p)`, `a.exp(p, mode)`                | `sqrt`, and `exp` to `zeta`, at `p` bits     |
 | `a.beta(other=b)`                           | At the wider precision, half to even         |
 | `a.beta(p, mode, other=b)`                  | At `p` bits, in `mode`                       |
 | `BigFloat.zero()`, `BigFloat.one()`         | At 53 bits                                   |
@@ -3388,6 +3408,7 @@ take a `rounding_mode`, half to even by default.
 | `digamma`                       | `x.digamma(precision=28)`           | The derivative of `lgamma`     |
 | `beta`                          | `x.beta(other=y, precision=28)`     | Beta function                  |
 | `erf`, `erfc`                   | `x.erf(precision=28)`               | Error function, and `1 - erf`  |
+| `zeta`                          | `x.zeta(precision=28)`              | Riemann zeta function          |
 | `pi`, `e`                       | `Decimal.pi(precision)`             | The constants                  |
 
 #### Rational <!-- omit from toc -->
@@ -3554,6 +3575,7 @@ For a function, the limit on the result is also one on the argument:
 | `x.exp()`, `x` below zero    | Down to `x = -5309399739799983562`                  |
 | `x.gamma()`                  | Up to about `x = 1.38E+17`                          |
 | `x.erfc()`                   | Up to about `x = 2.304E+9`                          |
+| `x.zeta()`                   | Down to about `x = -1.447E+17`                      |
 
 #### `BigFloat` <!-- omit from toc -->
 

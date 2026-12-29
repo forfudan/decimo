@@ -21,9 +21,9 @@
 """Implements functions for special operations on BigDecimal objects.
 
 The factorial and the permutations are products of integers. The gamma
-functions, the beta function and the error functions are worked out in binary,
-in `bigfloat.gamma`, `bigfloat.beta` and `bigfloat.erf`, and the last digit is
-decided here.
+functions, the beta function, the error functions and the zeta function are
+worked out in binary, in the modules of `bigfloat` with those names, and the last
+digit is decided here.
 """
 
 import decimo.bigdecimal.arithmetics as bigdecimal_arithmetics
@@ -44,6 +44,7 @@ from decimo.bigfloat.bigfloat import BigFloat
 from decimo.bigfloat.constants import euler_gamma_at_width
 import decimo.bigfloat.erf as bigfloat_erf
 import decimo.bigfloat.gamma as bigfloat_gamma
+import decimo.bigfloat.zeta as bigfloat_zeta
 from decimo.bigint.bigint import BigInt
 from decimo.errors import OverflowError, ValueError
 from decimo.rounding_mode import RoundingMode
@@ -1050,5 +1051,109 @@ def erfc_rounded(
             function="erfc()",
         )
     return _round_by_deciding[_erfc_in_binary, ERF_SLACK](
+        x, precision, rounding_mode
+    )
+
+
+# ===----------------------------------------------------------------------=== #
+# The zeta function
+# ===----------------------------------------------------------------------=== #
+
+
+def _zeta_in_binary(x: BigDecimal, precision: Int) raises -> BigDecimal:
+    """`zeta(x)` to `precision` digits, worked out in the binary layer.
+
+    Args:
+        x: The argument, not zero, not one, not a negative even integer, and
+            not extremely small or large.
+        precision: The significant digits wanted.
+
+    Returns:
+        The value, within `ZETA_SLACK` units of the last place.
+
+    Raises:
+        OverflowError: If the value is too large to represent.
+        Error: Propagated from the conversions or the binary function.
+
+    Notes:
+
+    The distances to one and to the nearest even integer are taken in decimal,
+    where they are exact.
+    """
+    var target = _bits_for_digits(precision)
+    var bits = (
+        target
+        + bigfloat_zeta.bits_of_growth(BigFloat.from_bigdecimal(x, 64))
+        + 16
+    )
+    var half = x.multiply(BigDecimal("0.5"))
+    var whole = half.to_integral_value(RoundingMode.ROUND_HALF_EVEN)
+    return bigfloat_zeta.zeta_at_width(
+        bigfloat_zeta.ZetaArgument(
+            BigFloat.from_bigdecimal(x, bits),
+            BigFloat.from_bigdecimal(x.subtract(BigDecimal(1)), bits),
+            BigFloat.from_bigdecimal(half.subtract(whole), bits),
+            Int(whole) % 2 != 0,
+        ),
+        target,
+    ).to_bigdecimal_rounded(precision, RoundingMode.ROUND_HALF_EVEN)
+
+
+def zeta_rounded(
+    x: BigDecimal, precision: Int, rounding_mode: RoundingMode
+) raises -> BigDecimal:
+    """Returns `zeta(x)` rounded to `precision` digits, decided not assumed.
+
+    Args:
+        x: The argument.
+        precision: The number of significant digits wanted.
+        rounding_mode: How to round the result.
+
+    Returns:
+        The correctly rounded value of the Riemann zeta function.
+
+    Raises:
+        ValueError: If `x` is one.
+        OverflowError: If the result is too large to represent.
+        Error: Propagated from the arithmetic.
+
+    Notes:
+
+    `zeta()` in `bigfloat.zeta` has the same cases.
+    """
+    var one = BigDecimal(1)
+    if x == one:
+        raise ValueError(
+            message="zeta() is not defined for one.", function="zeta()"
+        )
+    if x.is_zero():
+        return BigDecimal("-0.5").round_to_precision(precision)
+    if x.adjusted() < -(precision + 2):
+        # `zeta(x) = -1/2 - 0.918... x`.
+        return _rounded_beside(
+            BigDecimal("-0.5"), precision, rounding_mode, x.sign
+        )
+    if x.sign:
+        if x.multiply(BigDecimal("0.5")).is_integer():
+            return BigDecimal.zero()
+        if x.adjusted() > 17:
+            raise OverflowError(
+                message="The result is too large to represent.",
+                function="zeta()",
+            )
+    elif x.adjusted() > 17 or x > BigDecimal((precision + 3) * 10 // 3 + 3):
+        # `zeta(x) = 1 + 2^(-x) + ...`.
+        return _rounded_beside(one, precision, rounding_mode, False)
+    elif x.adjusted() >= -1 and x.adjusted() <= 0:
+        # `zeta(x) = 1/d + 0.577...`, as in `_digamma_beside_a_pole()`.
+        var distance = x.subtract(one)
+        var small = -(distance.adjusted() + 4)
+        if small >= precision:
+            var exact = _exact_reciprocal(distance, precision)
+            if exact and small >= _significant_digits(exact.value()):
+                return _rounded_beside(
+                    exact.value(), precision, rounding_mode, distance.sign
+                )
+    return _round_by_deciding[_zeta_in_binary, bigfloat_zeta.ZETA_SLACK](
         x, precision, rounding_mode
     )

@@ -59,6 +59,7 @@ from decimo.bigfloat.rounding import (
     round_to_precision,
 )
 import decimo.bigfloat.trigonometric as bigfloat_trigonometric
+import decimo.bigfloat.zeta as bigfloat_zeta
 from decimo.bigint.bigint import BigInt
 from decimo.bigint.bitwise import test_bit, trailing_zeros
 from decimo.errors import ValueError, ZeroDivisionError
@@ -1910,6 +1911,39 @@ struct BigFloat(
             Error: Propagated from the arithmetic.
         """
         return bigfloat_erf.erfc(self, precision, rounding_mode)
+
+    def zeta(self) raises -> Self:
+        """Returns the Riemann zeta function of this value, correctly rounded.
+
+        Returns:
+            The value at this value's own precision, rounded half to even.
+
+        Raises:
+            OverflowError: If the result is too large to represent.
+            Error: Propagated from the arithmetic.
+        """
+        return bigfloat_zeta.zeta(self, self.precision)
+
+    def zeta(
+        self,
+        precision: Int,
+        rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
+    ) raises -> Self:
+        """Returns the Riemann zeta function of this value, correctly rounded.
+
+        Args:
+            precision: How many bits the result keeps. Must be positive.
+            rounding_mode: Which way to round.
+
+        Returns:
+            What `zeta.zeta()` returns for the same arguments.
+
+        Raises:
+            ValueError: If `precision` is not positive.
+            OverflowError: If the result is too large to represent.
+            Error: Propagated from the arithmetic.
+        """
+        return bigfloat_zeta.zeta(self, precision, rounding_mode)
 
     # ===------------------------------------------------------------------=== #
     # The exponentials and the logarithms

@@ -8,7 +8,7 @@ Last updated 2026-12-28.
 
 Work goes down this list. A release follows Mojo's release, not this list: when Mojo releases, decimo releases what is done.
 
-1. The special functions.
+1. The special functions over `BigComplex`.
 2. `BigInt.to_bytes()` and `from_bytes()`.
 3. Random big numbers.
 4. The small API items: `signum()` and `clamp()`, `is_integer()`, `exponent()` and `significand()`, `is_close()`.
@@ -45,8 +45,7 @@ Work goes down this list. A release follows Mojo's release, not this list: when 
 The order and the reasons are in `plans/math_functions.md`.
 
 - **`BigComplex`** over two `BigDecimal`s. Gamma and zeta matter mostly off the real line, so it comes first. The type and the elementary functions are done. Design in `plans/big_complex.md`.
-- **Special functions:** `zeta`. `gamma`, `lgamma`, `digamma`, `beta`, `erf` and `erfc` are done for real arguments.
-- **The special functions over `BigComplex`**, `gamma` first.
+- **The special functions over `BigComplex`**, `gamma` first. For real arguments `gamma`, `lgamma`, `digamma`, `beta`, `erf`, `erfc` and `zeta` are done.
 - **Numerics:** `findroot`, tanh-sinh quadrature.
 
 ## Rational
