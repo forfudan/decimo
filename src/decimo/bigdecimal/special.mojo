@@ -698,24 +698,22 @@ def _as_scaled(x: BigDecimal) raises -> bigfloat_beta.Scaled[10]:
     )
 
 
-def _scale_in_range(power: BigInt) raises -> Int:
-    """The scale of an integer times a power of ten.
+def _scale_of(power: BigInt) raises -> Int:
+    """The scale of an integer times a power of ten, before it is rounded.
 
     Args:
         power: The power of ten.
 
     Returns:
-        The scale.
+        The scale. One that is out of range stays so, and is for the caller to
+        check when the digits it does not keep are gone.
 
     Raises:
-        OverflowError: If it is out of range.
         Error: Propagated from the conversion.
     """
     # Far outside the range of a scale, and still inside an `Int`.
     var limit = BigInt(Int.max // 2)
-    return bigdecimal_arithmetics.checked_scale(
-        -max(min(power, limit), -limit).to_int(), "beta()"
-    )
+    return -max(min(power, limit), -limit).to_int()
 
 
 def _rounded_fraction(
@@ -731,8 +729,8 @@ def _rounded_fraction(
         rounding_mode: How to round.
 
     Returns:
-        The value. One that is exact has no zeros after its last digit
-        behind the point.
+        The value. One that is exact has no trailing zeros, like the result of
+        a division.
 
     Raises:
         OverflowError: If the value is too large or too small to represent.
@@ -757,17 +755,11 @@ def _rounded_fraction(
         places += 1
     var result = BigDecimal(
         coefficient.to_biguint(),
-        _scale_in_range(fraction.power - BigInt(places)),
+        _scale_of(fraction.power - BigInt(places)),
         fraction.numerator.is_negative(),
     )
     if is_exact:
-        var zeros = min(result.number_of_trailing_zeros(), result.scale)
-        if zeros > 0:
-            result = BigDecimal(
-                result.coefficient.floor_divide_by_power_of_ten(zeros),
-                result.scale - zeros,
-                result.sign,
-            )
+        result = _tightened(result)
     result.round_to_precision_inplace(
         precision,
         rounding_mode,
@@ -817,7 +809,7 @@ def _rounded_beside_fraction(
     var coefficient = (parts[0] * five.power(places - fives)) << (places - twos)
     var exact = BigDecimal(
         coefficient.to_biguint(),
-        _scale_in_range(fraction.power - BigInt(places)),
+        _scale_of(fraction.power - BigInt(places)),
         fraction.numerator.is_negative(),
     )
     # A guard unit of `_rounded_beside()` is above ten to minus this.

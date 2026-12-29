@@ -39,8 +39,9 @@ from decimo.bigfloat.beta import (
     beta_at_width,
 )
 from decimo.bigfloat.bigfloat import BigFloat
-from decimo.bigfloat.constants import euler_gamma_at_width
+from decimo.bigfloat.constants import euler_gamma_at_width, pi
 from decimo.bigfloat.exponential import ln_at_width
+from decimo.bigfloat.gamma import digamma
 from decimo.bigint.bigint import BigInt
 from decimo.rounding_mode import RoundingMode
 
@@ -327,6 +328,119 @@ def test_beta_against_the_table() raises:
         _Row("2", 0, "1", 2097152, 53, 9007199254740991, -4194357, "above"),
         _Row("2", 0, "-1", 2097152, 53, 4503599627370496, -4194356, "below"),
         _Row("3", 0, "-1", 2097152, 53, -4503599627370496, -6291507, "below"),
+        # Two arguments next to integers, neither of them on one.
+        _Row(
+            "-1606938044258990275541962092341162602522202993782792835301375",
+            -200,
+            "1",
+            200,
+            53,
+            -9007199254740991,
+            347,
+            "above",
+        ),
+        _Row(
+            "-4820814132776970826625886277023487807566608981348378505904127",
+            -200,
+            "144624423983309124798776588310704634226998269440451355177123841",
+            -200,
+            53,
+            -7804058656047103,
+            164,
+            "above",
+        ),
+        _Row(
+            "-3713820117856140824697372671",
+            -90,
+            "-4820814132776970826625886277023487807566608981348378505904127",
+            -200,
+            20,
+            655359,
+            185,
+            "above",
+        ),
+        _Row(
+            "-4149515568880992958512407863691161151012446232242436899995657329690652811412908146399707048947103794288197886611300789182395151075411775307886874834113963687061181803401509523685375",
+            -600,
+            "-10715086071862673209484250490600018105614048117055336074437503883703510511249361224931983788156958581275946729175531468251871452856923140435984577574698574803934567774824230985421074605062371141877954182153046474983581941267398767559165543946077062914571196477686542167660429831652624386837205668069375",
+            -1000,
+            53,
+            4503599627370496,
+            949,
+            "below",
+        ),
+        _Row(
+            "-4820814132776970826625886277023487807566608981348378505904129",
+            -200,
+            "-8034690221294951377709810461705813012611014968913964176506877",
+            -200,
+            53,
+            -5254199565265578,
+            153,
+            "above",
+        ),
+        # A step on the way would leave the exponent range.
+        _Row(
+            "3",
+            -4611686018427388904,
+            "3",
+            -4611686018427388904,
+            53,
+            6004799503160661,
+            4611686018427388851,
+            "below",
+        ),
+        _Row(
+            "5",
+            -4611686018427388904,
+            "-3",
+            -4611686018427388904,
+            53,
+            -4803839602528529,
+            4611686018427388849,
+            "below",
+        ),
+        _Row(
+            "3",
+            -9000000000000000000,
+            "5",
+            -1000000000000000000,
+            53,
+            6004799503160661,
+            8999999999999999946,
+            "below",
+        ),
+        _Row(
+            "1",
+            4000000000000000000,
+            "-3",
+            -1,
+            53,
+            5321615001646321,
+            5999999999999999949,
+            "above",
+        ),
+        _Row(
+            "1",
+            9214000000000000,
+            "-2001",
+            -1,
+            53,
+            -5430697590327632,
+            9218606999999991415,
+            "above",
+        ),
+        _Row(
+            "1",
+            16777218,
+            "1",
+            39,
+            53,
+            7481406864009496,
+            -9223352489019648419,
+            "below",
+        ),
+        _Row("1", 1, "-1", -1, 1, -1, 2, "exact"),
     ]
     for row in rows:
         for mode in _modes():
@@ -362,13 +476,18 @@ def test_special_values() raises:
     # An infinity.
     assert_true(beta(infinity, half, 53).is_zero())
     assert_true(beta(infinity, infinity, 53).is_zero())
-    assert_true(beta(-half, infinity, 53) == infinity)
-    assert_true(beta(BigFloat("-1.5", 20), infinity, 53) == -infinity)
+    # The sign is that of `gamma` at the other argument.
+    assert_true(beta(-half, infinity, 53) == -infinity)
+    assert_true(beta(-half, far, 53).sign)
+    assert_true(beta(BigFloat("-1.5", 20), infinity, 53) == infinity)
+    assert_true(not beta(BigFloat("-1.5", 20), far, 53).sign)
     assert_true(beta(infinity, zero, 53).is_nan())
     assert_true(beta(infinity, minus_two, 53).is_nan())
     assert_true(beta(infinity, -infinity, 53).is_nan())
     assert_true(beta(-infinity, half, 53).is_nan())
     assert_true(beta(-infinity, one, 53).is_zero())
+    assert_true(beta(-infinity, one, 53).sign)
+    assert_true(not beta(-infinity, BigFloat.from_int(2, 20), 53).sign)
     assert_true(beta(BigFloat.nan(20), one, 53).is_nan())
     with testing.assert_raises(contains="ValueError"):
         _ = beta(one, half, 0)
@@ -391,6 +510,22 @@ def test_the_ends_of_the_exponent_range() raises:
         beta(huge, BigFloat.power_of_two(-(1 << 61)), 53)
         == BigFloat.power_of_two(1 << 61)
     )
+    # The smallest exponent of all, and `1/x` is just past the largest one.
+    var least = BigFloat.power_of_two(Int.min)
+    assert_true(
+        beta(least, BigFloat.from_int(1, 1), 53)
+        == BigFloat.from_int(1 << 52, 53).scaleb(Int.max - 51)
+    )
+    with testing.assert_raises(contains="OverflowError"):
+        _ = beta(least, BigFloat("1.5", 53), 53)
+    # Both large, and far apart: this used up the memory.
+    for exponent in [100_000_000, (1 << 62) - 1]:
+        with testing.assert_raises(contains="OverflowError"):
+            _ = beta(
+                BigFloat.power_of_two(exponent),
+                BigFloat("2199023255552.5", 53),
+                53,
+            )
     for other in ["2", "1.5", "1e30"]:
         with testing.assert_raises(contains="OverflowError"):
             _ = beta(huge, BigFloat(other, 53), 53)
@@ -420,12 +555,12 @@ def test_the_kernel_keeps_to_its_bound() raises:
         "-6.71",
         "55.2",
         "1e13",
-        "-1e13",
+        "-10000000000000.5",
         "1e17",
-        "3e25",
+        "3e18",
     ]
     for i in range(len(texts)):
-        for j in range(i, len(texts) - 1):
+        for j in range(i, len(texts)):
             var arguments = BetaArguments[2](
                 _as_scaled(BigFloat(texts[i], 100)),
                 _as_scaled(BigFloat(texts[j], 100)),
@@ -442,6 +577,101 @@ def test_the_kernel_keeps_to_its_bound() raises:
                 )
 
 
+def test_the_kernel_with_long_arguments() raises:
+    """Arguments of 800 bits, where rounding them matters most."""
+    var three = BigFloat.from_bigint_exactly(BigInt(3).power(505))
+    for exponent in [1 << 60, -(1 << 60), -760]:
+        for text in ["0.7", "-1.3", "6.5"]:
+            var arguments = BetaArguments[2](
+                _as_scaled(three.scaleb(exponent)),
+                _as_scaled(BigFloat(text, 800)),
+            )
+            for width in [2, 64, 300]:
+                _assert_within(
+                    beta_at_width(arguments, width),
+                    beta_at_width(arguments, 2 * width + 900),
+                    width,
+                    BETA_SLACK // 2,
+                    "beta_at_width with " + text,
+                )
+
+
+def test_two_tiny_arguments_at_a_high_precision() raises:
+    """`beta(u, v)` is `(1/u + 1/v) (1 - pi^2/6 u v + ...)`."""
+    for item in [
+        (1, -790, 1, -1530, 740),
+        (1, -1510, 1, -1510, 1450),
+        (1, -1510, -1, -1600, 1450),
+        (3, -2000, 1, -4090, 500),
+        (-1, -4000, 3, -7500, 1000),
+        (5, -40, 1, -90, 100),
+    ]:
+        var u = BigFloat.from_int(item[0], 53).scaleb(item[1])
+        var v = BigFloat.from_int(item[2], 53).scaleb(item[3])
+        var one = BigFloat.from_int(1, 1)
+        var width = 25000
+        var product = multiply(u, v, 200)
+        var correction = subtract(
+            one,
+            multiply(
+                product,
+                divide(
+                    multiply(pi(200), pi(200), 200),
+                    BigFloat.from_int(6, 3),
+                    200,
+                ),
+                200,
+            ),
+            width,
+        )
+        # Past the first correction only its side matters.
+        var expected = multiply(
+            add(divide(one, u, width), divide(one, v, width), width),
+            correction,
+            width,
+        )
+        for mode in _modes():
+            assert_true(
+                beta(u, v, item[4], mode)
+                == BigFloat.from_rounded_parts(
+                    expected.significand,
+                    expected.exponent,
+                    item[4],
+                    expected.sign,
+                    mode,
+                ),
+                "beta of two tiny arguments at " + String(item[4]) + " bits",
+            )
+
+
+def test_long_integers() raises:
+    """Integers that are not worth writing out, and a mirrored one that is."""
+    var one = BigInt.one()
+    var n = BigFloat.power_of_two(200000)
+    # `beta(n, -n - 2)` is `beta(n, 3) = 2 / (n (n + 1) (n + 2))` for an even `n`.
+    var m = BigFloat.from_bigint_exactly(-(one << 200000) - BigInt(2))
+    assert_true(
+        beta(n, m, 1, RoundingMode.ROUND_DOWN) == BigFloat.power_of_two(-600000)
+    )
+    assert_true(
+        beta(n, m, 1, RoundingMode.ROUND_UP) == BigFloat.power_of_two(-599999)
+    )
+    # `beta(4098, n)` is next to `4097! / n^4098`, which has 39,000 bits.
+    var exact = divide(
+        BigFloat.from_bigint_exactly(BigInt(4097).factorial()),
+        BigFloat.power_of_two(200000 * 4098),
+        39300,
+    )
+    assert_true(
+        beta(BigFloat.from_int(4098, 13), n, 39300, RoundingMode.ROUND_UP)
+        == exact
+    )
+    assert_true(
+        beta(BigFloat.from_int(4098, 13), n, 39300, RoundingMode.ROUND_DOWN)
+        < exact
+    )
+
+
 def test_corrections_that_cancel() raises:
     """Arguments chosen so that the first corrections to a fraction cancel."""
     var one = BigFloat.from_int(1, 1)
@@ -454,6 +684,23 @@ def test_corrections_that_cancel() raises:
     # `beta(1 + v, 2 - 3 v)` has no correction of the first order in `v`.
     var v = BigFloat.power_of_two(-300)
     var thrice = BigFloat.from_int(-3, 2)
+    # `beta(v, b)` has none where `psi(b)` is `psi(1)`, which is once between
+    # each two poles.
+    var goal = digamma(one, 1100)
+    var root = BigFloat("-0.6", 1100)
+    var last = BigFloat("-0.55", 1100)
+    var at_last = digamma(last, 1100) - goal
+    for _ in range(14):
+        var at_root = digamma(root, 1100) - goal
+        if at_root.is_zero() or at_root.logb() < BigInt(-1080):
+            break
+        var next = root - at_root * (root - last) / (at_root - at_last)
+        last = root.copy()
+        at_last = at_root.copy()
+        root = next.copy()
+    root = BigFloat.from_rounded_parts(
+        root.significand, root.exponent, 1000, root.sign
+    )
     # The rest of the first order is far below the second, on either side.
     for change in [
         one.copy(),
@@ -463,7 +710,14 @@ def test_corrections_that_cancel() raises:
         var a = add(BigFloat.from_int(2, 2), multiply(u, change, 1500), 2000)
         var c = add(one, multiply(v, change, 600), 1000)
         var d = add(BigFloat.from_int(2, 2), multiply(v, thrice, 2), 1000)
-        for pair in [(a.copy(), b.copy()), (c.copy(), d.copy())]:
+        for pair in [
+            (a.copy(), b.copy()),
+            (c.copy(), d.copy()),
+            (
+                v.copy(),
+                add(root, multiply(v, subtract(change, one, 600), 600), 1500),
+            ),
+        ]:
             var wide = beta(pair[0], pair[1], 3000)
             for mode in _modes():
                 assert_true(

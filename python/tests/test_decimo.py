@@ -944,9 +944,10 @@ print("[PASS] exp, ln and log10 decide their rounding under every mode")
 #
 # `decimal` stops at `sqrt`, `exp`, `ln` and `log10`, so there is nothing to
 # compare against directly. Two references instead. `math` answers all but
-# `digamma` at float precision, which settles the shape and the quadrant. And for
-# the nine that an identity reaches, `decimal`'s own `exp`, `ln` and `sqrt`
-# give a reference at full precision -- computed here, never typed in.
+# `digamma` and `beta` at float precision, which settles the shape and the
+# quadrant. And for the nine that an identity reaches, `decimal`'s own `exp`,
+# `ln` and `sqrt` give a reference at full precision -- computed here, never
+# typed in.
 
 
 def _reference(name, text, prec=45):
@@ -1098,13 +1099,14 @@ assert str(decimo.Decimal(2).beta(3, rounding=decimo.ROUND_UP)) == (
 assert str(decimo.Decimal("0.5").beta(decimo.Decimal("0.5"))) == (
     "3.141592653589793238462643383"
 ), "beta(1/2, 1/2) is pi"
-for _pair in [(0, 1), (-2, 3)]:
+# This last pair ended the process, because of a step on the way.
+for _pair in [(0, 1), (-2, 3), ("1E+2000000000000000000", "3000000000000.5")]:
     try:
-        decimo.Decimal(_pair[0]).beta(_pair[1])
+        decimo.Decimal(_pair[0]).beta(decimo.Decimal(_pair[1]))
     except ValueError:
         pass
     else:
-        raise AssertionError("beta at a pole should raise")
+        raise AssertionError("beta should raise here")
 print("[PASS] they agree with math at float precision")
 
 # `rounding=` is decimo's own here too, and the two directed modes have to
@@ -1165,6 +1167,7 @@ for _name, _args in [
     else:
         raise AssertionError(_name + " took too many arguments")
 assert str(_given.quantize(exp=decimo.Decimal("0.01"))) == "2.50"
+assert str(_given.hypot(other=6)) == "6.5"
 print("[PASS] arguments by position, and too many of them")
 
 # Reading the docstring of some methods crashed the interpreter.

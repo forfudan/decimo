@@ -1245,7 +1245,8 @@ negative: `beta(-2, 1)` is `-0.5`. If only the sum is zero or a negative integer
 
 Above about `1.38E+17` the result of `gamma()` passes the
 [largest exponent](#appendix-e--limits-and-overflow) and raises
-`OverflowError`.
+`OverflowError`. So does `beta()` when both values are extremely large, because
+the result is then too small.
 
 #### Error function <!-- omit from toc -->
 
@@ -1746,8 +1747,9 @@ infinity to return.
 `beta`, `erf` and `erfc`. At zero `gamma` returns an infinity of the zero's sign, and
 at a negative integer a NaN. `lgamma` is `ln(abs(gamma(x)))`, and is a positive
 infinity at both. `digamma` is like `gamma`, but its infinity at zero has the
-opposite sign. `beta` is an infinity of the zero's sign if an argument is zero,
-and a NaN if one is a negative integer, except where `Decimal` has a value too.
+opposite sign. `beta` is an infinity of the zero's sign if one argument is
+zero, and a NaN if one is a negative integer, except where `Decimal` has a value
+too. For an infinite argument it is the limit, or a NaN if there is none.
 
 ```mojo
 from decimo.bigfloat.constants import pi
@@ -3309,8 +3311,9 @@ The free functions and their modules are listed in
 | `a.arcsinh()`, `a.arccosh()`, `a.arctanh()` | The same                                     |
 | `a.gamma()`, `a.lgamma()`, `a.digamma()`    | The same                                     |
 | `a.erf()`, `a.erfc()`                       | The same                                     |
-| `a.beta(other=b)`                           | At the wider precision, half to even         |
 | `a.exp(p)`, `a.exp(p, mode)`                | `sqrt`, and `exp` to `erfc`, at `p` bits     |
+| `a.beta(other=b)`                           | At the wider precision, half to even         |
+| `a.beta(p, mode, other=b)`                  | At `p` bits, in `mode`                       |
 | `BigFloat.zero()`, `BigFloat.one()`         | At 53 bits                                   |
 | `a.to_bigdecimal()`                         | The exact decimal expansion                  |
 | `a.to_bigdecimal_rounded(n)`                | `n` significant digits                       |

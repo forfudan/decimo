@@ -38,18 +38,17 @@ from std.bit import bit_width
 
 import decimo.bigfloat.arithmetics as bigfloat_arithmetics
 from decimo.bigfloat.bigfloat import BigFloat
-from decimo.bigfloat.constants import ln_two_pi_at_width, pi
+from decimo.bigfloat.constants import pi
 from decimo.bigfloat.conversion import from_decimal_parts
 from decimo.bigfloat.exponential import (
-    _ZIV_START,
-    _deciding_limit,
-    _settled,
     atanh_at_width,
     exp_at_width,
     ln_at_width,
+    round_by_deciding_at_two,
     sqrt,
 )
 from decimo.bigfloat.gamma import (
+    _is_odd,
     _pi_over_sine,
     _stirling_sum,
     digamma_at_width,
@@ -78,11 +77,11 @@ and rounds once at the end.
 comptime _LARGE_LEADING_BIT = 40
 """The leading bit from which Stirling's series is used for all gammas at once.
 
-Below it, each gamma is far inside the exponent range. Above it, an argument is
+Below it, no gamma is too large for the exponent range. Above it, an argument is
 large enough for the series at any width that can be asked for.
 """
 
-comptime _LARGEST_PRODUCT = 1 << 20
+comptime _LARGEST_PRODUCT = 1 << 22
 """The bits an exact fraction may take before it is not worth building.
 """
 
@@ -174,7 +173,7 @@ struct Scaled[radix: Int](Copyable, Movable):
         var low = min(self.exponent, other.exponent)
         var spread = BigInt(max(self.exponent, other.exponent)) - BigInt(low)
         var bits = self.value.bit_length() + other.value.bit_length()
-        if spread > BigInt(_LARGEST_PRODUCT // 4 + bits):
+        if spread > BigInt(_LARGEST_PRODUCT // 16 + bits):
             return None
         return Self(
             self.value * _power(Self.radix, self.exponent - low)
@@ -209,7 +208,8 @@ struct _Nearest[radix: Int](Copyable, Movable):
     """
 
     var whole: Optional[BigInt]
-    """The integer, unless it is too long to write out."""
+    """The integer, unless it is an argument with a long exponent; see
+    `integer()`."""
     var is_odd: Bool
     """Whether the integer is odd."""
     var rest: Scaled[Self.radix]
@@ -228,23 +228,43 @@ struct _Nearest[radix: Int](Copyable, Movable):
         self.is_odd = False
         if x.exponent >= 0:
             self.whole = None
-            if x.exponent <= _LARGEST_PRODUCT:
+            if x.exponent <= 64:
                 self.whole = x.value * _power(Self.radix, x.exponent)
             if x.exponent == 0:
                 self.is_odd = _is_odd(x.value)
             return
-        # `10^k` has more than `3k` bits.
-        var places = -x.exponent
-        var bits = x.value.bit_length()
-        if places > bits + 2:
+        # Below a half, since `radix^k` is at least `2^k`. The exponent can be
+        # `Int.min`, which has no negative.
+        if x.exponent < -(x.value.bit_length() + 2):
             self.whole = BigInt.zero()
             self.rest = x.copy()
             return
-        var unit = _power(Self.radix, places)
+        var unit = _power(Self.radix, -x.exponent)
         var whole = ((x.value << 1) + unit) // (unit << 1)
         self.is_odd = _is_odd(whole)
         self.rest = Scaled[Self.radix](x.value - whole * unit, x.exponent)
         self.whole = whole^
+
+    def integer(
+        self, x: Scaled[Self.radix], bits: Int
+    ) raises -> Optional[BigInt]:
+        """The integer, written out if it is not too long.
+
+        Args:
+            x: The argument this was made from.
+            bits: The most bits worth writing out, about.
+
+        Returns:
+            The integer, or nothing when it is longer.
+
+        Raises:
+            Error: Propagated from the arithmetic.
+        """
+        if self.whole:
+            return self.whole.copy()
+        if x.exponent > bits // _bits_of_a_place(Self.radix):
+            return None
+        return x.value * _power(Self.radix, x.exponent)
 
     def is_a_pole(self, x: Scaled[Self.radix]) -> Bool:
         """Whether `gamma` has a pole at the argument.
@@ -258,16 +278,16 @@ struct _Nearest[radix: Int](Copyable, Movable):
         return self.rest.is_zero() and (x.is_zero() or x.value.is_negative())
 
 
-def _is_odd(value: BigInt) -> Bool:
-    """Whether an integer is odd.
+def _bits_of_a_place(radix: Int) -> Int:
+    """The bits one power of the radix takes, rounded up.
 
     Args:
-        value: The integer.
+        radix: Two or ten.
 
     Returns:
-        True when it is.
+        One or four.
     """
-    return not value.is_zero() and value.trailing_zeros() == 0
+    return 1 if radix == 2 else 4
 
 
 struct BetaArguments[radix: Int](Copyable, Movable):
@@ -291,6 +311,8 @@ struct BetaArguments[radix: Int](Copyable, Movable):
     """`a + b` less the nearest integer, unless that is too long."""
     var sum_is_odd: Bool
     """Whether the integer next to `a + b` is odd."""
+    var is_negated: Bool
+    """Whether these stand for the negative of what was asked for."""
 
     def __init__(
         out self, var a: Scaled[Self.radix], var b: Scaled[Self.radix]
@@ -303,10 +325,36 @@ struct BetaArguments[radix: Int](Copyable, Movable):
 
         Raises:
             Error: Propagated from the arithmetic.
+
+        Notes:
+
+        For a positive integer `n` and an integer `b` of `-n` or below,
+        `beta(n, b)` is `(-1)^n beta(n, 1 - n - b)`. The two positive integers
+        take the place of those, unless the sum is too long.
         """
+        self.is_negated = False
         self.near_a = _Nearest(a)
         self.near_b = _Nearest(b)
         self.sum = a.plus(b)
+        if (
+            self.sum
+            and self.near_a.rest.is_zero()
+            and self.near_b.rest.is_zero()
+            and a.value.is_negative() != b.value.is_negative()
+            and not self.sum.value().value > BigInt.zero()
+        ):
+            ref sum = self.sum.value()
+            var other = Scaled[Self.radix](-sum.value, sum.exponent).plus(
+                Scaled[Self.radix](BigInt.one(), 0)
+            )
+            if other:
+                if a.value.is_negative():
+                    a = b.copy()
+                    self.near_a = self.near_b.copy()
+                self.is_negated = self.near_a.is_odd
+                b = other.take()
+                self.near_b = _Nearest(b)
+                self.sum = a.plus(b)
         self.sum_is_odd = self.near_a.is_odd != self.near_b.is_odd
         self.rest = self.near_a.rest.plus(self.near_b.rest)
         if self.rest:
@@ -363,16 +411,6 @@ struct BetaArguments[radix: Int](Copyable, Movable):
             and not self.near_a.is_a_pole(self.a)
             and not self.near_b.is_a_pole(self.b)
         )
-
-    def sign_of_mirrored(self) -> Bool:
-        """The sign of `beta` for a positive and a negative integer.
-
-        Returns:
-            True when it is negative, which is for an odd positive integer.
-        """
-        if self.a.value.is_negative():
-            return self.near_b.is_odd
-        return self.near_a.is_odd
 
     def sum_to_float(self, bits: Int) raises -> BigFloat:
         """`a + b`, rounded once.
@@ -488,11 +526,12 @@ def _beta_of_positive(
         var c = bigfloat_arithmetics.add(
             x, y, working + 8 + max(top.to_int(), 0) * 2
         )
-        return bigfloat_arithmetics.divide(
-            bigfloat_arithmetics.multiply(
-                gamma_at_width(x, working), gamma_at_width(y, working), working
+        # `gamma(x) gamma(y)` can be out of range for two tiny arguments.
+        return bigfloat_arithmetics.multiply(
+            gamma_at_width(x, working),
+            bigfloat_arithmetics.divide(
+                gamma_at_width(y, working), gamma_at_width(c, working), working
             ),
-            gamma_at_width(c, working),
             working,
         )
 
@@ -510,21 +549,22 @@ def _beta_of_positive(
         series = bigfloat_arithmetics.add(
             series, _stirling_float(y, working), working
         )
-        var power = bigfloat_arithmetics.add(
-            bigfloat_arithmetics.multiply(
-                x, _log_of_one_plus_ratio(y, x, working), working
-            ),
-            bigfloat_arithmetics.multiply(
-                y,
-                ln_at_width(
-                    bigfloat_arithmetics.divide(c, y, working), working
-                ),
-                working,
-            ),
+        # `x ln(c/x) + y ln(c/y)`. The second part is the larger one, and it is
+        # looked at first, because the first takes as many bits as `x` and `y`
+        # are apart. It is `y (1 - y / (2 x) + ...)`.
+        var power = bigfloat_arithmetics.multiply(
+            y,
+            ln_at_width(bigfloat_arithmetics.divide(c, y, working), working),
             working,
         )
         if leading_bit_position(power) >= BigInt(63):
             _raise_out_of_range()
+        var near = y.copy()
+        if top - low < BigInt(working):
+            near = bigfloat_arithmetics.multiply(
+                x, _log_of_one_plus_ratio(y, x, working), working
+            )
+        power = bigfloat_arithmetics.add(power, near, working)
         # `sqrt(2 pi c / (x y))`.
         var turn = pi(working)
         var root = sqrt(
@@ -568,11 +608,16 @@ def _beta_of_positive(
         )
     if leading_bit_position(power) >= BigInt(63):
         _raise_out_of_range()
+    # The exponential alone can be out of range, so it is taken in two halves.
+    var half = exp_at_width(
+        bigfloat_arithmetics.subtract(series, power, working).scaleb(-1),
+        working,
+    )
     return bigfloat_arithmetics.multiply(
-        gamma_at_width(y, width + 8),
-        exp_at_width(
-            bigfloat_arithmetics.subtract(series, power, working), working
+        bigfloat_arithmetics.multiply(
+            half, gamma_at_width(y, width + 8), width + 8
         ),
+        half,
         width + 8,
     )
 
@@ -634,7 +679,7 @@ def beta_at_width[
     With `c = a + b` and `s(x) = pi / sin(pi x)`:
 
         a < 0, b < 0:         s(a) s(b) / (s(c) (1 - c) beta(1 - a, 1 - b))
-        a > 0, b < 0, c > 0:  s(b) / (a beta(c, 1 - b))
+        a > 0, b < 0, c > 0:  s(b) / (-b beta(c, -b))
         a > 0, b < 0, c < 0:  s(b) / s(c) beta(a, 1 - c)
 
     The right-hand sides take only positive arguments.
@@ -708,18 +753,19 @@ def beta_at_width[
                     )
             else:
                 result = bigfloat_arithmetics.divide(
-                    bigfloat_arithmetics.divide(
-                        _pi_over_sine(near.rest.to_float(bits), bits), a, bits
-                    ),
-                    _beta_of_positive(
-                        c, bigfloat_arithmetics.subtract(one, b, bits), working
+                    _pi_over_sine(near.rest.to_float(bits), bits),
+                    bigfloat_arithmetics.multiply(
+                        -b, _beta_of_positive(c, -b, working), working
                     ),
                     working,
                 )
             if negate:
                 result = -result
     return BigFloat.from_rounded_parts(
-        result.significand, result.exponent, width, result.sign
+        result.significand,
+        result.exponent,
+        width,
+        result.sign != arguments.is_negated,
     )
 
 
@@ -748,6 +794,7 @@ struct NearFraction(Copyable, Movable):
         var numerator: BigInt,
         var denominator: BigInt,
         var power: BigInt,
+        negate: Bool,
         side: Int = 0,
         var room: BigInt = BigInt.zero(),
     ):
@@ -757,12 +804,13 @@ struct NearFraction(Copyable, Movable):
             numerator: The numerator.
             denominator: The denominator, not zero.
             power: The power of the radix.
+            negate: Whether the value is the negative of this.
             side: The side the value is on.
             room: How close the value is.
         """
-        if denominator.is_negative():
+        if denominator.is_negative() != negate:
             numerator = -numerator
-            denominator = -denominator
+        denominator = abs(denominator)
         self.numerator = numerator^
         self.denominator = denominator^
         self.power = power^
@@ -882,49 +930,6 @@ def _fraction_of_integers(
     return (numerator^, factorial^ if is_binomial else run^)
 
 
-def _mirrored_integers[
-    radix: Int
-](arguments: BetaArguments[radix]) raises -> Optional[BetaArguments[radix]]:
-    """The two positive integers that a negative one stands for.
-
-    Parameters:
-        radix: The radix of the arguments.
-
-    Args:
-        arguments: The two arguments, as `beta_at_width()` takes them.
-
-    Returns:
-        For a positive integer `n` and a negative integer `b`, the arguments
-        `n` and `1 - n - b`. Nothing for any others.
-
-    Raises:
-        Error: Propagated from the arithmetic.
-
-    Notes:
-
-    `beta(n, b)` is `(-1)^n beta(n, 1 - n - b)` there.
-    """
-    if (
-        not arguments.near_a.rest.is_zero()
-        or not arguments.near_b.rest.is_zero()
-        or not arguments.sum
-        or (arguments.a.value.is_negative() == arguments.b.value.is_negative())
-    ):
-        return None
-    ref sum = arguments.sum.value()
-    var other = Scaled[radix](-sum.value, sum.exponent).plus(
-        Scaled[radix](BigInt.one(), 0)
-    )
-    if not other:
-        return None
-    return BetaArguments[radix](
-        arguments.b.copy() if arguments.a.value.is_negative() else (
-            arguments.a.copy()
-        ),
-        other.take(),
-    )
-
-
 def rational_beta[
     radix: Int
 ](arguments: BetaArguments[radix], bits: Int) raises -> Optional[NearFraction]:
@@ -946,55 +951,49 @@ def rational_beta[
 
     Notes:
 
-    A fraction with many factors has a prime in its denominator that the
-    radix does not have, so it is never next to a rounding boundary and can be
-    left to the kernel.
+    The value is `(n - 1)! / (b (b + 1) ... (b + n - 1))`. For a large `n` that
+    has a prime in its denominator that the radix does not have, so it is
+    never on a rounding boundary and can be left to the kernel.
     """
-    var mirrored = _mirrored_integers(arguments)
-    if mirrored:
-        var found = rational_beta(mirrored.value(), bits)
-        if found and arguments.sign_of_mirrored():
-            found.value().numerator = -found.value().numerator
-        return found^
-    var limit = min(bits, 64)
-    var a = arguments.near_a.whole.copy()
-    var b = arguments.near_b.whole.copy()
-    var a_is_whole = arguments.near_a.rest.is_zero()
-    var b_is_whole = arguments.near_b.rest.is_zero()
-    if a_is_whole and b_is_whole and a and b:
-        var parts = _fraction_of_integers(a.value(), b.value(), limit)
-        if parts:
-            ref found = parts.value()
-            return NearFraction(found[0].copy(), found[1].copy(), BigInt.zero())
-        return None
     for swapped in [False, True]:
-        ref whole = b if swapped else a
-        if not (b_is_whole if swapped else a_is_whole) or not whole:
-            continue
-        ref n = whole.value()
+        ref near = arguments.near_b if swapped else arguments.near_a
         ref other = arguments.a if swapped else arguments.b
-        if n <= BigInt.zero() or n > BigInt(limit):
+        if not near.rest.is_zero() or not near.whole:
+            continue
+        ref n = near.whole.value()
+        if n <= BigInt.zero() or n > BigInt(64):
             continue
         var count = n.to_int()
-        # `(n - 1)! / (b (b + 1) ... (b + n - 1))`.
         if count == 1:
             return NearFraction(
-                BigInt.one(), other.value.copy(), -BigInt(other.exponent)
+                BigInt.one(),
+                other.value.copy(),
+                -BigInt(other.exponent),
+                arguments.is_negated,
             )
-        # At most this many bits for each place.
-        var places_to_bits = 1 if radix == 2 else 4
-        var places = -other.exponent
-        if (
-            places < 0
-            or places > _LARGEST_PRODUCT
-            or (other.value.bit_length() + places_to_bits * places) * count
-            > _LARGEST_PRODUCT
-        ):
+        var most = _LARGEST_PRODUCT // count
+        var places = most // _bits_of_a_place(radix)
+        if other.exponent > places or other.exponent < -places:
             continue
+        places = abs(other.exponent)
+        var length = other.value.bit_length() + _bits_of_a_place(radix) * places
+        # `_far_out()` takes a very large integer without writing it out.
+        if length > most or (other.exponent > 0 and length > bits + 64):
+            continue
+        var unit = _power(radix, places)
+        var factorial = product_range(2, count - 1)
+        if other.exponent >= 0:
+            return NearFraction(
+                factorial^,
+                _run(other.value * unit, BigInt.one(), count),
+                BigInt.zero(),
+                arguments.is_negated,
+            )
         return NearFraction(
-            product_range(2, count - 1),
-            _run(other.value, _power(radix, places), count),
+            factorial^,
+            _run(other.value, unit, count),
             BigInt(places) * BigInt(count),
+            arguments.is_negated,
         )
     return None
 
@@ -1079,22 +1078,39 @@ def _next_to_two_integers[
     first term is then `-z u v` with `z = pi^2 / 6`. If `u + v` is too long to
     be a part of the fraction, `u` takes its place and `v / u` comes first.
     """
-    if not arguments.near_a.whole or not arguments.near_b.whole:
-        return None
     ref alpha = arguments.near_a.rest
     ref beta = arguments.near_b.rest
+    var whole_a = arguments.near_a.integer(arguments.a, 4 * bits)
+    var whole_b = arguments.near_b.integer(arguments.b, 4 * bits)
+    if not whole_a or not whole_b:
+        return None
+    ref a = whole_a.value()
+    ref b = whole_b.value()
+    var zero = BigInt.zero()
+    var c = a + b
+    var h_a = _index(a)
+    var h_b = _index(b)
+    var h_c = _index(c)
+    var no_harmonics = h_a.is_zero() and h_b.is_zero() and h_c.is_zero()
+
     var far = BigInt(-bits - 1)
     var u = alpha.to_float(64)
     var v = beta.to_float(64)
-    if not u.is_zero() and leading_bit_position(u) > far:
-        return None
-    if not v.is_zero() and leading_bit_position(v) > far:
+    if no_harmonics:
+        # The correction is of the size of `u v`.
+        if u.is_zero() or v.is_zero():
+            return None
+        var leading_u = leading_bit_position(u)
+        var leading_v = leading_bit_position(v)
+        if max(leading_u, leading_v) > BigInt(-8) or (
+            leading_u + leading_v > far
+        ):
+            return None
+    elif (not u.is_zero() and leading_bit_position(u) > far) or (
+        not v.is_zero() and leading_bit_position(v) > far
+    ):
         return None
 
-    ref a = arguments.near_a.whole.value()
-    ref b = arguments.near_b.whole.value()
-    var zero = BigInt.zero()
-    var c = a + b
     var parts = _fraction_of_integers(a, b, 2 * bits)
     if not parts:
         return None
@@ -1115,7 +1131,7 @@ def _next_to_two_integers[
         var sum = alpha.plus(beta)
         if sum and (
             sum.value().value.bit_length()
-            < alpha.value.bit_length() + beta.value.bit_length() + 4 * bits
+            < alpha.value.bit_length() + beta.value.bit_length() + bits
         ):
             numerator = numerator * sum.value().value
             power += BigInt(sum.value().exponent)
@@ -1128,23 +1144,17 @@ def _next_to_two_integers[
             ratio = bigfloat_arithmetics.divide(
                 v if u_is_larger else u, u if u_is_larger else v, 64
             )
-            if leading_bit_position(ratio) > far:
-                return None
     if numerator.bit_length() + denominator.bit_length() > _LARGEST_PRODUCT:
         return None
 
-    var h_a = _index(a)
-    var h_b = _index(b)
-    var h_c = _index(c)
-    if h_a.is_zero() and h_b.is_zero() and h_c.is_zero():
-        # The harmonic numbers are all zero, and `z u v` comes first.
+    if no_harmonics:
+        # `z u v` comes first.
         if ratio.is_zero():
-            if u.is_zero() or v.is_zero():
-                return None
             return NearFraction(
                 numerator^,
                 denominator^,
                 power^,
+                arguments.is_negated,
                 1 if u.sign != v.sign else -1,
                 -leading_bit_position(u) - leading_bit_position(v) - BigInt(4),
             )
@@ -1152,6 +1162,7 @@ def _next_to_two_integers[
             numerator^,
             denominator^,
             power^,
+            arguments.is_negated,
             -1 if ratio.sign else 1,
             -leading_bit_position(ratio) - BigInt(2),
         )
@@ -1194,7 +1205,12 @@ def _next_to_two_integers[
         return None
     ref found = result.value()
     return NearFraction(
-        numerator^, denominator^, power^, found[0], found[1] - most
+        numerator^,
+        denominator^,
+        power^,
+        arguments.is_negated,
+        found[0],
+        found[1] - most,
     )
 
 
@@ -1244,11 +1260,12 @@ def _next_to_one_integer[
         return None
     var is_a_pole = whole <= BigInt.zero()
     var steps = count.to_int() + (0 if is_a_pole else 1)
+    if other.exponent < -_LARGEST_PRODUCT:
+        return None
     var places = -other.exponent
     if (
-        places > _LARGEST_PRODUCT
-        or (other.value.bit_length() + 4 * places) * steps > _LARGEST_PRODUCT
-    ):
+        other.value.bit_length() + _bits_of_a_place(radix) * places
+    ) * steps > _LARGEST_PRODUCT:
         return None
 
     var unit = _power(radix, places)
@@ -1276,8 +1293,6 @@ def _next_to_one_integer[
         digamma_at_width(moved.to_float(width), width),
         width,
     )
-    if slope.is_zero():
-        return None
     # The next term is about the square of `u` over the distance from `b` to an
     # integer.
     var doubt = small - leading_bit_position(v)
@@ -1297,6 +1312,7 @@ def _next_to_one_integer[
         numerator^,
         denominator^,
         power^,
+        arguments.is_negated,
         found[0] * (-1 if u.sign else 1),
         found[1] - small - BigInt.one(),
     )
@@ -1344,13 +1360,11 @@ def _far_out[
         return None
     ref whole = near.whole.value()
     var count = _index(whole)
-    if count > BigInt(min(2 * bits, 4096)):
+    if count > BigInt(2 * bits):
         return None
     var is_a_pole = whole <= BigInt.zero()
     var steps = count.to_int() + (0 if is_a_pole else 1)
     if large.value.bit_length() * steps > _LARGEST_PRODUCT:
-        return None
-    if b.sign and not near.rest.is_zero():
         return None
 
     # A long distance can make the two parts cancel by as many bits.
@@ -1408,11 +1422,17 @@ def _far_out[
             run^,
             factorial * near.rest.value,
             power - BigInt(near.rest.exponent),
+            arguments.is_negated,
             result.value()[0],
             result.value()[1].copy(),
         )
     return NearFraction(
-        factorial^, run^, -power, result.value()[0], result.value()[1].copy()
+        factorial^,
+        run^,
+        -power,
+        arguments.is_negated,
+        result.value()[0],
+        result.value()[1].copy(),
     )
 
 
@@ -1484,13 +1504,19 @@ def _rounded_fraction(
         0,
     )
     var parts = (magnitude << shift).__divmod__(fraction.denominator)
+    var is_exact = parts[1].is_zero()
+    var exponent = fraction.power - BigInt(shift)
+    var zeros = 0
+    if is_exact and exponent < BigInt(Int.min):
+        # Next to the smallest exponent the zeros may not fit.
+        zeros = parts[0].trailing_zeros()
     return BigFloat.from_rounded_parts(
-        parts[0],
-        _exponent_in_range(fraction.power - BigInt(shift)),
+        parts[0] >> zeros,
+        _exponent_in_range(exponent + BigInt(zeros)),
         precision,
         fraction.numerator.is_negative(),
         rounding_mode,
-        not parts[1].is_zero(),
+        not is_exact,
     )
 
 
@@ -1598,10 +1624,12 @@ def beta(
     The order of the arguments does not matter. If `a + b` is zero or a
     negative integer and neither argument is, the result is zero.
 
-    If an argument is a zero, the result is an infinity of the same sign. If
-    it is a negative integer, the result is a NaN. For both there is an
-    exception: next to a positive integer `n`, a negative integer from `-n`
-    down gives the finite value of `(n - 1)! / (b (b + 1) ... (b + n - 1))`.
+    If an argument is a zero, the result is an infinity of the same sign, or a
+    NaN if the other one is a negative integer or a zero of the other sign.
+
+    If an argument is a negative integer, the result is a NaN, with one
+    exception. Next to a positive integer `n`, a negative integer `b` of `-n` or
+    below gives the finite value `(n - 1)! / (b (b + 1) ... (b + n - 1))`.
 
     An infinity gives the limit where there is one, and a NaN otherwise.
     """
@@ -1637,26 +1665,27 @@ def beta(
         if rounded:
             return rounded.take()
 
-    var limit = _deciding_limit(
-        precision,
-        arguments.a.value.bit_length() + arguments.b.value.bit_length(),
+    return round_by_deciding_at_two[_beta_kernel, BETA_SLACK](
+        a, b, precision, rounding_mode
     )
-    var width = precision + _ZIV_START
-    while width - precision <= limit:
-        var settled = _settled(
-            beta_at_width(arguments, width),
-            width,
-            BETA_SLACK,
-            precision,
-            rounding_mode,
-        )
-        if settled:
-            return settled.take()
-        width += width - precision
-    raise Error(
-        "the rounding of this value could not be decided; the kernel is"
-        " further from the true value than its stated bound allows"
-    )
+
+
+def _beta_kernel(a: BigFloat, b: BigFloat, width: Int) raises -> BigFloat:
+    """`beta(a, b)` to `width` bits, as the deciding loop calls it.
+
+    Args:
+        a: The first argument.
+        b: The second argument.
+        width: The bits wanted.
+
+    Returns:
+        The value, within `BETA_SLACK` units of the last place.
+
+    Raises:
+        OverflowError: If the value is too large or too small to represent.
+        Error: Propagated from the arithmetic.
+    """
+    return beta_at_width(BetaArguments[2](_as_scaled(a), _as_scaled(b)), width)
 
 
 def _beta_at_infinity(
@@ -1701,5 +1730,5 @@ def _beta_at_infinity(
     # The sign of `gamma(x)`: negative between -1 and 0, and so on in turn.
     var near = _Nearest(_as_scaled(x))
     return BigFloat.infinity(
-        precision, near.is_odd == near.rest.value.is_negative()
+        precision, near.is_odd != near.rest.value.is_negative()
     )

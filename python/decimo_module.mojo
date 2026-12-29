@@ -3882,22 +3882,20 @@ def _method_pair_to_precision[
     """The shared body of `arctan2`, `hypot` and `beta`, which take a second value.
 
     The shape is `quantize`'s rather than `sqrt`'s, because the first
-    argument is a value and not a context: `other` is positional and
-    required, with `context` and `rounding` after it. The second operand
-    converts the way every other binary method's does, so an `int` or a `str`
-    works where a decimal does.
+    argument is a value and not a context: `other` is required, with `context`
+    and `rounding` after it. The second operand converts the way every other
+    binary method's does, so an `int` works where a decimal does.
     """
     try:
         ref cell = state()[]
         ref cpython = Python().cpython()
+        var given = PyObjectPtr()
         var rounding = PyObjectPtr()
         try:
             var count = Int(cpython.PyObject_Length(py_args))
-            if count < 1:
-                raise Error(
-                    String(name) + "() takes at least 1 argument (0 given)"
-                )
             _at_most(count, 3)
+            if count > 0:
+                given = cpython.PyTuple_GetItem(py_args, 0)
             if not py_kwargs:
                 # Positionally, `rounding` follows the ignored context.
                 if count > 2:
@@ -3906,6 +3904,11 @@ def _method_pair_to_precision[
                 var args = PythonObject(from_borrowed=py_args)
                 var taken = 0
                 var named: PythonObject
+                (named, taken) = _keyword_argument(
+                    args, py_kwargs, 0, "other", taken
+                )
+                if taken > 0:
+                    given = named._obj_ptr
                 (_, taken) = _keyword_argument(
                     args, py_kwargs, 1, "context", taken
                 )
@@ -3915,10 +3918,13 @@ def _method_pair_to_precision[
                 _no_other_keywords(py_kwargs, taken)
                 if named is not PythonObject(None):
                     rounding = named._obj_ptr
+            if not given:
+                raise Error(
+                    String(name) + "() takes at least 1 argument (0 given)"
+                )
         except e:
             return _raise_type_error(e)
 
-        var given = cpython.PyTuple_GetItem(py_args, 0)
         var other: BigDecimal
         try:
             if cpython.Py_TYPE(given) == decimal_type_ptr(cell):
