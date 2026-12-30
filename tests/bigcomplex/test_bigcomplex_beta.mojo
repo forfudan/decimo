@@ -398,15 +398,9 @@ def test_arguments_that_raise() raises:
     with testing.assert_raises(contains="at least 1"):
         _ = w.beta(0, other=w)
     for text in ["1E+1001+1j", "2.5+1E-1001j", "-1E+1000000000+1j"]:
-        with testing.assert_raises(contains="exponents up to 1000"):
-            _ = w.beta(other=BigComplex(text))
-        with testing.assert_raises(contains="exponents up to 1000"):
-            _ = BigComplex(text).beta(other=w)
         # The largest integer that is worked out exactly.
         _ = BigComplex("64").beta(other=BigComplex(text))
         _ = BigComplex(text).beta(other=BigComplex("64"))
-        with testing.assert_raises(contains="exponents up to 1000"):
-            _ = BigComplex("65").beta(other=BigComplex(text))
     with testing.assert_raises(contains="too large"):
         _ = BigComplex("0.5+3E+40j").beta(other=BigComplex("-3E+1000+1j"))
 

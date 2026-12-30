@@ -2468,9 +2468,17 @@ print(z.beta(10, other=w))               # (-0.06127416745+0.1975197562j)
 print(z.beta(10, other=z.conjugate()))   # (0.02346705931+0j)
 ```
 
-If a part of either value has an exponent above 1000 or below -1000, `beta()`
-raises an error, unless both values are real or one of them is a positive integer
-up to 64 and the other does not have thousands of digits.
+The values can be extremely large or small:
+
+```mojo
+var tiny = BigComplex("1E-5000+2E-5000j")
+print(tiny.beta(10, other=w))            # (2.000000000E+4999-4.000000000E+4999j)
+```
+
+In some cases with an exponent above 1000 or below -1000, `beta()` cannot find
+the digits of the result and raises an error. This is mostly so if both values
+and their sum are that large, or if a part of the result is extremely close to a
+short number.
 
 Zero and the negative integers raise `ValueError`. For `beta()` that is so if
 either value is one of them, except that two real values can still have a result:
