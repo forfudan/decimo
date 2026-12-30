@@ -786,7 +786,7 @@ def _beside_a_pole[
         var c = (
             turn.multiply(turn)
             .true_divide(BigDecimal(3), width)
-            .subtract(_trigamma_of_an_integer(m, width))
+            .subtract(_trigamma_of_an_integer(m, width), width)
         )
         c = _times(c, b)
         terms = [b.copy(), _times(c, d2), _times(c, b2)]
@@ -830,7 +830,8 @@ def _angle_far_to_the_right(
 
         r (1 + 1/(2a) - r^2/3 + 1/(6a^2) - r^2/(2a) + r^4/5 + ...)
 
-    The second and the third term can cancel, and then the next three do not.
+    The second and the third term can cancel. The next three then mostly do not,
+    and where they do, the terms may not settle it.
 
     Args:
         a: The real part of the argument.

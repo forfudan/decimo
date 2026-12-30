@@ -889,6 +889,14 @@ def _log(x: BigFloat, y: BigFloat, working: Int) raises -> _Log:
         )
         if second.sign:
             imag = -imag
+    elif (
+        not x.sign
+        and _leading(y) < _leading(x) - 2 * working
+        # The exponent of the quotient has to fit in an `Int`.
+        and _leading(y) // 2 - _leading(x) // 2 > -(1 << 61)
+    ):
+        # The angle is as small as `y / x`, and `second` may be far larger.
+        imag = bigfloat_arithmetics.divide(y, x, working)
     else:
         imag = _arctan2_at_width(second, first, working)
     var top = max(_leading(real), 2)
