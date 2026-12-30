@@ -19,6 +19,7 @@ from std.hash.hasher import Hasher
 
 import decimo.bigcomplex.conversion as bigcomplex_conversion
 import decimo.bigcomplex.exponential as bigcomplex_exponential
+import decimo.bigcomplex.gamma as bigcomplex_gamma
 import decimo.bigcomplex.inverse_trigonometric as bigcomplex_inverse_trigonometric
 import decimo.bigcomplex.power as bigcomplex_power
 import decimo.bigcomplex.trigonometric as bigcomplex_trigonometric
@@ -1096,6 +1097,62 @@ struct BigComplex(
         return bigcomplex_inverse_trigonometric.arctanh(
             self, precision, rounding_mode
         )
+
+    # ===------------------------------------------------------------------=== #
+    # Special functions
+    # ===------------------------------------------------------------------=== #
+
+    def gamma(
+        self,
+        precision: Int = PRECISION,
+        rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
+    ) raises -> Self:
+        """Returns the gamma function, each part correctly rounded.
+
+        It has a pole at zero and at each negative integer.
+
+        Args:
+            precision: The significant digits of each part.
+            rounding_mode: How to round.
+
+        Returns:
+            The value.
+
+        Raises:
+            ValueError: If the precision is below 1, or the value is zero or a
+                negative integer.
+            OverflowError: If a part is too large or too small to hold.
+            Error: Propagated from the `BigDecimal` functions.
+        """
+        return bigcomplex_gamma.gamma(self, precision, rounding_mode)
+
+    def lgamma(
+        self,
+        precision: Int = PRECISION,
+        rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
+    ) raises -> Self:
+        """Returns the logarithm of the gamma function, each part correctly
+        rounded.
+
+        The real part is `ln(gamma().abs())`. The imaginary part changes
+        continuously, so it leaves the range from `-π` to `π` and is not
+        always that of `gamma().ln()`. The branch cut is the negative real
+        axis, where the sign of a zero imaginary part picks the side.
+
+        Args:
+            precision: The significant digits of each part.
+            rounding_mode: How to round.
+
+        Returns:
+            The logarithm.
+
+        Raises:
+            ValueError: If the precision is below 1, or the value is zero or a
+                negative integer.
+            OverflowError: If a part is too large or too small to hold.
+            Error: Propagated from the `BigDecimal` functions.
+        """
+        return bigcomplex_gamma.lgamma(self, precision, rounding_mode)
 
 
 comptime BComplex = BigComplex
