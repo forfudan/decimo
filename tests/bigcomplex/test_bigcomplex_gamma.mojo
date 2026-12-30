@@ -198,6 +198,51 @@ def test_known_values() raises:
     )
 
 
+def test_a_part_close_to_zero() raises:
+    """Off the real axis a part changes its sign too. Close to there it has to
+    be worked out again with more bits."""
+    var z = BigComplex("5+1.03701403175458636065106470297329003269976969j")
+    _check(z.gamma(1, RoundingMode.ROUND_CEILING), "-5E-45", "3E+1", "gamma")
+    z = BigComplex("2.5+1.10084031407206215719962053664855060885343938j")
+    _check(z.lgamma(1, RoundingMode.ROUND_DOWN), "-1E-45", "0.8", "lgamma")
+
+
+def test_where_one_method_hands_over_to_another() raises:
+    """Some arguments that go wrong when an error bound is a little too small.
+    The values come from mpmath."""
+    var up = RoundingMode.ROUND_UP
+    var floor = RoundingMode.ROUND_FLOOR
+    _check(BigComplex("-2+2E-60j").lgamma(3, up), "137", "-7.86", "-2")
+    _check(BigComplex("4+0.000123456789j").gamma(1, floor), "5", "0.0009", "4")
+    _check(
+        BigComplex("3.9+5j").gamma(60, floor),
+        "0.149702854434258033525578942431437790559078010818938225813989",
+        "0.249407228744268665805994119239070351849979173237386075895067",
+        "3.9",
+    )
+    _check(
+        BigComplex("1+7E-8j").gamma(60, up),
+        "0.999999999999995153625622892958049853926201478544877402782266",
+        "-4.04050965431069889771327505634214766051192582521048250684623E-8",
+        "1",
+    )
+    _check(
+        BigComplex("0.0002+1E-60j").lgamma(28, RoundingMode.ROUND_HALF_DOWN),
+        "8.517077781178733404834989831",
+        "-5.000576886726161782414592223E-57",
+        "0.0002",
+    )
+    var nines = String()
+    for _ in range(59):
+        nines += "9"
+    _check(
+        BigComplex("-0." + nines + "3+1.23456789E-27j").gamma(60, up),
+        "-0.422788927798550726534628874392441271242112777472021878362351",
+        "810000007371000067076100610.392515554571891546604213072355327",
+        "-1",
+    )
+
+
 def test_a_real_argument() raises:
     """The real part is that of `BigDecimal`. The sign of the zero makes the
     value for the conjugate the conjugate of the value."""
@@ -272,6 +317,78 @@ def test_next_to_a_pole() raises:
     _check(z.lgamma(5), "3.2184E+18", "-1.5708", "on the imaginary axis")
 
 
+def test_next_to_a_pole_at_the_smallest_exponents() raises:
+    """The squares and products on the way are out of range there, and so can
+    the factorial be."""
+    var down = RoundingMode.ROUND_DOWN
+    var z = BigComplex("0.0001+3E-2250000000000000000j")
+    _check(z.gamma(5), "9999.4", "-3.0000E-2249999999999999992", "0.0001")
+    z = BigComplex("-7.0001+3E-2250000000000000000j")
+    _check(z.gamma(5), "1.9837", "5.9524E-2249999999999999996", "-7.0001")
+    z = BigComplex("0+1E-2300000000000000000j")
+    _check(z.gamma(5), "-0.57722", "-1.0000E+2300000000000000000", "0")
+    z = BigComplex("1E-2300000000000000000+1E-2300000000000000000j")
+    _check(
+        z.gamma(3, down),
+        "4.99E+2299999999999999999",
+        "-4.99E+2299999999999999999",
+        "both",
+    )
+    z = BigComplex("1E-1000000000+1E-3000000000j")
+    testing.assert_equal(String(z.gamma(3, down).imag), "-9.99E-1000000001")
+    z = BigComplex("5+3E-2305843009213693945j")
+    _check(z.gamma(5), "24.000", "1.0844E-2305843009213693943", "5")
+    _check(z.lgamma(5), "3.1781", "4.5184E-2305843009213693945", "ln 5")
+    # The two terms of the real part agree to forty digits.
+    z = BigComplex(
+        "5.772156649015328606065120900824024310421E-2000000001+1E-1000000000j"
+    )
+    testing.assert_equal(String(z.gamma(5).real), "-5.9336E-41")
+    # `(1.35E+17)!` is close to the largest exponent, and `(1.7E+17)!` past it.
+    z = BigComplex("-135000000000000000+1E-100000j")
+    _check(
+        z.gamma(5),
+        "4.1115E-2253965303689886837",
+        "-1.0424E-2253965303689786838",
+        "large",
+    )
+    z = BigComplex("-100000000000000000+1E-2000000000000000000j")
+    testing.assert_equal(
+        String(z.gamma(12).imag), "-7.34552697119E+343429448190325173"
+    )
+    for text in ["-150000000000000000+1E-1000000000j", "-1E+19+1E-2000000000j"]:
+        with testing.assert_raises(contains="too small"):
+            _ = BigComplex(text).gamma()
+
+
+def test_parts_at_opposite_ends_of_the_exponent_range() raises:
+    """The difference of the two exponents does not fit in an `Int` twice."""
+    var z = BigComplex("1E-2305843009213693951+12E+2305843009213693951j")
+    var log = z.lgamma(40)
+    testing.assert_true(
+        String(log.real).startswith("-1.88495559215387594307758602996770173")
+    )
+    testing.assert_true(String(log.real).endswith("E+2305843009213693952"))
+    testing.assert_true(String(log.imag).endswith("E+2305843009213693970"))
+    testing.assert_true(z.conjugate().lgamma(40) == log.conjugate())
+    with testing.assert_raises(contains="too small"):
+        _ = BigComplex("1E-2305843009213693951+1E+2305843009213693951j").gamma()
+
+
+def test_a_long_argument_next_to_an_integer() raises:
+    """The digits past the precision do not make it slow. This took ten
+    seconds."""
+    var zeros = String()
+    for _ in range(20000):
+        zeros += "0"
+    var a = BigDecimal("1.00001" + zeros + "1")
+    var b = BigDecimal("0.00001")
+    var short = BigComplex(BigDecimal("1.00001"), b)
+    var long = BigComplex(a, b)
+    testing.assert_true(long.gamma() == short.gamma(), "gamma")
+    testing.assert_true(long.lgamma() == short.lgamma(), "lgamma")
+
+
 def test_next_to_a_positive_integer() raises:
     """`gamma(n + w)` is `(n - 1)! (1 + psi(n) w + ...)`."""
     var down = RoundingMode.ROUND_DOWN
@@ -295,6 +412,34 @@ def test_next_to_a_positive_integer() raises:
     testing.assert_equal(String(z.gamma(3, down).real), "0.999")
 
 
+def test_two_terms_that_cancel_next_to_one() raises:
+    """The terms in `d` and `b^2` agree to forty digits, and then the next ones
+    decide. They are not known where the first two are added up."""
+    var b = BigDecimal("1E-10")
+    # `(psi^2 + psi') / (2 psi)` at one, times `b^2`.
+    var slope = BigDecimal(1).digamma(80)
+    var pi = BigDecimal.pi(precision=80)
+    var d = (
+        slope.multiply(slope)
+        .add(pi.multiply(pi).true_divide(BigDecimal(6), 80))
+        .true_divide(slope.multiply(BigDecimal(2)), 40)
+        .multiply(b.multiply(b))
+    )
+    for last in ["-1E-58", "0", "1E-58"]:
+        var a = d.add(BigDecimal(1)).add(BigDecimal(String(last)))
+        var z = BigComplex(a, b)
+        var wide = z.gamma(90).real.copy()
+        for mode in _modes():
+            var want = wide.copy()
+            want.round_to_precision_inplace(
+                precision=5,
+                rounding_mode=mode,
+                remove_extra_digit_due_to_rounding=True,
+                fill_zeros_to_precision=False,
+            )
+            testing.assert_true(z.gamma(5, mode).real == want, String(last))
+
+
 def test_lgamma_next_to_its_zeros() raises:
     """Close to one and two the real part is a small multiple of the distance,
     or of the square of the imaginary part."""
@@ -310,9 +455,15 @@ def test_lgamma_next_to_its_zeros() raises:
         "4.2278E-1000000001",
         "2",
     )
+    var z = BigComplex("1+1E-1152000000000000000j")
+    testing.assert_equal(
+        String(z.lgamma(5).real), "-8.2247E-2304000000000000001"
+    )
+    with testing.assert_raises(contains="too small"):
+        _ = BigComplex("1+1E-1160000000000000000j").lgamma()
     # The two terms nearly cancel: the first is `0.5772... E-80`.
     var a = BigDecimal(1).subtract(BigDecimal("1E-80"))
-    var z = BigComplex(a, BigDecimal("8.377407E-41"))
+    z = BigComplex(a, BigDecimal("8.377407E-41"))
     testing.assert_true(abs(z.lgamma(5).real) < BigDecimal("1E-85"))
 
 

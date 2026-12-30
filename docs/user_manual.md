@@ -2452,9 +2452,9 @@ print(BigComplex("-0.5-0j").lgamma(10))  # (1.265512123+3.141592654j)
 
 For a real number, `Decimal.lgamma()` is the real part of this.
 
-Zero and the negative integers raise `ValueError`. A part of `gamma()` too large
-or too small to represent raises `OverflowError`; `lgamma()` can still be used
-there.
+Zero and the negative integers raise `ValueError`. A part too large or too small
+to represent raises `OverflowError`. When it is `gamma()` that is too large,
+`lgamma()` can still be used, up to about the largest exponent a `Decimal` has.
 
 <!-- mdbook: page file="decimal128/index.md" -->
 ## Part VI — Decimal128 (`Dec128`)
@@ -3481,6 +3481,7 @@ take a `rounding_mode`, half to even by default.
 | `a.sinh(precision)`, `cosh`, `tanh`          | The hyperbolic functions                       |
 | `a.arcsin(precision)`, `arccos`, `arctan`    | The inverse circular functions                 |
 | `a.arcsinh(precision)`, `arccosh`, `arctanh` | The inverse hyperbolic functions               |
+| `a.gamma(precision)`, `a.lgamma(precision)`  | The gamma function and its logarithm           |
 | `a.real`, `a.imag`                           | The two parts                                  |
 | `a.is_zero()`                                | Both parts zero                                |
 | `BigComplex.from_string(text)`               | Python's `complex()` syntax, `i` or `j`        |

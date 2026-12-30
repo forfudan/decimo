@@ -47,7 +47,7 @@ Phase 0 is done (#321-#323, Python in #337), and `BigFloat` carries the same set
 | error      | `erfinv`                                                  |
 | zeta       | `polylog`                                                 |
 | deep end   | Bessel, Airy, elliptic, generalised hypergeometric `pFq`  |
-| complex    | the above and all but `gamma`, over `BigComplex`          |
+| complex    | all but `gamma` and `lgamma`, over `BigComplex`           |
 | numerics   | `findroot`, quadrature, series acceleration               |
 
 ## 3. Three prerequisites, in this order
