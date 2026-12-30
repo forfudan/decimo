@@ -237,13 +237,42 @@ def _far_zero_parts(z: BigComplex, w: BigComplex) raises -> Tuple[Bool, Bool]:
     if not z.imag.is_zero() and not w.imag.is_zero() and z.imag != -w.imag:
         return (False, False)
     for part in [z.real.copy(), w.real.copy()]:
-        # The real parts have to be close enough to add up.
-        if not part.is_zero() and abs(part.adjusted()) > _MOST_DIGITS:
+        if part.is_zero() or abs(part.adjusted()) <= _MOST_DIGITS:
+            continue
+        # The numbers are too long to write out for the general rule.
+        if z.imag.is_zero() or w.imag.is_zero():
             return (False, False)
+        if z.real.scale == w.real.scale and z.real == w.real:
+            return (False, True)
+        # For a sum of one, an odd number of factors is symmetric around zero.
+        return (_add_up_to_one(z.real, w.real), False)
     var sum = BigComplex(z.real.add(w.real))
     if z.imag.is_zero() or w.imag.is_zero():
         sum.imag = BigDecimal.one()
     return _zero_parts(z, w, sum)
+
+
+def _add_up_to_one(x: BigDecimal, y: BigDecimal) raises -> Bool:
+    """Returns whether two extreme numbers are integers with a sum of one.
+
+    Args:
+        x: One number.
+        y: The other.
+
+    Returns:
+        Whether they are. Also `False` if they are too long to add up.
+
+    Raises:
+        Error: Propagated from the arithmetic.
+    """
+    if x.is_zero() or y.is_zero() or x.sign == y.sign:
+        return False
+    # An integer next to a larger one of the other sign has all its digits.
+    if x.adjusted() < 0 or x.scale > 0 or y.scale > 0:
+        return False
+    if max(x.adjusted(), y.adjusted()) > 10 * _MOST_DIGITS:
+        return False
+    return x.add(y) == BigDecimal.one()
 
 
 # ===----------------------------------------------------------------------=== #

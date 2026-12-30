@@ -659,5 +659,26 @@ def test_a_part_past_the_smallest_exponent_is_refused() raises:
     testing.assert_equal(String(ratio.imag), "-3E-2305843009213693951")
 
 
+def test_ln_of_extreme_values() raises:
+    """The parts may be too large or too small to be squared."""
+    var cases: List[Tuple[String, String]] = [
+        (
+            "1E+1200000000000000000+1E+1200000000000000000j",
+            "2763102111592854821.16816333590+0.785398163397448309615660845820j",
+        ),
+        (
+            "3E-2200000000000000000-4E-2200000000000000000j",
+            "-5065687204586900503.23014328787-0.927295218001612232428512462922j",
+        ),
+        (
+            "1E+1000000000000000001+3E+1000000000000000000j",
+            "2302585092994045686.36366539580+0.291456794477867091995604621433j",
+        ),
+    ]
+    for pair in cases:
+        var got = BigComplex(pair[0]).ln(30)
+        testing.assert_true(got == BigComplex(pair[1]), String(got))
+
+
 def main() raises:
     testing.TestSuite.discover_tests[__functions_in_module()]().run()

@@ -275,11 +275,8 @@ def test_short_results() raises:
     var w = _complex("0.5", "1E-3000")
     var up = one.beta(5, RoundingMode.ROUND_UP, other=w)
     var down = one.beta(5, RoundingMode.ROUND_DOWN, other=w)
-    testing.assert_true(up.real != down.real)
-    testing.assert_true(up.imag != down.imag)
-    testing.assert_true(
-        up.real == BigDecimal("2") or down.real == BigDecimal("2")
-    )
+    testing.assert_true(up.real == BigDecimal("2"), String(up))
+    testing.assert_true(down.real == BigDecimal("1.9999"), String(down))
     # The square of the first tiny part takes the value below `1E+1100`.
     var near = _complex("-1", "2E-1100")
     w = _complex("3", "1E-1300")
@@ -336,15 +333,66 @@ def test_tiny_parts_at_the_end_of_the_range() raises:
         ),
         "a tiny change of a tiny value",
     )
-    # The angle of the huge value is below the smallest exponent.
-    for text in ["1149000000000000000", "1200000000000000000"]:
-        var z = _complex("0.5", "1")
-        var left = _complex("-1E+" + text, "1E-" + text)
-        var value = z.beta(5, other=left)
-        var other = z.conjugate().beta(5, other=left.conjugate())
-        testing.assert_true(value == other.conjugate(), text)
-        # Next to the pole it is `-+i gamma(z) sinh(pi) / pi (-w)^-z / b`.
-        testing.assert_true(value.real.adjusted() > 10**17, text)
+    # The angle of the huge value is below the smallest exponent. With `u` for
+    # its size and `b` for its imaginary part, the value is
+    # `gamma(z) u^-z sin(pi z) / (pi b i)`.
+    _check(
+        _complex("0.5", "1"),
+        _complex("-1E+1200000000000000000", "1E-1200000000000000000"),
+        12,
+        _complex(
+            "1.71516681410E+600000000000000000",
+            "8.64890818312E+599999999999999999",
+        ),
+        "a huge value just above the negative axis",
+    )
+
+
+def test_a_huge_value_off_the_axes() raises:
+    """Both parts may be too large to be squared. It is `gamma(z) w^-z`."""
+    _check(
+        _complex("0.5", "0"),
+        _complex("1E+1152921504606846976", "1E+1152921504606846976"),
+        12,
+        _complex(
+            "1.37699633185E-576460752303423488",
+            "-5.70370555992E-576460752303423489",
+        ),
+        "from the first exponent on",
+    )
+    _check(
+        _complex("-0.5", "0"),
+        _complex("2.5E+1600000000000000000", "-8.031415E+1600000000000000001"),
+        12,
+        _complex(
+            "-2.28162457081E+800000000000000001",
+            "2.21170780546E+800000000000000001",
+        ),
+        "a large result",
+    )
+    with testing.assert_raises(contains="too small to represent"):
+        _ = BigComplex("1.5").beta(
+            other=_complex("1E+2300000000000000000", "3E+2300000000000000000")
+        )
+
+
+def test_a_zero_part_of_extreme_values() raises:
+    """A part that is exactly zero is found at any exponent."""
+    # The value for a conjugate pair is real.
+    for text in ["1E-1200000000000000000", "1E-100001", "1E-2000"]:
+        var z = _complex(text, "2")
+        var value = z.beta(5, other=z.conjugate())
+        testing.assert_true(value.imag.is_zero(), text)
+        testing.assert_true(not value.real.is_zero(), text)
+    # For a sum of one it is `pi / sin(pi z)`.
+    var part = BigDecimal("1E+100001")
+    _check(
+        BigComplex(-part, BigDecimal("3")),
+        BigComplex(part.add(BigDecimal.one()), BigDecimal("-3")),
+        5,
+        _complex("0", "-0.00050705"),
+        "a sum of one",
+    )
 
 
 def test_a_long_exact_numerator() raises:

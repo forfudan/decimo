@@ -518,6 +518,10 @@ def ln(
     )
 
 
+comptime _LARGEST_SQUARED = 1_000_000_000_000_000_000
+"""The largest exponent, up or down, of a value that is squared as it is."""
+
+
 def _ln_modulus(
     z: BigComplex, precision: Int, rounding_mode: RoundingMode
 ) raises -> BigDecimal:
@@ -551,10 +555,20 @@ def _ln_modulus(
     if larger != BigDecimal.one() and 2 * gap > _widest(z, precision):
         return larger.ln(precision, rounding_mode)
 
+    # The square of an extreme value is out of range. `10^places` comes out of
+    # both parts first.
+    var places = 0
+    if abs(larger.adjusted()) > _LARGEST_SQUARED:
+        places = larger.adjusted()
+        larger.scale += places
+        smaller.scale += places
+
     var large_square = larger.multiply(larger)
     var small_square = smaller.multiply(smaller)
     var about = large_square.add(small_square, 5)
-    var near_one = about > BigDecimal("0.5") and about < BigDecimal(2)
+    var near_one = (
+        places == 0 and about > BigDecimal("0.5") and about < BigDecimal(2)
+    )
 
     # `large_square - 1` cannot be long here: `larger` is at least `0.5`.
     var above = BigDecimal()
@@ -587,6 +601,12 @@ def _ln_modulus(
             twice = _logarithm_in_binary(
                 large_square.add(small_square, width), width
             )
+            if places != 0:
+                var ten = BigDecimal(10).ln(width + 5)
+                twice = twice.add(
+                    ten.multiply(BigDecimal(2)).multiply(BigDecimal(places)),
+                    width + 5,
+                )
         var settled = _settled_answer(
             twice.multiply(BigDecimal("0.5"), width),
             width,
