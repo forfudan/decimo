@@ -2470,9 +2470,12 @@ print(z.beta(10, other=z.conjugate()))   # (0.02346705931+0j)
 
 If a part of either value has an exponent above 1000 or below -1000, `beta()`
 raises an error, unless both values are real or one of them is a positive integer
-up to 64.
+up to 64 and the other does not have thousands of digits.
 
-Zero and the negative integers raise `ValueError`. A part too large or too small
+Zero and the negative integers raise `ValueError`. For `beta()` that is so if
+either value is one of them, except that two real values can still have a result:
+`beta(-2, 1)` is `-0.5`. If only the sum is zero or a negative integer, `beta()`
+is zero. A part too large or too small
 to represent raises `OverflowError`. When it is `gamma()` that is too large,
 `lgamma()` can still be used, up to about the largest exponent a `Decimal` has.
 

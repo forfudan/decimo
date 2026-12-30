@@ -1207,7 +1207,8 @@ struct BigComplex(
             OverflowError: If a part is too large or too small to hold.
             Error: If a value has a part with an exponent past 1000, up or
                 down, and is not real, unless the other one is a positive
-                integer below 65, or if the rounding could not be decided.
+                integer below 65 and this one does not have thousands of
+                digits, or if the rounding could not be decided.
         """
         return bigcomplex_beta.beta(self, other, precision, rounding_mode)
 

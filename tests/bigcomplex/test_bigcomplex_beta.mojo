@@ -205,6 +205,11 @@ def test_known_values() raises:
     _check(z, "-0.061274167452252944196", "0.19751975615002245306", "1+2j")
     z = BigComplex("-2.5+1j").beta(20, other=BigComplex("0.3"))
     _check(z, "1.4279759840183607451", "-1.5938069550124448155", "-2.5+1j")
+    # A negative real argument, and a negative real sum.
+    z = BigComplex("-1.3").beta(20, other=BigComplex("0.7+2j"))
+    _check(z, "-5.8468024106549782473", "6.213068188575632356", "-1.3")
+    z = BigComplex("-1.3+1j").beta(20, other=BigComplex("-1.4-1j"))
+    _check(z, "-0.08742404899531005953", "-0.023694666496098930239", "-1.3+1j")
 
 
 def test_real_arguments() raises:
@@ -264,7 +269,39 @@ def test_rational_results_at_extreme_exponents() raises:
     z = BigComplex("1").beta(3, down, other=BigComplex("1E+1000000000+1j"))
     _check(z, "9.99E-1000000001", "-9.99E-2000000001", "1")
     with testing.assert_raises(contains="too small"):
-        _ = BigComplex("5").beta(other=BigComplex("1E+1000000000000000000+1j"))
+        _ = BigComplex("5").beta(
+            5, other=BigComplex("2E+2300000000000000000+1j")
+        )
+    with testing.assert_raises(contains="too small"):
+        _ = BigComplex("1").beta(
+            5, other=BigComplex("3+7E+2300000000000000000j")
+        )
+
+
+def test_terms_too_small_to_hold() raises:
+    """What is left out of a sum is not taken for zero."""
+    var down = RoundingMode.ROUND_DOWN
+    # With `x = 1E-2000000000000000000` it is `-6i / x`, less a term in `x`.
+    var w = BigComplex("-2+1E-2000000000000000000j")
+    var z = BigComplex("5").beta(10, other=w)
+    _check(z, "0", "-6E+2000000000000000000", "5")
+    # `1.5 + 3i / x`, less terms in `x^2` and `x`, which cannot be compared.
+    w = BigComplex("-1+1E-2000000000000000000j")
+    z = BigComplex("4").beta(10, other=w)
+    _check(z, "1.5", "3E+2000000000000000000", "4")
+    with testing.assert_raises(contains="could not be decided"):
+        _ = BigComplex("4").beta(10, down, other=w)
+    # `2i / (x (1 + x^2))`.
+    w = BigComplex("-1+1E-1200000000000000000j")
+    z = BigComplex("3").beta(10, down, other=w)
+    _check(z, "0", "1.999999999E+1200000000000000000", "3")
+
+
+def test_many_terms_far_apart() raises:
+    """`1 / w` leads in the real part, and `h / a^2` in the other, where `h` is
+    the imaginary part of `w`."""
+    var z = BigComplex("64").beta(5, other=BigComplex("1E-3000+1E-9000000j"))
+    _check(z, "1.0000E+3000", "-1.0000E-8994000", "64")
 
 
 def test_a_part_that_is_zero() raises:
@@ -279,6 +316,13 @@ def test_a_part_that_is_zero() raises:
         20, other=BigComplex("2.5625-0.9375j")
     )
     _check(got, "0", "-0.28718360179788748038", "0.5625")
+    got = BigComplex("-1.5625+0.9375j").beta(
+        20, other=BigComplex("0.4375-0.9375j")
+    )
+    _check(got, "0", "0.021682447050173892327", "-1.5625")
+    # Neither part is zero, and there are too many factors to try.
+    got = BigComplex("3-1j").beta(other=BigComplex("1E+1000+1j"))
+    testing.assert_false(got.real.is_zero() or got.imag.is_zero())
     # The sum is one, with an odd and an even number of factors.
     got = BigComplex("47-8.7171j").beta(other=BigComplex("-46+8.7171j"))
     testing.assert_true(got.real.is_zero() and not got.imag.is_zero())
@@ -292,11 +336,47 @@ def test_a_part_that_is_zero() raises:
     testing.assert_true(got.real.is_zero() and not got.imag.is_zero())
 
 
+def test_a_part_that_is_zero_for_an_integer() raises:
+    """With `w = -(n - 1) / 2 + bi` the factors are symmetric around zero."""
+    var z = BigComplex("65").beta(10, other=BigComplex("-32+3j"))
+    _check(z, "0", "-1225210638000000", "65")
+    z = BigComplex("-32.5+3j").beta(10, other=BigComplex("66"))
+    _check(z, "-2421508300000000", "0", "66")
+    # Too many digits for the exact product.
+    var w = BigComplex(BigDecimal("-19.5"), BigDecimal("0." + "7" * 3000))
+    z = BigComplex("40").beta(10, other=w)
+    _check(z, "38963499770", "0", "40")
+
+
 def test_zero_where_only_the_sum_is_a_pole() raises:
     """`1 / gamma(z + w)` is zero there."""
     for text in ["-2.5-1j", "-3.5-1j", "-13.5-1j"]:
         var got = BigComplex("2.5+1j").beta(other=BigComplex(text))
         testing.assert_true(got.is_zero(), text)
+    var got = BigComplex("1E+1000+1j").beta(other=BigComplex("-1E+1000-1j"))
+    testing.assert_true(got.is_zero(), "1E+1000")
+
+
+def test_a_part_next_to_a_short_number() raises:
+    """Four times as many digits away from it as the exponent."""
+    var z = BigComplex("1E-800+1E-800j").beta(
+        10, RoundingMode.ROUND_DOWN, other=BigComplex("1-1E-800j")
+    )
+    _check(z, "4.999999999E+799", "-4.999999999E+799", "1E-800")
+
+
+def test_bits_that_are_lost() raises:
+    """In the sum of the logarithms, and to a sine close to zero."""
+    var z = BigComplex("1E+40+3j").beta(20, other=BigComplex("-1E+40+2.5j"))
+    _check(
+        z,
+        "9.5867062055651450984E-40",
+        "-8.6216749321842223079E-40",
+        "1E+40",
+    )
+    var w = BigComplex(BigDecimal("1.5"), BigDecimal("-1." + "9" * 59))
+    z = BigComplex("1.5+2j").beta(20, other=w)
+    testing.assert_equal(String(z.imag), "-3.0655976287146933552E-62")
 
 
 def test_a_part_far_smaller_than_the_other() raises:
@@ -320,6 +400,13 @@ def test_arguments_that_raise() raises:
     for text in ["1E+1001+1j", "2.5+1E-1001j", "-1E+1000000000+1j"]:
         with testing.assert_raises(contains="exponents up to 1000"):
             _ = w.beta(other=BigComplex(text))
+        with testing.assert_raises(contains="exponents up to 1000"):
+            _ = BigComplex(text).beta(other=w)
+        # The largest integer that is worked out exactly.
+        _ = BigComplex("64").beta(other=BigComplex(text))
+        _ = BigComplex(text).beta(other=BigComplex("64"))
+        with testing.assert_raises(contains="exponents up to 1000"):
+            _ = BigComplex("65").beta(other=BigComplex(text))
     with testing.assert_raises(contains="too large"):
         _ = BigComplex("0.5+3E+40j").beta(other=BigComplex("-3E+1000+1j"))
 
