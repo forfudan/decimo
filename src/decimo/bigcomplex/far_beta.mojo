@@ -612,6 +612,32 @@ def _psi(z: BigDecimal, width: Int) raises -> _Value:
     return _Value(_about(z.digamma(width), width), _Sparse())
 
 
+def _decay(z: BigComplex) raises -> Int:
+    """Returns how small `psi'(z)` is for a large `z`.
+
+    It is about `1 / z`, but to the left of zero there is also a term of
+    `(pi / sin(pi z))^2`, which is only small far from the real axis. The same
+    goes for `psi''(z)`, with twice the power.
+
+    Args:
+        z: The argument.
+
+    Returns:
+        A positive power of ten that it is below one by, or zero.
+
+    Raises:
+        Error: Propagated from the arithmetic.
+    """
+    var far = max(_extent(z) - 2, 0)
+    if not _Near(z).is_a_pole():
+        return far
+    # The sine is above `10^(1.3 y)` at a height of `y`.
+    var height = _size(z.imag) - 1
+    if height < 1:
+        return 0
+    return far if height > 18 else min(far, 10**height)
+
+
 def _slope(z: BigComplex, width: Int) raises -> _Value:
     """Returns `psi'(z)` if `z` is close to the real axis, and only its size if
     not.
@@ -628,8 +654,7 @@ def _slope(z: BigComplex, width: Int) raises -> _Value:
     """
     var room = _Near(z).room()
     var off = _size(z.imag) - room
-    # It is about `1 / z` for a large one.
-    var far = max(_extent(z) - 2, 0) if room == 0 else 0
+    var far = _decay(z)
     var out = _Value(BigDecimal())
     if off < _TINY // 2:
         # The imaginary part of `psi(x + hi) / h`.
@@ -829,7 +854,8 @@ def _next_to_an_integer(
         # `gamma` at `t` and at `t + change` from the series at one integer.
         var whole = near.whole.add(BigDecimal(steps), width)
         var rest = _Value(near.rest)
-        if whole.is_zero() or whole.sign:
+        var near_a_pole = whole.is_zero() or whole.sign
+        if near_a_pole:
             out.divide(rest)
             out.multiply(rest.plus(d))
         var other = _Series(whole, width)
@@ -860,14 +886,17 @@ def _next_to_an_integer(
             .negated()
         )
         var size = max(_extent(change), rest.size())
-        # The fourth derivatives are about 6 and `2 / n^3`. Each term has a
+        # The fourth derivatives are about 6 and `2 / n^3`, but at a pole they
+        # do not become small. Each term has a
         # factor of the change, and each term of the imaginary part one of an
         # imaginary part too.
         var small = max(_extent(change), _FLOOR // 4)
         size = max(size, _FLOOR // 4)
         total.miss(4 * small + 4, slant)
         slant = max(slant, min(_size(near.rest.imag), 0) - size + 1)
-        var far = 3 * min(max(_size(other.index) - 2, 0), -_FLOOR // 4)
+        var far = 0
+        if not near_a_pole:
+            far = 3 * min(max(_size(other.index) - 2, 0), -_FLOOR // 4)
         total.miss(
             max(small + 3 * size + 4 - far, _FLOOR),
             min(max(slant, _FLOOR), 0),
@@ -882,11 +911,12 @@ def _next_to_an_integer(
         )
         var size = _extent(change)
         total.miss(3 * max(size, _FLOOR // 3) + 3, slant)
-        var room = _Near(t).room()
-        slant = max(slant, _slant(t, max(_extent(t), 0) if room == 0 else room))
-        var far = 0
-        if room == 0:
-            far = 2 * min(max(_extent(t) - 2, 0), -_FLOOR // 4)
+        var place = _Near(t)
+        var room = place.room()
+        slant = max(
+            slant, _slant(t, room if place.is_a_pole() else max(_extent(t), 0))
+        )
+        var far = 2 * min(_decay(t), -_FLOOR // 4)
         total.miss(
             max(3 * max(size - room, _FLOOR // 3) + 3 - far, _FLOOR), slant
         )
@@ -1269,6 +1299,8 @@ def _with_tiny_parts(
     var base = BigComplex(a.real.add(b.real), a.imag.add(b.imag))
     var near = _Near(base)
     var room = _Near(a).room()
+    # A power of ten below the distance of any of them to a pole.
+    var closest: Int
     var change: _Value
     if near.is_near and near.is_a_pole():
         # With `a + b = -k`, `gamma(a) gamma(b)` is
@@ -1302,6 +1334,7 @@ def _with_tiny_parts(
             rest.times(_psi(BigDecimal(steps + 1), width), width).negated()
         )
         room = min(room, _Near(opposite).room())
+        closest = room
         room = 2 * (max(rest.size(), dz.size()) - room)
     else:
         out.multiply(
@@ -1311,8 +1344,9 @@ def _with_tiny_parts(
         change = dz.times(_psi(a, width).plus(slope), width)
         change = change.plus(dw.times(_psi(b, width).plus(slope), width))
         room = min(room, _Near(b).room(), near.room())
+        closest = room
         room = 2 * (max(dz.size(), dw.size()) - room)
-    var slant = max(_slant(a, 0), _slant(b, 0))
+    var slant = max(_slant(a, closest), _slant(b, closest))
     var low = max(_size(first[1].imag), _size(second[1].imag), _FLOOR // 2)
     var most = max(_extent(first[1]), _extent(second[1]), _FLOOR // 2)
     slant = max(slant, min(low - most + 1, 0))
@@ -1422,7 +1456,6 @@ def _far_beta(
     if zeros[1]:
         imag = BigDecimal()
     var lost = Int128(1) << 100
-    var stalls = 0
     while True:
         var value = _fraction(z, w, width)
         var above = value.above.times(value.under.conjugate(), width)
@@ -1446,9 +1479,7 @@ def _far_beta(
             lacks = Int128(above.real.missing) + places
         if not imag:
             lacks = max(lacks, Int128(above.imag.missing) + places)
-        if lost - lacks < 10:
-            stalls += 1
-        if width >= widest or stalls == 2:
+        if width >= widest or lost - lacks < 10:
             raise _undecided("BigComplex.beta()")
         lost = lacks
         width = min(2 * width, widest)

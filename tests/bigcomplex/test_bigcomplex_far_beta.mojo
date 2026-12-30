@@ -237,6 +237,37 @@ def test_tiny_parts_that_decide_a_part() raises:
     )
 
 
+def test_what_the_series_leave_out() raises:
+    """No digit is given that the terms left out of a series can change."""
+    # The derivatives of `digamma` do not become small far to the left. The
+    # imaginary part starts to differ from the first terms after 305 digits.
+    var far = BigDecimal("-1E+1001").subtract(BigDecimal("0.3"))
+    var z = _complex("1E-303", "0")
+    var w = BigComplex(far, BigDecimal("1"))
+    _check(
+        z,
+        w,
+        12,
+        _complex("1E+303", "-3.13794911242"),
+        "far to the left",
+    )
+    with testing.assert_raises(contains="could not be decided"):
+        _ = z.beta(320, other=w)
+    # The same next to a negative integer.
+    z = _complex("0", "1E-1000")
+    w = BigComplex(BigDecimal("-1E+1003").add(BigDecimal("1E-303")))
+    with testing.assert_raises(contains="could not be decided"):
+        _ = z.beta(1250, other=w)
+    # The sum of `1 / z` and `1 / w` is real here, but close to a pole the rest
+    # is not.
+    z = _complex("1E-1002", "2E-290")
+    w = BigComplex(
+        BigDecimal("-2").add(BigDecimal("1E-290")), BigDecimal("-1E-290")
+    )
+    with testing.assert_raises(contains="could not be decided"):
+        _ = z.beta(1300, other=w)
+
+
 def test_short_results() raises:
     """Values that are next to a short number are rounded to the right side."""
     # `beta(1, w)` is `1 / w`, and the tiny part adds a little to it.
