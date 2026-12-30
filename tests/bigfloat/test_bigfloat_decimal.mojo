@@ -1518,5 +1518,23 @@ def test_an_exponent_whose_scaling_wrapped_still_prints() raises:
         assert_equal(value.to_string(17), row[1], "2^" + String(row[0]))
 
 
+def test_just_below_a_power_of_two() raises:
+    """Long decimals that a narrow scaling takes for the power itself."""
+    for whole in [0, 1, 3, 7]:
+        var top = BigFloat.from_int(whole + 1, 64)
+        for nines in [25, 40, 80, 200]:
+            var text = (
+                String(whole) + "." + "9" * nines + "4" + "9" * (519 - nines)
+            )
+            for precision in [24, 53, 64]:
+                testing.assert_true(BigFloat(text, precision) == top, text)
+                testing.assert_true(
+                    BigFloat(text, precision, RoundingMode.ROUND_DOWN)
+                    == top
+                    - BigFloat.power_of_two(top.logb().to_int() - precision),
+                    text,
+                )
+
+
 def main() raises:
     testing.TestSuite.discover_tests[__functions_in_module()]().run()

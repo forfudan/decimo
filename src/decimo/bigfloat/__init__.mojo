@@ -21,6 +21,7 @@ Modules:
 - rounding: round_to_precision and the fixed-point helpers the series use
 - trigonometric: sin, cos, tan, cot, csc, sec, arcsin, arccos, arctan,
   arctan2
+- zeta: zeta
 
 The exponentials, the logarithms and the IEEE companions are re-exported
 here, so that the functions whose names say what they do can be reached

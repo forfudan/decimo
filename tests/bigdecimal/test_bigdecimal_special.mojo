@@ -1034,6 +1034,188 @@ def test_beta_special_values() raises:
             _ = huge.beta(other=BigDecimal(other))
 
 
+def test_zeta_against_the_table() raises:
+    """Test every mode against mpmath."""
+    var rows: List[_Row] = [
+        _Row(
+            "2",
+            28,
+            "1644934066848226436472415166E-27",
+            "1644934066848226436472415167E-27",
+            True,
+        ),
+        _Row(
+            "3",
+            40,
+            "1202056903159594285399738161511449990764E-39",
+            "1202056903159594285399738161511449990765E-39",
+            True,
+        ),
+        _Row(
+            "0.5",
+            28,
+            "-1460354508809586812889499152E-27",
+            "-1460354508809586812889499153E-27",
+            True,
+        ),
+        _Row(
+            "1.5",
+            28,
+            "2612375348685488343348567567E-27",
+            "2612375348685488343348567568E-27",
+            True,
+        ),
+        _Row(
+            "-1",
+            28,
+            "-8333333333333333333333333333E-29",
+            "-8333333333333333333333333334E-29",
+            False,
+        ),
+        _Row(
+            "-0.5",
+            28,
+            "-2078862249773545660173067253E-28",
+            "-2078862249773545660173067254E-28",
+            True,
+        ),
+        _Row(
+            "-7.3",
+            28,
+            "3936040865716960583379905547E-30",
+            "3936040865716960583379905548E-30",
+            False,
+        ),
+        _Row(
+            "-1000.5",
+            28,
+            "-7554119756510561687363742075E1742",
+            "-7554119756510561687363742076E1742",
+            False,
+        ),
+        _Row(
+            "28",
+            28,
+            "1000000003725334024788457054E-27",
+            "1000000003725334024788457055E-27",
+            True,
+        ),
+        _Row("93", 28, "1E0", "1000000000000000000000000001E-27", False),
+        _Row("94", 28, "1E0", "1000000000000000000000000001E-27", False),
+        _Row(
+            "88",
+            28,
+            "1000000000000000000000000003E-27",
+            "1000000000000000000000000004E-27",
+            False,
+        ),
+        _Row("100", 28, "1E0", "1000000000000000000000000001E-27", False),
+        _Row("1E-60", 28, "-5E-1", "-5000000000000000000000000001E-28", False),
+        _Row("-1E-60", 28, "-4999999999999999999999999999E-28", "-5E-1", True),
+        _Row(
+            "1.000000000000000000000000000000000000000000000000000000000001",
+            28,
+            "1E60",
+            "1000000000000000000000000001E33",
+            False,
+        ),
+        _Row(
+            "0.999999999999999999999999999999999999999999999999999999999999",
+            28,
+            "-9999999999999999999999999999E32",
+            "-1E60",
+            True,
+        ),
+        _Row(
+            "1.000000000000000000000000000000000000000000000000000000000004",
+            28,
+            "25E58",
+            "2500000000000000000000000001E32",
+            False,
+        ),
+        _Row(
+            "1.000000000000000000000000000000000000000000000000000000000003",
+            28,
+            "3333333333333333333333333333E32",
+            "3333333333333333333333333334E32",
+            False,
+        ),
+        _Row("1.00001", 9, "100000577E-3", "100000578E-3", False),
+        _Row(
+            "-2.000000000000000000000000000000000000000000000000000000000001",
+            28,
+            "3044845705839327078025153047E-89",
+            "3044845705839327078025153048E-89",
+            False,
+        ),
+        _Row(
+            "-3.999999999999999999999999999999999999999999999999999999999999",
+            28,
+            "7983811450268624280696670798E-90",
+            "7983811450268624280696670799E-90",
+            True,
+        ),
+        _Row("7", 1, "1E0", "2E0", False),
+        _Row("0.99", 1, "-9E1", "-1E2", True),
+    ]
+    for row in rows:
+        for mode in _modes():
+            var value = BigDecimal(row.x).zeta(row.precision, mode)
+            testing.assert_true(
+                value == row.expected(mode),
+                "zeta("
+                + row.x
+                + ") under "
+                + String(mode)
+                + " gave "
+                + String(value),
+            )
+
+
+def test_zeta_special_values() raises:
+    """Test zero, the pole, the zeros and the ends of the range."""
+    testing.assert_equal(String(BigDecimal(0).zeta()), "-0.5")
+    for text in ["-2", "-100", "-2E+30", "-1E+2000000000000000000"]:
+        testing.assert_equal(String(BigDecimal(text).zeta()), "0")
+    with testing.assert_raises(contains="ValueError"):
+        _ = BigDecimal("1.00").zeta()
+    var up = RoundingMode.ROUND_UP
+    testing.assert_equal(
+        String(BigDecimal("1E+2000000000000000000").zeta(5, up)), "1.0001"
+    )
+    testing.assert_equal(String(BigDecimal(1000000).zeta(5, up)), "1.0001")
+    # The last odd integer that fits.
+    var last = BigDecimal("-144764920314121409")
+    testing.assert_equal(
+        String(last.zeta()),
+        "-4.029410290941836160739698672E+2305843009213693975",
+    )
+    with testing.assert_raises(contains="OverflowError"):
+        _ = (last - BigDecimal(2)).zeta()
+    # These raised, because too few terms were taken.
+    for item in [(184, 230), (227, 300), (543, 1000)]:
+        var x = BigDecimal(item[0])
+        testing.assert_true(
+            x.zeta(item[1]) == x.zeta(item[1] + 200).round_to_precision(item[1])
+        )
+    # The conversion to binary never came back from this one.
+    testing.assert_true(
+        BigDecimal("0." + "9" * 40 + "4" + "9" * 479).zeta()
+        == BigDecimal("-2E+40")
+    )
+    # Next to the pole, with far more digits than the result.
+    testing.assert_equal(
+        String(BigDecimal("1." + "0" * 49999 + "1").zeta(5, up)),
+        "1.0001E+50000",
+    )
+    testing.assert_equal(
+        String(BigDecimal("1E-2000000000000000000").zeta(5, up)), "-0.50001"
+    )
+    for text in ["-160000000000000000.5", "-1000000000000000000000000000000.5"]:
+        with testing.assert_raises(contains="OverflowError"):
+            _ = BigDecimal(text).zeta()
+
+
 def test_lgamma_far_below_zero() raises:
     """Test a negative argument with more digits than the precision."""
     var x = BigDecimal("-100000000000000000000000000000000000000000000000000.5")

@@ -13,6 +13,7 @@ This is a list of changes for the Decimo package (formerly DeciMojo).
 1. `BigDecimal` and `BigFloat` have `gamma()` and `lgamma()`, the gamma function and the logarithm of its magnitude. Both are correctly rounded, in any rounding mode. The Python package has them too (PR #425).
 1. `BigDecimal` and `BigFloat` have `digamma()`, the derivative of `lgamma()`, and the error functions `erf()` and `erfc()`. All are correctly rounded, in any rounding mode. The Python package has them too (PR #429).
 1. `BigDecimal` and `BigFloat` have `beta()`, the beta function of two values: `a.beta(other=b)`. It is correctly rounded, in any rounding mode, for negative arguments too. The Python package has it as `a.beta(b)` (PR #431).
+1. `BigDecimal` and `BigFloat` have `zeta()`, the Riemann zeta function. It is correctly rounded, in any rounding mode, for every argument but one, where it has a pole. The Python package has it too (PR #432).
 
 ### 🦋 Changed in v0.18.0
 
@@ -43,6 +44,7 @@ This is a list of changes for the Decimo package (formerly DeciMojo).
 1. `BigDecimal.log10()` rounds an exact answer that is longer than the precision (PR #421).
 1. `BigDecimal.is_integer()` is true for a zero with decimal places, such as `0.00` (PR #421).
 1. `Int(x)` of a `BigDecimal` drops the digits after the point, as documented. It raised for any value with decimal places or a positive exponent, such as `5.00` or `1E+3`, and so did `factorial()` of `1E+1` (PR #425).
+1. Converting a long decimal just below a power of two to a `BigFloat` no longer runs forever, for example `0.` followed by 40 nines, a four and 479 nines. The `BigDecimal` functions that work in binary, such as `erf()`, could hang in the same way (PR #432).
 1. In Python, `help(Decimal)` and the `__doc__` of a method such as `Decimal.sqrt` no longer crash the interpreter. These methods now have a docstring and a signature (PR #430).
 1. In Python, `sqrt()`, `exp()`, `sin()` and the other functions of one value use a rounding mode given by position, as in `x.sqrt(None, ROUND_UP)`. It was ignored. Too many arguments raise `TypeError`, and `quantize(exp=y)` works (PR #430).
 

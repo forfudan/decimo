@@ -1332,6 +1332,14 @@ def PyInit__decimo() abi("C") -> PythonObject:
                 ),
             )
             .def_py_c_method[static_method=False](
+                method_zeta,
+                "zeta",
+                (
+                    "zeta($self, /, context=None, rounding=None)\n--\n\nThe"
+                    " Riemann zeta function."
+                ),
+            )
+            .def_py_c_method[static_method=False](
                 method_arctan2,
                 "arctan2",
                 (
@@ -3564,7 +3572,7 @@ def method_log10(
 # --- The mathematics `decimal` does not have -------------------------------
 #
 # `decimal` offers `sqrt`, `exp`, `ln` and `log10` and stops there. The
-# twenty-two below are decimo's own, and they are exposed exactly as those four
+# twenty-three below are decimo's own, and they are exposed exactly as those four
 # are: the context precision, an optional context that is accepted and
 # ignored, and an optional `rounding` which is decimo's addition and defaults
 # to half to even. Each answer is decided rather than approximated, because
@@ -3688,6 +3696,12 @@ def _do_erfc(
     value: BigDecimal, digits: Int, mode: RoundingMode
 ) raises -> BigDecimal:
     return value.erfc(digits, mode)
+
+
+def _do_zeta(
+    value: BigDecimal, digits: Int, mode: RoundingMode
+) raises -> BigDecimal:
+    return value.zeta(digits, mode)
 
 
 def method_sin(
@@ -3867,6 +3881,16 @@ def method_erfc(
     return _method_to_precision[
         _do_erfc,
         "erfc() needs a finite value, and a result in range",
+    ](py_self, py_args, py_kwargs)
+
+
+def method_zeta(
+    py_self: PyObjectPtr, py_args: PyObjectPtr, py_kwargs: PyObjectPtr
+) abi("C") -> PyObjectPtr:
+    """`zeta(context=None, rounding=None)`, to the context precision."""
+    return _method_to_precision[
+        _do_zeta,
+        "zeta() needs a finite value other than one, and a result in range",
     ](py_self, py_args, py_kwargs)
 
 
