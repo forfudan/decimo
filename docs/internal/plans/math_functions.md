@@ -47,7 +47,7 @@ Phase 0 is done (#321-#323, Python in #337), and `BigFloat` carries the same set
 | error      | `erfinv`                                                  |
 | zeta       | `polylog`                                                 |
 | deep end   | Bessel, Airy, elliptic, generalised hypergeometric `pFq`  |
-| complex    | everything above, over `BigComplex`                       |
+| complex    | the above and all but `gamma`, over `BigComplex`          |
 | numerics   | `findroot`, quadrature, series acceleration               |
 
 ## 3. Three prerequisites, in this order
@@ -67,7 +67,7 @@ The items themselves are tracked in `docs/internal/todo.md`. This section keeps 
 - **Phase 0 — the elementary set.** Done.
 - **Phase 1 — the foundation.** Done; see prerequisites 2 and 3.
 - **Phase 2 — complex.** `BigComplex` over two `BigDecimal`s: arithmetic, comparison, parsing, formatting, then the elementary set over it. Decisions in `big_complex.md`.
-- **Phase 3 — special functions, by value.** `gamma` and `lgamma` are done for real arguments, by Stirling's series after moving the argument up: its remainder is smaller than the next term, its coefficients do not depend on the precision, and it also holds for complex arguments. The Bernoulli numbers it needs are exact and cached in `bigfloat/bernoulli.mojo`. `digamma` is done the same way. `erf` and `erfc` are done too: a series of positive terms for small arguments, and the asymptotic series for large ones, whose remainder is also smaller than the next term, so no continued fraction is needed. `beta` is done from three gammas, or from one series for large arguments; most of its work is recognizing the results that are rational or next to a rational. Incomplete gamma. `zeta` is done by Euler-Maclaurin, from the same Bernoulli numbers, and by reflection for a negative argument. Then decide on a `pFq` evaluator: Bessel, Airy and elliptic are cheaper on top of one than written out separately, which is how mpmath covers them.
+- **Phase 3 — special functions, by value.** `gamma` and `lgamma` are done for real arguments, by Stirling's series after moving the argument up: its remainder is smaller than the next term, its coefficients do not depend on the precision, and it also holds for complex arguments. The Bernoulli numbers it needs are exact and cached in `bigfloat/bernoulli.mojo`. Over `BigComplex` they are done the same way, with the reflection formula for a negative real part and Taylor's series next to an integer or the real axis. `digamma` is done like them. `erf` and `erfc` are done too: a series of positive terms for small arguments, and the asymptotic series for large ones, whose remainder is also smaller than the next term, so no continued fraction is needed. `beta` is done from three gammas, or from one series for large arguments; most of its work is recognizing the results that are rational or next to a rational. Incomplete gamma. `zeta` is done by Euler-Maclaurin, from the same Bernoulli numbers, and by reflection for a negative argument. Then decide on a `pFq` evaluator: Bessel, Airy and elliptic are cheaper on top of one than written out separately, which is how mpmath covers them.
 - **Phase 4 — numerics.** `findroot` (Newton with a bracketing fallback), tanh-sinh quadrature (the right default at high precision), and the series acceleration the above need.
 
 ## 5. Verification

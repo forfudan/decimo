@@ -104,6 +104,7 @@ The source is on [GitHub](https://github.com/forfudan/decimo), and the
   - [Power (BigComplex)](#power-bigcomplex)
   - [Circular and Hyperbolic Functions (BigComplex)](#circular-and-hyperbolic-functions-bigcomplex)
   - [Inverse Circular and Hyperbolic Functions (BigComplex)](#inverse-circular-and-hyperbolic-functions-bigcomplex)
+  - [Gamma Function (BigComplex)](#gamma-function-bigcomplex)
 - [Part VI — Decimal128 (`Dec128`)](#part-vi--decimal128-dec128)
   - [Construction (Decimal128)](#construction-decimal128)
   - [Arithmetic and Rounding (Decimal128)](#arithmetic-and-rounding-decimal128)
@@ -2423,6 +2424,37 @@ print(BigComplex("2-0j").arcsin(10))  # (1.570796327-1.316957897j)
 
 `arctanh()` of `1` and `-1`, and `arctan()` of `1j` and `-1j`, raise
 `ValueError`. A part too small to represent raises `OverflowError`.
+
+<!-- mdbook: page file="bigcomplex/gamma.md" -->
+### Gamma Function (BigComplex)
+
+*To be in v0.18.0:* <!-- [forthcoming] --> `gamma()` and `lgamma()`.
+
+```mojo
+var z = BigComplex("1+2j")
+print(z.gamma(10))                       # (0.1519040027+0.01980488016j)
+print(z.lgamma(10))                      # (-1.876078786+0.1296463163j)
+print(BigComplex("100+200j").lgamma(10)) # (217.7733313+992.1387925j)
+```
+
+Each takes a precision, 28 digits by default, and a rounding mode. The real and
+the imaginary part are each correctly rounded.
+
+`lgamma()` is the logarithm of `gamma()`. Its real part is
+`ln(gamma().abs())`. Its imaginary part changes continuously with `z`, so it is
+not always between `-π` and `π`, as the last line shows. The branch cut is the
+negative real axis, where the sign of a zero imaginary part picks the side:
+
+```mojo
+print(BigComplex("-0.5+0j").lgamma(10))  # (1.265512123-3.141592654j)
+print(BigComplex("-0.5-0j").lgamma(10))  # (1.265512123+3.141592654j)
+```
+
+For a real number, `Decimal.lgamma()` is the real part of this.
+
+Zero and the negative integers raise `ValueError`. A part of `gamma()` too large
+or too small to represent raises `OverflowError`; `lgamma()` can still be used
+there.
 
 <!-- mdbook: page file="decimal128/index.md" -->
 ## Part VI — Decimal128 (`Dec128`)
