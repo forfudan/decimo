@@ -31,16 +31,11 @@ recognized first:
   that is zero. So can the product above for an `n` too large to multiply out.
 - If only `z + w` is zero or a negative integer, the value is zero.
 
-Arguments with extremely large or small parts raise an error, unless one of
-them is an integer small enough for the first of these.
+Arguments with extremely large or small parts go to `far_beta.mojo`, unless one
+of them is an integer small enough for the first of these.
 """
 
-from decimo.bigcomplex.bigcomplex import (
-    BigComplex,
-    _boundary_within,
-    _power_of_ten,
-    _rounded,
-)
+from decimo.bigcomplex.bigcomplex import BigComplex
 from decimo.bigcomplex.exponential import (
     _START,
     _check_precision,
@@ -48,12 +43,11 @@ from decimo.bigcomplex.exponential import (
     _undecided,
     _widest,
 )
+from decimo.bigcomplex.far_beta import _far_beta
 from decimo.bigcomplex.gamma import (
-    _FLOOR,
     _LARGEST_EXPONENT,
     _ROOM,
     _leading,
-    _leading_sum,
     _Log,
     _log_gamma,
     _lost,
@@ -61,12 +55,11 @@ from decimo.bigcomplex.gamma import (
     _out_of_range,
     _size,
     _to_decimal,
-    _without_exponent,
 )
-from decimo.bigdecimal.arithmetics import checked_scale, true_divide_general
+from decimo.bigcomplex.sparse import _quotient, _Sparse
 from decimo.bigdecimal.bigdecimal import BigDecimal
 from decimo.bigdecimal.exponential import _bits_for_digits, _settled_answer
-from decimo.bigdecimal.special import GAMMA_SLACK, _tightened, product_range
+from decimo.bigdecimal.special import GAMMA_SLACK, product_range
 import decimo.bigfloat.arithmetics as bigfloat_arithmetics
 from decimo.bigfloat.bigfloat import BigFloat
 from decimo.bigfloat.comparison import compare_absolute
@@ -86,14 +79,8 @@ comptime _FARTHEST_EXPONENT = 1000
 """The largest exponent, up or down, of a part of an argument that goes through
 the logarithms. Their width grows with it."""
 
-comptime _GAP = 1000
-"""Digits two terms of a sum may lie apart and still be added."""
-
 comptime _PRIME = (1 << 61) - 1
 """A prime. A product that is not zero modulo it is not zero."""
-
-comptime _COMPLETE = Int.min
-"""Says that a `_Sparse` sum lacks nothing."""
 
 comptime _LARGEST_SIZE = 2_400_000_000_000_000_000
 """A power of ten that is out of range for a `BigDecimal`."""
@@ -125,8 +112,9 @@ def beta(
         ValueError: If an argument is zero or a negative integer and the value
             is not finite, or the precision is not positive.
         OverflowError: If a part is too large or too small to hold.
-        Error: If an argument has an extremely large or small part, or the
-            rounding of a part could not be decided.
+        Error: If an argument has an extremely large or small part and the
+            digits of the value could not be found, or the rounding of a part
+            could not be decided.
     """
     _check_precision(precision, "BigComplex.beta()")
     if z.imag.is_zero() and w.imag.is_zero():
@@ -153,18 +141,16 @@ def beta(
     if count > 0:
         return _over_a_product(z, count, precision, rounding_mode)
 
+    if _sum_is_a_pole(z, w):
+        return BigComplex()
+    var farthest = 0
     for part in [z.real.copy(), z.imag.copy(), w.real.copy(), w.imag.copy()]:
-        if not part.is_zero() and abs(part.adjusted()) > _FARTHEST_EXPONENT:
-            raise Error(
-                "BigComplex.beta(): a part of an argument is too large or too"
-                " small; exponents up to "
-                + String(_FARTHEST_EXPONENT)
-                + " are supported"
-            )
+        if not part.is_zero():
+            farthest = max(farthest, abs(part.adjusted()))
+    if farthest > _FARTHEST_EXPONENT:
+        return _far_beta(z, w, _far_zero_parts(z, w), precision, rounding_mode)
 
     var sum = BigComplex(z.real.add(w.real), z.imag.add(w.imag))
-    if _is_a_pole(sum):
-        return BigComplex()
     var zeros = _zero_parts(z, w, sum)
     var real: Optional[BigDecimal] = None
     var imag: Optional[BigDecimal] = None
@@ -176,10 +162,6 @@ def beta(
     var width = precision + _START
     # Next to a pole or far out, a part can lie a few times as many digits from
     # a boundary as the largest exponent.
-    var farthest = 0
-    for part in [z.real.copy(), z.imag.copy(), w.real.copy(), w.imag.copy()]:
-        if not part.is_zero():
-            farthest = max(farthest, abs(part.adjusted()))
     var widest = (
         max(_widest(z, precision), _widest(w, precision)) + 5 * farthest
     )
@@ -214,6 +196,54 @@ def _is_a_pole(z: BigComplex) raises -> Bool:
     if not z.imag.is_zero():
         return False
     return z.real.is_zero() or (z.real.sign and z.real.is_integer())
+
+
+def _sum_is_a_pole(z: BigComplex, w: BigComplex) raises -> Bool:
+    """Returns whether `gamma(z + w)` is infinite.
+
+    Args:
+        z: One argument.
+        w: The other.
+
+    Returns:
+        Whether the sum is zero or a negative integer.
+
+    Raises:
+        Error: Propagated from the arithmetic.
+    """
+    if z.imag != -w.imag:
+        return False
+    var real = _Sparse(z.real)
+    real.put(w.real)
+    for term in real.terms:
+        if not term.is_integer():
+            return False
+    return len(real.terms) == 0 or real.leads_negative()
+
+
+def _far_zero_parts(z: BigComplex, w: BigComplex) raises -> Tuple[Bool, Bool]:
+    """Returns which parts are known to be zero for extreme arguments.
+
+    Args:
+        z: One argument.
+        w: The other.
+
+    Returns:
+        Whether the real and whether the imaginary part is zero.
+
+    Raises:
+        Error: Propagated from the arithmetic.
+    """
+    if not z.imag.is_zero() and not w.imag.is_zero() and z.imag != -w.imag:
+        return (False, False)
+    for part in [z.real.copy(), w.real.copy()]:
+        # The real parts have to be close enough to add up.
+        if not part.is_zero() and abs(part.adjusted()) > _MOST_DIGITS:
+            return (False, False)
+    var sum = BigComplex(z.real.add(w.real))
+    if z.imag.is_zero() or w.imag.is_zero():
+        sum.imag = BigDecimal.one()
+    return _zero_parts(z, w, sum)
 
 
 # ===----------------------------------------------------------------------=== #
@@ -330,135 +360,6 @@ def _wide_beta(
 # ===----------------------------------------------------------------------=== #
 # The exact results
 # ===----------------------------------------------------------------------=== #
-
-
-struct _Sparse(Copyable, Movable):
-    """An exact sum of decimals that may be too far apart to add up."""
-
-    var terms: List[BigDecimal]
-    """The terms, from the smallest. None is zero, and no two are close to each
-    other."""
-
-    var missing: Int
-    """A power of ten above everything that was too small to hold and left out,
-    or `_COMPLETE`."""
-
-    def __init__(out self):
-        """Creates an empty sum."""
-        self.terms = List[BigDecimal]()
-        self.missing = _COMPLETE
-
-    def __init__(out self, term: BigDecimal) raises:
-        """Creates a sum of one term.
-
-        Args:
-            term: The term.
-
-        Raises:
-            Error: Propagated from the arithmetic.
-        """
-        self.terms = List[BigDecimal]()
-        self.missing = _COMPLETE
-        self.put(term)
-
-    def put(mut self, term: BigDecimal) raises:
-        """Adds a term.
-
-        Args:
-            term: The term.
-
-        Raises:
-            Error: Propagated from the arithmetic.
-        """
-        var more = term.copy()
-        while not more.is_zero():
-            # The first held term that is not far below the new one.
-            var low = 0
-            var high = len(self.terms)
-            while low < high:
-                var middle = (low + high) // 2
-                if self.terms[middle].adjusted() + _GAP < -more.scale:
-                    low = middle + 1
-                else:
-                    high = middle
-            if (
-                low == len(self.terms)
-                or more.adjusted() + _GAP < -self.terms[low].scale
-            ):
-                self.terms.insert(low, more^)
-                return
-            more = more.add(self.terms.pop(low))
-
-    def put_times(
-        mut self, x: BigDecimal, y: BigDecimal, places: Int = 0
-    ) raises:
-        """Adds `x * y * 10^places`, or leaves it out if it is below
-        `10^_FLOOR`.
-
-        Args:
-            x: One factor.
-            y: The other.
-            places: A power of ten.
-
-        Raises:
-            Error: Propagated from the arithmetic.
-        """
-        if x.is_zero() or y.is_zero():
-            return
-        # The sum of three exponents may not fit in an `Int`.
-        var exponent = (
-            Int128(x.adjusted()) + Int128(y.adjusted()) + Int128(places)
-        )
-        if exponent < Int128(_FLOOR):
-            self.missing = max(self.missing, _FLOOR + 8)
-            return
-        self.put(
-            BigDecimal(
-                x.coefficient * y.coefficient,
-                x.scale + y.scale - places,
-                x.sign != y.sign,
-            )
-        )
-
-    def size(self) -> Int:
-        """Returns a power of ten that the held terms add up to less than.
-
-        Returns:
-            The power, or `_FLOOR` without any terms.
-        """
-        if len(self.terms) == 0:
-            return _FLOOR
-        return self.terms[len(self.terms) - 1].adjusted() + 2
-
-    def miss(mut self, size: Int, missing: Int):
-        """Notes that a sum with something missing was multiplied and added.
-
-        Args:
-            size: A power of ten above what it was multiplied by.
-            missing: A power of ten above what it lacks, or `_COMPLETE`.
-        """
-        if missing == _COMPLETE:
-            return
-        var product = max(Int128(missing) + Int128(size), Int128(_FLOOR))
-        self.missing = max(self.missing, Int(product) + 2)
-
-    def put_product(mut self, x: Self, y: Self, negate: Bool = False) raises:
-        """Adds a product of two sums.
-
-        Args:
-            x: One sum.
-            y: The other.
-            negate: Whether to subtract it instead.
-
-        Raises:
-            Error: Propagated from the arithmetic.
-        """
-        for term in x.terms:
-            var first = term.copy_negate() if negate else term.copy()
-            for second in y.terms:
-                self.put_times(first, second)
-        self.miss(x.size(), y.missing)
-        self.miss(y.size(), x.missing)
 
 
 def _factors(z: BigComplex, w: BigComplex) raises -> Int:
@@ -592,124 +493,12 @@ def _over_a_product(
             real = _Sparse()
         else:
             imag = _Sparse()
-    return BigComplex(
-        _quotient(real, norm, -places, precision, rounding_mode),
-        _quotient(imag, norm, -places, precision, rounding_mode),
-    )
-
-
-def _quotient(
-    above: _Sparse,
-    under: _Sparse,
-    places: Int,
-    precision: Int,
-    rounding_mode: RoundingMode,
-) raises -> BigDecimal:
-    """Returns `above / under * 10^places`, correctly rounded.
-
-    As in `_decided_sum()` of `gamma`, the side of a rounding boundary `B` that
-    the quotient is on is the sign of `above - B under`. Here that is exact.
-
-    Args:
-        above: The numerator.
-        under: The denominator, positive.
-        places: A power of ten to multiply by.
-        precision: The significant digits.
-        rounding_mode: How to round.
-
-    Returns:
-        The quotient.
-
-    Raises:
-        OverflowError: If the quotient is too large or too small to hold.
-        Error: If the side depends on a term too small to hold.
-    """
-    if len(above.terms) == 0 and above.missing == _COMPLETE:
-        return BigDecimal()
-    _check_known(above, precision + _START + 6)
-    _check_known(under, precision + _START + 6)
-    var width = precision + _START
-    var top = _leading_sum(above.terms, width + 3)
-    var bottom = _leading_sum(under.terms, width + 3)
-    # The power of ten is left out until the end, as it can be out of range.
-    var power = top.adjusted() - bottom.adjusted()
-    var wide = true_divide_general(
-        _without_exponent(top), _without_exponent(bottom), width + 3
-    )
-    var reach = _power_of_ten(wide.adjusted() - width + 2)
-    var low = wide.subtract(reach)
-    var boundary = _boundary_within(
-        low, wide.add(reach), precision, rounding_mode
-    )
-    var answer: BigDecimal
-    if not boundary:
-        answer = _rounded(low, precision, rounding_mode)
-    else:
-        var edge = boundary.take()
-        var rest = _difference(above, under, edge, power)
-        _check_known(rest, 1)
-        var side = _leading_sum(rest.terms, 1)
-        if not side.is_zero():
-            var hair = _power_of_ten(edge.adjusted() - width - 5)
-            edge = edge.subtract(hair) if side.sign else edge.add(hair)
-        answer = _rounded(edge, precision, rounding_mode)
-    var short = _tightened(answer)
-    if (
-        short.number_of_digits() < precision
-        and wide.subtract(short).compare_absolute(reach) <= 0
-    ):
-        var rest = _difference(above, under, short, power)
-        if len(rest.terms) == 0 and rest.missing == _COMPLETE:
-            # No trailing zeros in an exact result, like that of a division.
-            answer = short^
-    answer.scale = checked_scale(
-        answer.scale - power - places, "BigComplex.beta()"
-    )
-    return answer^
-
-
-def _difference(
-    above: _Sparse, under: _Sparse, value: BigDecimal, power: Int
-) raises -> _Sparse:
-    """Returns `above / 10^power - value * under`.
-
-    Args:
-        above: The numerator.
-        under: The denominator, positive.
-        value: What to compare the quotient with.
-        power: A power of ten that the numerator is divided by.
-
-    Returns:
-        The difference.
-
-    Raises:
-        Error: Propagated from the arithmetic.
-    """
-    var rest = _Sparse()
-    for term in above.terms:
-        rest.put_times(term, BigDecimal.one(), -power)
-    rest.miss(-power, above.missing)
-    rest.put_product(_Sparse(value), under, negate=True)
-    return rest^
-
-
-def _check_known(x: _Sparse, digits: Int) raises:
-    """Raises if what a sum lacks could change its leading digits.
-
-    Args:
-        x: The sum.
-        digits: The number of digits.
-
-    Raises:
-        Error: If it could.
-    """
-    if x.missing == _COMPLETE:
-        return
-    if (
-        len(x.terms) == 0
-        or x.terms[len(x.terms) - 1].adjusted() - digits - 2 < x.missing
-    ):
+    var out = -Int128(places)
+    var x = _quotient(real, norm, out, precision, rounding_mode)
+    var y = _quotient(imag, norm, out, precision, rounding_mode)
+    if not x or not y:
         raise _undecided("BigComplex.beta()")
+    return BigComplex(x.take(), y.take())
 
 
 def _zero_parts(
