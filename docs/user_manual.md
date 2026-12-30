@@ -2428,7 +2428,8 @@ print(BigComplex("2-0j").arcsin(10))  # (1.570796327-1.316957897j)
 <!-- mdbook: page file="bigcomplex/gamma.md" -->
 ### Gamma Function (BigComplex)
 
-*To be in v0.18.0:* <!-- [forthcoming] --> `gamma()` and `lgamma()`.
+*To be in v0.18.0:* <!-- [forthcoming] --> `gamma()`, `lgamma()` and
+`digamma()`.
 
 ```mojo
 var z = BigComplex("1+2j")
@@ -2451,6 +2452,12 @@ print(BigComplex("-0.5-0j").lgamma(10))  # (1.265512123+3.141592654j)
 ```
 
 For a real number, `Decimal.lgamma()` is the real part of this.
+
+`digamma()` is the derivative of `lgamma()`. It has no branch cut:
+
+```mojo
+print(BigComplex("1+2j").digamma(10))    # (0.7145915154+1.320807283j)
+```
 
 Zero and the negative integers raise `ValueError`. A part too large or too small
 to represent raises `OverflowError`. When it is `gamma()` that is too large,
@@ -3482,6 +3489,7 @@ take a `rounding_mode`, half to even by default.
 | `a.arcsin(precision)`, `arccos`, `arctan`    | The inverse circular functions                 |
 | `a.arcsinh(precision)`, `arccosh`, `arctanh` | The inverse hyperbolic functions               |
 | `a.gamma(precision)`, `a.lgamma(precision)`  | The gamma function and its logarithm           |
+| `a.digamma(precision)`                       | The derivative of `lgamma()`                   |
 | `a.real`, `a.imag`                           | The two parts                                  |
 | `a.is_zero()`                                | Both parts zero                                |
 | `BigComplex.from_string(text)`               | Python's `complex()` syntax, `i` or `j`        |
