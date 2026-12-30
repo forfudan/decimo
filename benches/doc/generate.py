@@ -1,6 +1,12 @@
 """Regenerates `docs/benchmarks.md` from measurements taken right now.
 
     pixi run benchdoc
+    pixi run benchdoc --quick
+
+It is run before a release, on an idle machine, and not in CI: the runners
+there differ from one run to the next. `--quick` is for trying out a change to
+the benchmarks. It takes small precisions, allows uncommitted changes and
+writes to `temp/benchmarks.md`.
 
 Every number in the generated document comes from this run; nothing is carried
 over from a previous one. The document records the `main` commit it was
@@ -8,7 +14,7 @@ measured on -- the merge base, not `HEAD`, since a branch is squashed on merge
 and its own commits never reach `main` -- so a reader can tell whether it is
 current, and a stale table is visibly stale rather than quietly wrong.
 
-Four comparisons, and they are not equally fair -- the document says so:
+Five comparisons, and they are not equally fair -- the document says so:
 
 - `BigDecimal` against libmpdec, timed in C. CPython's `decimal` module *is*
   libmpdec, so this is an engine-to-engine comparison with no interpreter in
@@ -20,6 +26,8 @@ Four comparisons, and they are not equally fair -- the document says so:
   flatter decimo; there is no way to remove it.
 - `pi()` against mpmath and MPFR, each measured in a fresh process because
   both cache the constant.
+- The special functions against mpmath, MPFR and Arb, one process for each
+  measurement, so that the first call can be told from the later ones.
 """
 
 from __future__ import annotations
@@ -31,6 +39,7 @@ import shutil
 import subprocess
 import sys
 from datetime import date
+from decimal import Decimal
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -44,6 +53,16 @@ PI_LIBRARIES = [
     ("mpfr", "MPFR"),
     ("mpmath", "mpmath (pure Python)"),
 ]
+
+
+SPECIAL_PRECISIONS = [28, 100, 1000, 10000]
+SPECIAL_LIBRARIES = [("mpmath", "mpmath + GMP"), ("mpfr", "MPFR"), ("arb", "Arb")]
+SPECIAL_FUNCTIONS = [
+    ("real", ["gamma", "lgamma", "digamma", "beta", "erf", "erfc", "zeta"]),
+    ("complex", ["gamma", "lgamma", "digamma", "beta"]),
+]
+# Seconds after which a measurement of a special function is given up.
+SPECIAL_LIMIT = 120
 
 
 def run(cmd: list[str], **kwargs) -> str:
@@ -245,6 +264,54 @@ def pi_cold(library: str, precision: int) -> float | None:
     return best
 
 
+def special_once(command: list[str]) -> dict | None:
+    """One measurement in a new process, `None` if there is nothing to show."""
+    try:
+        text = run(command, timeout=SPECIAL_LIMIT)
+    except subprocess.TimeoutExpired:
+        return {"late": True}
+    return json.loads(text)
+
+
+def same_value(ours: dict, theirs: dict) -> bool:
+    """Whether two results agree to 20 digits, in both parts."""
+    for part in ("real", "imag"):
+        x, y = Decimal(ours[part]), Decimal(theirs[part])
+        if abs(x - y) > abs(x).scaleb(-20):
+            return False
+    return True
+
+
+def special_functions(precisions: list[int]) -> tuple[dict, list[str]]:
+    """Times the special functions and compares their values.
+
+    Returns the measurements by kind, function, digits and library,
+    and a line for each value that differs from decimo's.
+    """
+    binary = Path(os.environ.get("TMPDIR", "/tmp")) / "decimo_bench_special"
+    source = str(HERE / "bench_special.mojo")
+    build = ["pixi", "run", "mojo", "build", "-I", "src", "-D", "ASSERT=none"]
+    run([*build, source, "-o", str(binary)])
+    python = run(["pixi", "run", "-e", "benchdoc", "which", "python"]).strip()
+    script = str(HERE / "bench_special.py")
+    table, wrong = {}, []
+    for kind, names in SPECIAL_FUNCTIONS:
+        for name in names:
+            print(f"  {name}, {kind} ...", file=sys.stderr)
+            for digits in precisions:
+                what = [name, kind, str(digits)]
+                row = {"decimo": special_once([str(binary), *what])}
+                for library, _label in SPECIAL_LIBRARIES:
+                    row[library] = special_once([python, script, library, *what])
+                table[kind, name, digits] = row
+                ours = row["decimo"]
+                for library, theirs in row.items():
+                    if "real" in (theirs or {}) and "real" in ours:
+                        if not same_value(ours, theirs):
+                            wrong.append(f"{library}: {' '.join(what)}")
+    return table, wrong
+
+
 def human(nanoseconds: float | None) -> str:
     if nanoseconds is None:
         return "—"
@@ -269,8 +336,15 @@ def ratio(ours: float | None, theirs: float | None) -> str:
 
 
 def main() -> int:
+    global DOC, PRECISIONS
+    quick = "--quick" in sys.argv[1:]
+    special_precisions = SPECIAL_PRECISIONS
+    if quick:
+        DOC = ROOT / "temp" / "benchmarks.md"
+        PRECISIONS = PRECISIONS[:2]
+        special_precisions = SPECIAL_PRECISIONS[:2]
     context = git_context()
-    if context["dirty"]:
+    if context["dirty"] and not quick:
         print(
             "refusing to generate: the working tree has uncommitted changes, "
             "so the recorded commit would not describe what was measured.\n"
@@ -321,6 +395,11 @@ def main() -> int:
             print(f"  pi: {library} at {precision} ...", file=sys.stderr)
             pi_table[library][precision] = pi_cold(library, precision)
 
+    print("running the special functions ...", file=sys.stderr)
+    special, special_wrong = special_functions(special_precisions)
+    for line in special_wrong:
+        print(f"warning: a value differs from decimo's, {line}", file=sys.stderr)
+
     print("cross-checking pi against mpmath ...", file=sys.stderr)
     reference = subprocess.run(
         [
@@ -364,6 +443,8 @@ def main() -> int:
             ours,
             reference,
             sweep_agree,
+            special,
+            special_wrong,
         )
     )
     print(f"wrote {DOC.relative_to(ROOT)}", file=sys.stderr)
@@ -371,7 +452,7 @@ def main() -> int:
     # the exit status is what a script or a person running this will notice. A
     # digest mismatch means the two libraries were given different numbers, and
     # every row above it is then meaningless.
-    if not sweep_agree or not agree:
+    if not sweep_agree or not agree or special_wrong:
         print(
             "FAILED: a cross-check did not pass; the document is written but "
             "its figures should not be used.",
@@ -392,6 +473,8 @@ def render(
     ours,
     reference,
     sweep_agree,
+    special,
+    special_wrong,
 ) -> str:
     lines: list[str] = []
     add = lines.append
@@ -402,7 +485,7 @@ def render(
     add("     overwrites this file. See benches/doc/generate.py. -->")
     add("")
     add(
-        f"{date.today().isoformat()} · main [`{context['short']}`]"
+        f"decimo {decimo_version()} · {date.today().isoformat()} · main [`{context['short']}`]"
         f"(https://github.com/forfudan/decimo/commit/{context['commit']})"
         f" · {cpython['machine']}, {cpython['platform']}"
     )
@@ -413,31 +496,38 @@ def render(
         f"{libgmp['version']}, both linked from C"
     )
     add("")
-    add("Each figure is the minimum over several rounds, on an idle machine.")
-    add("Regenerate with `pixi run benchdoc`.")
+    add("*Input digits* is the size of the numbers that go in. *Precision* is")
+    add("the most significant digits that a result may keep, as in Python's")
+    add("`decimal`, where the default is 28.")
+    add("")
+    add("Each figure is the time of one call, on an idle machine: the fastest of")
+    add("several rounds, or a single run for first calls and some slow ones.")
+    add("*Faster* and *slower* say how decimo compares with the library to the")
+    add("left. Regenerate with `pixi run benchdoc`.")
     add("")
 
     add("## BigDecimal")
     add("")
-    add("Operands of *digits* decimal digits at working *precision*, so that")
-    add("precision grows with the operands. libmpdec is the C library behind")
-    add("CPython's `decimal`, timed without the interpreter. `round` drops the")
-    add("low half of the operand; `parse` builds the value from its string.")
+    add("Both inputs are integers of the same size. libmpdec is the C library")
+    add("behind CPython's `decimal`, timed without the interpreter. `round`")
+    add("drops the low half of the input; `parse` builds the value from its")
+    add("string. The precision does not matter for these two.")
     add("")
     if sweep_agree:
-        add("Verified this run: decimo and libmpdec produce the same")
-        add("2000-digit product from the same 1000-digit operands.")
+        add("Verified this run: decimo and libmpdec agree on the length and the")
+        add("last 24 digits of the product of two 1000-digit numbers.")
     else:
         add("> **Cross-check failed.** decimo and libmpdec produced different")
         add("> products from the same operands. Do not trust this table.")
     add("")
     add(
-        "| Digits / precision | Operation | decimo | libmpdec | | CPython `decimal` | |"
+        "| Input digits | Precision | Operation | decimo | libmpdec | |"
+        " CPython `decimal` | |"
     )
-    add("|---|---|---|---|---|---|---|")
+    add("|---|---|---|---|---|---|---|---|")
     for combo in sorted(decimo["bigdecimal"], key=lambda c: int(c.split(":")[0])):
         width, precision = combo.split(":")
-        label = f"{int(width):,} / {int(precision):,}"
+        label = f"{int(width):,} | {int(precision):,}"
         for key, name in [
             ("add", "add"),
             ("subtract", "subtract"),
@@ -458,9 +548,9 @@ def render(
 
     add("## sqrt, exp, ln, power")
     add("")
-    add("A fixed set, chosen before the results were seen. `2.3456789`, and")
-    add("`** 1.5` for power. 100 000 digits is left out because `mpd_exp`")
-    add("needs 82 seconds there and `mpd_ln` 239 seconds.")
+    add("The input is always `2.3456789`, and power is `2.3456789 ** 1.5`. A")
+    add("precision of 100,000 is left out because `mpd_exp` needs 82 seconds")
+    add("there and `mpd_ln` 239 seconds.")
     add("")
     add("| Precision | Operation | decimo | libmpdec | |")
     add("|---|---|---|---|---|")
@@ -479,13 +569,16 @@ def render(
             )
     add("")
 
+    render_special(add, special, special_wrong)
+
     add("## BigInt against GMP and CPython's int")
     add("")
     add("GMP is the reference implementation for big integers and the harder")
     add("opponent, timed in C. CPython's integers can only be reached through")
     add("the interpreter, so those include its overhead — read the large sizes")
-    add("as the real ones. Division is 2n-by-n; two operands of the same width")
-    add("would give a one-digit quotient and measure nothing.")
+    add("as the real ones. Results are exact, so there is no precision. For")
+    add("division, the input digits are those of the divisor, and the dividend")
+    add("has about twice as many.")
     add("")
     reused = libgmp.get("bigint_reused", {}).get("100", {}).get("add")
     fresh = libgmp.get("bigint", {}).get("100", {}).get("add")
@@ -497,7 +590,7 @@ def render(
         add("small end and trails at the large one, where the algorithm is all")
         add("that is left.")
         add("")
-    add("| Digits | Operation | decimo | GMP | | CPython `int` | |")
+    add("| Input digits | Operation | decimo | GMP | | CPython `int` | |")
     add("|---|---|---|---|---|---|---|")
     for width in sorted(decimo["bigint"], key=int):
         for key, name in [
@@ -518,15 +611,14 @@ def render(
 
     add("## pi()")
     add("")
-    add("Each measurement in a fresh process, since mpmath and MPFR cache the")
-    add("constant. Includes conversion to a decimal string, for every library.")
+    add("mpmath and MPFR cache the constant, so each of their measurements runs")
+    add("in a new process. decimo is timed on the computation itself, without")
+    add("its cache. Every figure includes the conversion to a decimal string.")
     add("")
     add("The two decimo columns compute the same series through the same")
-    add("integer code and differ only in where the digits end up; `BigFloat`")
-    add("is asked for the computation its own cache would have missed on, so")
-    add("that it is measured cold like the rest.")
+    add("integer code and differ only in where the digits end up.")
     add("")
-    header = "| Digits | " + " | ".join(label for _, label in PI_LIBRARIES) + " |"
+    header = "| Precision | " + " | ".join(label for _, label in PI_LIBRARIES) + " |"
     add(header)
     add("|" + "---|" * (len(PI_LIBRARIES) + 1))
     for precision in PRECISIONS:
@@ -552,6 +644,81 @@ def render(
         add("`pixi install -e benchdoc`.")
         add("")
     return "\n".join(lines)
+
+
+def render_special(add, special: dict, wrong: list[str]) -> None:
+    """Writes the tables of the special functions."""
+
+    def cell(row: dict, library: str, key: str) -> str:
+        found = row[library] or {}
+        return f"over {SPECIAL_LIMIT} s" if "late" in found else human(found.get(key))
+
+    def against(row: dict, library: str, key: str) -> str:
+        ours, theirs = row["decimo"] or {}, row[library] or {}
+        return ratio(ours.get(key), theirs.get(key))
+
+    add("## Special functions")
+    add("")
+    add("The input is about 2.2, or about 2.2 + 1.7i, and the second one of")
+    add("`beta` about 3.7, or about 3.7 + 1.2i. Inputs have as many digits as")
+    add("the precision. MPFR is called through gmpy2, which has no `beta`, and")
+    add(
+        f"Arb through python-flint. *Over {SPECIAL_LIMIT} s* means that the first call and"
+    )
+    add("the later ones together did not finish in that time.")
+    add("")
+    add("They do not promise the same. decimo rounds correctly and gives a")
+    add("decimal number. MPFR rounds correctly to a binary one. Arb gives an")
+    add("interval that holds the value, and mpmath a value that is nearly")
+    add("always right to the last digits. Arb has no `beta`, so it is three")
+    add("gammas there.")
+    add("")
+    if wrong:
+        add("> **Cross-check failed.** These values differ from decimo's:")
+        add("> " + "; ".join(wrong) + ".")
+    else:
+        add("Verified this run: all results agree to 20 digits.")
+    add("")
+    for kind, title in [("real", "BigDecimal"), ("complex", "BigComplex")]:
+        rows = {key[1:]: row for key, row in special.items() if key[0] == kind}
+        shown = [
+            (library, label)
+            for library, label in SPECIAL_LIBRARIES
+            if any(row[library] for row in rows.values())
+        ]
+        labels = "".join(f" {label} | |" for _, label in shown)
+        add(f"### {title}")
+        add("")
+        add("| Function | Precision | decimo |" + labels)
+        add("|---" * (3 + 2 * len(shown)) + "|")
+        for (name, digits), row in rows.items():
+            cells = [name, f"{digits:,}", cell(row, "decimo", "best")]
+            for library, _label in shown:
+                cells += [cell(row, library, "best"), against(row, library, "best")]
+            add("| " + " | ".join(cells) + " |")
+        add("")
+        add("The table above leaves out the first call in a process. That call")
+        add("also works out constants and Bernoulli numbers, which later ones find")
+        add("in a cache:")
+        add("")
+        add("| Function | Precision | decimo |" + labels)
+        add("|---" * (3 + 2 * len(shown)) + "|")
+        for (name, digits), row in rows.items():
+            if digits < 1000 < max(key[1] for key in rows):
+                continue
+            cells = [name, f"{digits:,}", cell(row, "decimo", "first")]
+            for library, _label in shown:
+                cells += [cell(row, library, "first"), against(row, library, "first")]
+            add("| " + " | ".join(cells) + " |")
+        add("")
+
+
+def decimo_version() -> str:
+    """The version in `pixi.toml`."""
+    for line in (ROOT / "pixi.toml").read_text().splitlines():
+        if line.startswith("version = "):
+            return line.split('"')[1]
+    return "unknown"
 
 
 def mojo_version() -> str:
