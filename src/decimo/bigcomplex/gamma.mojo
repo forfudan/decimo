@@ -1088,11 +1088,17 @@ def _stirling(a: BigFloat, b: BigFloat, working: Int) raises -> _Log:
     return _Log(real^, imag^, top + 2)
 
 
-def _stirling_sum(a: BigFloat, b: BigFloat, scale: Int) raises -> _Scaled:
+def _stirling_sum[
+    derivative: Bool = False
+](a: BigFloat, b: BigFloat, scale: Int) raises -> _Scaled:
     """Returns the sum of `B(2k) / (2k (2k - 1) z^(2k - 1))` for `z = a + bi`.
 
     As in `_stirling_sum()` of `bigfloat.gamma`, the powers of `1/z` are kept
     as significands and an exponent, cut to the bits their term still needs.
+
+    Parameters:
+        derivative: Whether to return the derivative with the sign changed
+            instead, the sum of `B(2k) / (2k z^(2k))`.
 
     Args:
         a: The real part, not negative.
@@ -1124,6 +1130,9 @@ def _stirling_sum(a: BigFloat, b: BigFloat, scale: Int) raises -> _Scaled:
     power.cut_to(bits)
     var square = power.squared()
     square.cut_to(bits)
+    comptime if derivative:
+        power = power.squared()
+        power.cut_to(bits)
 
     var x = _to_float64(a.scaleb(-place))
     var y = _to_float64(b.scaleb(-place))
@@ -1136,7 +1145,10 @@ def _stirling_sum(a: BigFloat, b: BigFloat, scale: Int) raises -> _Scaled:
         var numerator_places = 0
         _cut_to(numerator, numerator_places, bits)
         var shift = power.places + numerator_places - scale
-        var divisor = table[].denominator[k - 1] * BigInt(2 * k * (2 * k - 1))
+        var below = 2 * k
+        comptime if not derivative:
+            below *= 2 * k - 1
+        var divisor = table[].denominator[k - 1] * BigInt(below)
         var real = _shifted(power.real * numerator, shift).truncate_divide(
             divisor
         )
