@@ -271,6 +271,18 @@ def test_far_to_the_right() raises:
     testing.assert_equal(String(z.digamma(5, up).imag), "9.9994E-1000000001")
 
 
+def test_far_to_the_right_next_to_a_boundary() raises:
+    """The imaginary part is `b / a + b / (2 a^2) + ...`, here just below or
+    just above `1.5E-146`."""
+    var a = BigDecimal("1E+146")
+    var b = BigDecimal("1.5").subtract(BigDecimal("7.5E-147"))
+    var hair = BigDecimal("1.25E-292")
+    var z = BigComplex(a, b.add(hair)).digamma(1)
+    _check(z, "3E+2", "2E-146", "above")
+    z = BigComplex(a, b).digamma(1)
+    _check(z, "3E+2", "1E-146", "below")
+
+
 def test_every_precision() raises:
     """No precision runs out of terms or of bits."""
     for text in [
