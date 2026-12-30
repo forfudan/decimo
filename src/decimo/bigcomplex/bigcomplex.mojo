@@ -17,6 +17,7 @@
 
 from std.hash.hasher import Hasher
 
+import decimo.bigcomplex.beta as bigcomplex_beta
 import decimo.bigcomplex.conversion as bigcomplex_conversion
 import decimo.bigcomplex.digamma as bigcomplex_digamma
 import decimo.bigcomplex.exponential as bigcomplex_exponential
@@ -1179,6 +1180,36 @@ struct BigComplex(
             Error: Propagated from the `BigDecimal` functions.
         """
         return bigcomplex_digamma.digamma(self, precision, rounding_mode)
+
+    def beta(
+        self,
+        precision: Int = PRECISION,
+        rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
+        *,
+        other: Self,
+    ) raises -> Self:
+        """Returns the beta function of two values, each part correctly
+        rounded.
+
+        It is `gamma(self) * gamma(other) / gamma(self + other)`.
+
+        Args:
+            precision: The significant digits of each part.
+            rounding_mode: How to round.
+            other: The second value.
+
+        Returns:
+            The value.
+
+        Raises:
+            ValueError: If the precision is below 1, or a value is zero or a
+                negative integer and the result is not finite.
+            OverflowError: If a part is too large or too small to hold.
+            Error: If a value has a part with an exponent past 1000, up or
+                down, and is not real, unless the other one is a positive
+                integer below 65, or if the rounding could not be decided.
+        """
+        return bigcomplex_beta.beta(self, other, precision, rounding_mode)
 
 
 comptime BComplex = BigComplex
