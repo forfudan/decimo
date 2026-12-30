@@ -316,6 +316,51 @@ def test_the_largest_exponents() raises:
     )
 
 
+def test_tiny_parts_at_the_end_of_the_range() raises:
+    """Terms far below the smallest exponent keep their ratio."""
+    # The real part is `-2 (1 + 0.684 b^2 + ...)` for an imaginary part `b`.
+    var w = BigComplex("-0.5")
+    for text in ["1E-2000", "1E-1700000000000000000", "1E-2200000000000000000"]:
+        var z = _complex("1", text)
+        var down = z.beta(5, RoundingMode.ROUND_DOWN, other=w)
+        var up = z.beta(5, RoundingMode.ROUND_UP, other=w)
+        testing.assert_true(down.real == BigDecimal("-2"), String(down))
+        testing.assert_true(up.real == BigDecimal("-2.0001"), String(up))
+    # `1 / z + psi(1) - psi(w)`, where `psi'(3)` is `pi^2 / 6 - 5 / 4`.
+    _check(
+        _complex("-3E-2300000000000000000", "0"),
+        _complex("3", "1E-1100000000000000000"),
+        5,
+        _complex(
+            "-3.3333E+2299999999999999999", "-3.9493E-1100000000000000001"
+        ),
+        "a tiny change of a tiny value",
+    )
+    # The angle of the huge value is below the smallest exponent.
+    for text in ["1149000000000000000", "1200000000000000000"]:
+        var z = _complex("0.5", "1")
+        var left = _complex("-1E+" + text, "1E-" + text)
+        var value = z.beta(5, other=left)
+        var other = z.conjugate().beta(5, other=left.conjugate())
+        testing.assert_true(value == other.conjugate(), text)
+        # Next to the pole it is `-+i gamma(z) sinh(pi) / pi (-w)^-z / b`.
+        testing.assert_true(value.real.adjusted() > 10**17, text)
+
+
+def test_a_long_exact_numerator() raises:
+    """The width grows as long as the denominator gains from it."""
+    var root = BigDecimal(2).sqrt(100001)
+    var w = BigComplex(root.add(BigDecimal("1E-100")), BigDecimal("1E-1500"))
+    _check(
+        BigComplex("1"),
+        w,
+        5,
+        _complex("0.70710", "-4.9999E-1501"),
+        "one over a long number",
+        RoundingMode.ROUND_DOWN,
+    )
+
+
 def test_a_sum_that_is_a_pole() raises:
     """The value is zero if only the sum is zero or a negative integer."""
     for text in ["1E+5000", "1E+2300000000000000000", "1E-5000"]:

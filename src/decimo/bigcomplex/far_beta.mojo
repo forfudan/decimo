@@ -43,6 +43,7 @@ from decimo.bigcomplex.gamma import (
     _leading_sum,
     _out_of_range,
     _size,
+    _without_exponent,
 )
 from decimo.bigcomplex.sparse import _COMPLETE, _quotient, _Sparse
 from decimo.bigdecimal.bigdecimal import BigDecimal
@@ -175,7 +176,9 @@ struct _Value(Copyable, Movable):
         """
         if self.places > Int128(-_FLOOR):
             raise _undecided("BigComplex.beta()")
-        return part.shifted(Int(max(self.places, Int128(2 * _FLOOR // 3))))
+        # From there on every term is below `10^_FLOOR` and is left out, so that
+        # none is held with a wrong power.
+        return part.shifted(Int(max(self.places, Int128(3 * (_FLOOR // 2)))))
 
     def negated(self) raises -> Self:
         """Returns the number with the other sign.
@@ -388,6 +391,38 @@ def _exponential(x: _Sparse, y: _Sparse, width: Int) raises -> _Value:
     )
     out.places += Int128(Int(places))
     return out^
+
+
+def _log(z: BigComplex, width: Int) raises -> _Value:
+    """Returns `ln(z)`, also if its angle is too small for a `BigDecimal`.
+
+    Args:
+        z: The argument, not zero.
+        width: The digits wanted.
+
+    Returns:
+        The value.
+
+    Raises:
+        Error: Propagated from the arithmetic.
+    """
+    if z.imag.is_zero() or _size(z.imag) - _size(z.real) > _FLOOR // 4:
+        return _about(z.ln(width), width)
+    # The angle is `y / x`, up to its cube.
+    var y = _without_exponent(z.imag)
+    var x = _without_exponent(z.real)
+    var ratio = y.true_divide(x, width + 5)
+    var small = _Sparse()
+    small.put_times(
+        ratio,
+        BigDecimal.one(),
+        (y.scale - z.imag.scale) - (x.scale - z.real.scale),
+    )
+    small.miss(small.size(), -width)
+    if z.real.sign:
+        var turn = decimal_pi(width + 2)
+        small.put_all(_about(-turn if z.imag.sign else turn^, width))
+    return _Value(_about(z.real.copy_abs().ln(width), width), small^)
 
 
 # ===----------------------------------------------------------------------=== #
@@ -1067,7 +1102,7 @@ def _with_a_huge_one(
     if gamma[2]:
         out.multiply(_Value(BigDecimal(-1)))
     var is_left = w.real.sign and not w.real.is_zero()
-    var log = _about((-w if is_left else w.copy()).ln(digits), digits)
+    var log = _log(-w if is_left else w.copy(), digits)
     var power = log.times(_Value(-base), digits)
     var x = power.held(power.real)
     x.put_all(gamma[0])
@@ -1221,7 +1256,7 @@ def _with_a_moderate_sum(
         second[1].put(near.rest.imag)
     var d = _Value(first[1].copy(), second[1].copy())
     var digits = width + max(_extent(base), 0) + 25
-    var log = _about(z.ln(digits), digits)
+    var log = _log(z, digits)
     var one_less = _Value(_with_one(base), _Sparse(-base.imag))
     var power = log.times(one_less.negated(), digits)
     var x = power.held(power.real)
@@ -1393,8 +1428,8 @@ def _with_a_huge_sum(z: BigComplex, w: BigComplex) raises -> Error:
         # the negative axis.
         if w.real.sign and _size(w.imag) < _size(z.imag) + 2:
             return _unsupported()
-        var log = _about(z.ln(width), width)
-        log = log.plus(_about(w.ln(width), width).negated())
+        var log = _log(z, width)
+        log = log.plus(_log(w, width).negated())
         log = log.plus(_Value(BigDecimal(-1)))
         log.miss(25 - apart)
         total = _about(z, width).times(log, width)
@@ -1407,7 +1442,7 @@ def _with_a_huge_sum(z: BigComplex, w: BigComplex) raises -> Error:
         )
         for i in range(3):
             var x = z.copy() if i == 0 else (w.copy() if i == 1 else sum.copy())
-            var term = _about(x, width).times(_about(x.ln(width), width), width)
+            var term = _about(x, width).times(_log(x, width), width)
             # Of a huge number the first digits are enough.
             term.places -= Int128(_extent(z))
             total = total.plus(term.negated() if i == 2 else term.copy())
@@ -1479,6 +1514,9 @@ def _far_beta(
             lacks = Int128(above.real.missing) + places
         if not imag:
             lacks = max(lacks, Int128(above.imag.missing) + places)
+        if under.missing != _COMPLETE:
+            var size = max(above.real.size(), above.imag.size())
+            lacks = max(lacks, Int128(under.missing) + Int128(size) + places)
         if width >= widest or lost - lacks < 10:
             raise _undecided("BigComplex.beta()")
         lost = lacks

@@ -171,6 +171,8 @@ struct _Sparse(Copyable, Movable):
                 self.put_times(first, second)
         self.miss(x.size(), y.missing)
         self.miss(y.size(), x.missing)
+        if x.missing != _COMPLETE:
+            self.miss(x.missing, y.missing)
 
     def put_all(mut self, other: Self) raises:
         """Adds another sum.
