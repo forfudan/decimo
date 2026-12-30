@@ -21,6 +21,8 @@ Work goes down this list. A release follows Mojo's release, not this list: when 
 - **`BigInt.from_string(text)` spends most of its time normalizing the text.** At a million digits it is 6-7x slower than `from_string(text, base=10)`, which converts the same digits with the same code. The commas, point and exponent need not cost a pass this slow.
 - **`true_divide` keeps 90 digits to answer 28.** With a long divisor the `+2` guard words keep five base-10^18 words. Argue any cut against the tie-detection fallback.
 
+- **`BigComplex.gamma()` and `lgamma()` at high precision.** Moving the argument multiplies full-width factors even when the argument has only a few digits; an exact product over powers of ten would keep them short. The sine and the cosine of the same angle are two separate series, and one could give both.
+
 ## Python package
 
 - **The extension runs the same Mojo code ~2.8x slower** than a plain shared library. Send a minimal repro upstream before tuning more here.
