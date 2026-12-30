@@ -2428,8 +2428,8 @@ print(BigComplex("2-0j").arcsin(10))  # (1.570796327-1.316957897j)
 <!-- mdbook: page file="bigcomplex/gamma.md" -->
 ### Gamma Function (BigComplex)
 
-*To be in v0.18.0:* <!-- [forthcoming] --> `gamma()`, `lgamma()` and
-`digamma()`.
+*To be in v0.18.0:* <!-- [forthcoming] --> `gamma()`, `lgamma()`,
+`digamma()` and `beta()`.
 
 ```mojo
 var z = BigComplex("1+2j")
@@ -2459,7 +2459,23 @@ For a real number, `Decimal.lgamma()` is the real part of this.
 print(BigComplex("1+2j").digamma(10))    # (0.7145915154+1.320807283j)
 ```
 
-Zero and the negative integers raise `ValueError`. A part too large or too small
+`beta()` takes the second value as a keyword. A part that is exactly zero is
+`0`:
+
+```mojo
+var w = BigComplex("3+4j")
+print(z.beta(10, other=w))               # (-0.06127416745+0.1975197562j)
+print(z.beta(10, other=z.conjugate()))   # (0.02346705931+0j)
+```
+
+If a part of either value has an exponent above 1000 or below -1000, `beta()`
+raises an error, unless both values are real or one of them is a positive integer
+up to 64 and the other does not have thousands of digits.
+
+Zero and the negative integers raise `ValueError`. For `beta()` that is so if
+either value is one of them, except that two real values can still have a result:
+`beta(-2, 1)` is `-0.5`. If only the sum is zero or a negative integer, `beta()`
+is zero. A part too large or too small
 to represent raises `OverflowError`. When it is `gamma()` that is too large,
 `lgamma()` can still be used, up to about the largest exponent a `Decimal` has.
 
@@ -3490,6 +3506,7 @@ take a `rounding_mode`, half to even by default.
 | `a.arcsinh(precision)`, `arccosh`, `arctanh` | The inverse hyperbolic functions               |
 | `a.gamma(precision)`, `a.lgamma(precision)`  | The gamma function and its logarithm           |
 | `a.digamma(precision)`                       | The derivative of `lgamma()`                   |
+| `a.beta(precision, other=b)`                 | The beta function of two values                |
 | `a.real`, `a.imag`                           | The two parts                                  |
 | `a.is_zero()`                                | Both parts zero                                |
 | `BigComplex.from_string(text)`               | Python's `complex()` syntax, `i` or `j`        |
