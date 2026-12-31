@@ -2512,6 +2512,31 @@ A part too large or too small to represent raises `OverflowError`. So does a `z`
 with two extremely large parts, such as `1E+1000000000+1E+1000000000j`, whose
 angle would take too many digits of `π`.
 
+<!-- mdbook: page file="bigcomplex/zeta-function.md" -->
+### Zeta Function (BigComplex)
+
+*To be in v0.18.0:* <!-- [forthcoming] --> `zeta()`.
+
+`zeta(z)` is the Riemann zeta function. The second value here is next to its
+first zero with a real part of `1/2`:
+
+```mojo
+print(BigComplex("2+3j").zeta(10))       # (0.7980219851-0.1137443081j)
+print(BigComplex("0.5+14.1347j").zeta(10))
+# (0.000003135364221-0.00001969336046j)
+```
+
+It takes a precision, 28 digits by default, and a rounding mode. The real and
+the imaginary part are each correctly rounded.
+
+One raises `ValueError`. A part too large or too small to represent raises
+`OverflowError`.
+
+The time grows with the imaginary part of `z`. Beyond about `8E+6` it raises
+`OverflowError`, unless the real part is large enough for a few terms of
+`1 + 1/2^z + 1/3^z + ...` to do. An extremely large one, from `1E+10000` on, can
+raise even then.
+
 <!-- mdbook: page file="decimal128/index.md" -->
 ## Part VI — Decimal128 (`Dec128`)
 
@@ -3541,6 +3566,7 @@ take a `rounding_mode`, half to even by default.
 | `a.digamma(precision)`                       | The derivative of `lgamma()`                   |
 | `a.beta(precision, other=b)`                 | The beta function of two values                |
 | `a.erf(precision)`, `a.erfc(precision)`      | The error function and one minus it            |
+| `a.zeta(precision)`                          | The Riemann zeta function                      |
 | `a.real`, `a.imag`                           | The two parts                                  |
 | `a.is_zero()`                                | Both parts zero                                |
 | `BigComplex.from_string(text)`               | Python's `complex()` syntax, `i` or `j`        |

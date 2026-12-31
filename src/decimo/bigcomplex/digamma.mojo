@@ -206,7 +206,8 @@ def _wide_digamma(
                 var off = tiny + max(-room.adjusted(), 0) + 1
                 left_real = off - real.adjusted() >= -width - 1
             if want_imag:
-                imag = _times(_slope(a, room, width, most), b)
+                # A product is off by up to ten times as many units as a factor.
+                imag = _times(_slope(a, room, width + 2, most), b)
                 left_imag = False
         if not left_real and not left_imag:
             return BigComplex(real, imag)

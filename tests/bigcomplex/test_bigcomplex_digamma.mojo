@@ -339,6 +339,18 @@ def test_small_terms_that_decide() raises:
     testing.assert_equal(String(z.digamma(5).real), "6.6406E-43")
 
 
+def test_a_tiny_imaginary_part_with_large_digits() raises:
+    """The slope is about 1.01 and `b` about 9.9, so the rounding of one counts
+    almost ten times in the product."""
+    var down = RoundingMode.ROUND_DOWN
+    var z = BigComplex(
+        "1.416321+9.8894251656976328698341409633415200784455E-60j"
+    )
+    testing.assert_equal(String(z.digamma(5, down).imag), "9.9829E-60")
+    z = BigComplex("1.400116+9.6084644485353203968089886853652392945320E-60j")
+    testing.assert_equal(String(z.digamma(5, down).imag), "9.8509E-60")
+
+
 def test_poles_and_bad_precisions_raise() raises:
     """Zero and the negative integers raise, and so does a precision below
     one."""
