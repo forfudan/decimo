@@ -170,8 +170,8 @@ Decimal128.__doc__ = """A decimal number of a fixed size, for values such as mon
     Decimal128(value=0)
 
 Args:
-    value: Text such as `"3.14"`, an `int`, a `BigInt`, a `float` or another
-        decimal.
+    value: Text such as `"3.14"`, an `int`, a `BigInt`, a `float`, a `Decimal`
+        or another `Decimal128`.
 
 It holds up to 28 decimal places and values up to `Decimal128.MAX`, about
 `7.9E+28`. A result that is too large raises an exception. An expression with

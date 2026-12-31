@@ -348,6 +348,40 @@ def round_to_context(var value: BigDecimal) raises -> BigDecimal:
 # ===----------------------------------------------------------------------=== #
 
 
+def constructor_argument(
+    args: PythonObject, kwargs: PythonObject, name: String
+) raises -> Optional[PythonObject]:
+    """The one argument of `Decimal()` or `Decimal128()`, by position or as
+    `value=`, or `None` if there is none.
+
+    `context=` is accepted and not used, as everywhere in the package.
+    """
+    var given = len(args)
+    var value = Optional[PythonObject](None)
+    if given:
+        value = args[0]
+    if kwargs._obj_ptr:
+        for key in kwargs:
+            var word = String(key)
+            if word == "value":
+                given += 1
+                value = kwargs[key]
+            elif word != "context":
+                raise Error(name + "() has no argument named '" + word + "'")
+    if given > 1:
+        raise Error(
+            name + "() takes at most 1 argument (" + String(given) + " given)"
+        )
+    return value^
+
+
+def bigint_to_decimal128(value: BigInt) raises -> Decimal128:
+    """An integer as a `Decimal128`, which holds up to 96 bits."""
+    if value.bit_length() > 96:
+        raise Error("the integer is too large for a Decimal128")
+    return Decimal128.from_string(value.to_string())
+
+
 def decimal128_py_init(
     out self: Decimal128, args: PythonObject, kwargs: PythonObject
 ) raises:
@@ -361,18 +395,13 @@ def decimal128_py_init(
         Decimal128(Decimal("3.14"))
         Decimal128()            # zero
     """
-    if len(args) == 0:
+    var given = constructor_argument(args, kwargs, "Decimal128")
+    if not given:
         self = Decimal128.ZERO()
         return
-    if len(args) != 1:
-        raise Error(
-            "Decimal128() takes at most 1 argument ("
-            + String(len(args))
-            + " given)"
-        )
 
     ref cpython = Python().cpython()
-    var argument = args[0]
+    var argument = given.take()
 
     if cpython.PyLong_Check(argument._obj_ptr):
         var value = cpython.PyLong_AsSsize_t(argument._obj_ptr)
@@ -383,6 +412,8 @@ def decimal128_py_init(
             self = Decimal128.from_int(-1)
             return
         cpython.PyErr_Clear()
+        self = bigint_to_decimal128(int_to_bigint(argument._obj_ptr))
+        return
 
     if cpython.PyFloat_Check(argument._obj_ptr):
         self = Decimal128.from_float(
@@ -398,9 +429,7 @@ def decimal128_py_init(
         self = Decimal128(String(_value_of(argument._obj_ptr)[]))
         return
     if is_bigint(argument._obj_ptr):
-        self = Decimal128.from_string(
-            bigint_of(argument._obj_ptr)[].to_string()
-        )
+        self = bigint_to_decimal128(bigint_of(argument._obj_ptr)[])
         return
 
     var borrowed = cpython.PyUnicode_AsUTF8AndSize(argument._obj_ptr)
@@ -434,10 +463,11 @@ def _coerce128(object: PyObjectPtr) raises -> Decimal128:
         if value != -1 or not cpython.PyErr_Occurred():
             return Decimal128.from_int(Int(value))
         cpython.PyErr_Clear()
+        return bigint_to_decimal128(int_to_bigint(object))
     if cpython.PyFloat_Check(object):
         return Decimal128.from_float(Float64(cpython.PyFloat_AsDouble(object)))
     if is_bigint(object):
-        return Decimal128.from_string(bigint_of(object)[].to_string())
+        return bigint_to_decimal128(bigint_of(object)[])
     var borrowed = cpython.PyUnicode_AsUTF8AndSize(object)
     if borrowed:
         return Decimal128.from_string(borrowed.value())
@@ -871,6 +901,8 @@ def decimal128_rdivmod(
     ref cell = state()[]
     var right = py_self.unchecked_downcast_value_ptr[Decimal128]()[]
     var left = _operand128(other)
+    if right.is_zero():
+        return raise_as["PyExc_ZeroDivisionError"]("division by zero")
     return Python.tuple(
         new_decimal128(cell, left // right), new_decimal128(cell, left % right)
     )
@@ -937,7 +969,10 @@ def decimal128_floordiv(
     """`a // b`, truncated toward zero as `decimal` does it."""
     ref cell = state()[]
     var left = py_self.unchecked_downcast_value_ptr[Decimal128]()[]
-    return new_decimal128(cell, left // _operand128(other))
+    var right = _operand128(other)
+    if right.is_zero():
+        return raise_as["PyExc_ZeroDivisionError"]("division by zero")
+    return new_decimal128(cell, left // right)
 
 
 def decimal128_rfloordiv(
@@ -946,7 +981,10 @@ def decimal128_rfloordiv(
     """`b // a`, when the left operand is not one of ours."""
     ref cell = state()[]
     var right = py_self.unchecked_downcast_value_ptr[Decimal128]()[]
-    return new_decimal128(cell, _operand128(other) // right)
+    var left = _operand128(other)
+    if right.is_zero():
+        return raise_as["PyExc_ZeroDivisionError"]("division by zero")
+    return new_decimal128(cell, left // right)
 
 
 def decimal128_mod(
@@ -955,7 +993,10 @@ def decimal128_mod(
     """`a % b`, whose sign follows the dividend."""
     ref cell = state()[]
     var left = py_self.unchecked_downcast_value_ptr[Decimal128]()[]
-    return new_decimal128(cell, left % _operand128(other))
+    var right = _operand128(other)
+    if right.is_zero():
+        return raise_as["PyExc_ZeroDivisionError"]("division by zero")
+    return new_decimal128(cell, left % right)
 
 
 def decimal128_rmod(
@@ -964,7 +1005,10 @@ def decimal128_rmod(
     """`b % a`, when the left operand is not one of ours."""
     ref cell = state()[]
     var right = py_self.unchecked_downcast_value_ptr[Decimal128]()[]
-    return new_decimal128(cell, _operand128(other) % right)
+    var left = _operand128(other)
+    if right.is_zero():
+        return raise_as["PyExc_ZeroDivisionError"]("division by zero")
+    return new_decimal128(cell, left % right)
 
 
 def decimal128_divmod(
@@ -974,6 +1018,8 @@ def decimal128_divmod(
     ref cell = state()[]
     var left = py_self.unchecked_downcast_value_ptr[Decimal128]()[]
     var right = _operand128(other)
+    if right.is_zero():
+        return raise_as["PyExc_ZeroDivisionError"]("division by zero")
     return Python.tuple(
         new_decimal128(cell, left // right), new_decimal128(cell, left % right)
     )
@@ -1585,6 +1631,8 @@ def text_of(object: PythonObject) raises -> String:
 def integer_of(truncated: BigDecimal) raises -> PythonObject:
     """The Python `int` of a decimal without a fraction, of any size."""
     var value = BigInt.from_biguint(truncated.coefficient)
+    if value.is_zero():
+        return bigint_to_int(value)
     if truncated.scale < 0:
         value *= BigInt(10).power(-truncated.scale)
     elif truncated.scale > 0:
@@ -1778,19 +1826,14 @@ def bigdecimal_py_init(
         Decimal((0, (1, 2), -1))  # sign, digits, exponent -- as_tuple()'s form
         Decimal()              # zero
     """
-    if len(args) == 0:
+    var given = constructor_argument(args, kwargs, "Decimal")
+    if not given:
         self = BigDecimal.zero()
         return
-    if len(args) != 1:
-        raise Error(
-            "Decimal() takes at most 1 argument ("
-            + String(len(args))
-            + " given)"
-        )
     # A float is read exactly, like `decimal.Decimal(float)`. Everything else
     # -- str, int, another Decimal -- goes through its string form.
     ref cpython = Python().cpython()
-    var argument = args[0]
+    var argument = given.take()
 
     # An `int` without the text detour. `Decimal(n)` inside a loop is how
     # every series in `python/benchmarks/workload.py` is written, and

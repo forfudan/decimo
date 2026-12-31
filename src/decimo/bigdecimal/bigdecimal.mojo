@@ -2038,7 +2038,8 @@ struct BigDecimal(
         )
         # If positive and there was a fractional part, add 1
         if not self.sign and truncated != self:
-            return truncated + Self(1)
+            # Exactly, whatever the number of digits.
+            return bigdecimal_arithmetics.add(truncated, Self(1))
         return truncated^
 
     def __floor__(self) raises -> Self:
@@ -2061,7 +2062,8 @@ struct BigDecimal(
         )
         # If negative and there was a fractional part, subtract 1
         if self.sign and truncated != self:
-            return truncated - Self(1)
+            # Exactly, whatever the number of digits.
+            return bigdecimal_arithmetics.subtract(truncated, Self(1))
         return truncated^
 
     def __trunc__(self) raises -> Self:

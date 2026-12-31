@@ -796,6 +796,17 @@ def test_to_integral_value_matches_decimal() raises:
     )
 
 
+def test_floor_and_ceil_of_long_numbers() raises:
+    """`floor` and `ceil` keep every digit, also past the default precision."""
+    var x = BigDecimal("12345678901234567890123456789012345.5")
+    var below = "12345678901234567890123456789012345"
+    var above = "12345678901234567890123456789012346"
+    testing.assert_equal(String(x.__floor__()), below)
+    testing.assert_equal(String(x.__ceil__()), above)
+    testing.assert_equal(String((-x).__floor__()), "-" + above)
+    testing.assert_equal(String((-x).__ceil__()), "-" + below)
+
+
 # ===----------------------------------------------------------------------=== #
 # as_integer_ratio()
 # ===----------------------------------------------------------------------=== #

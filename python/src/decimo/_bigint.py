@@ -24,8 +24,9 @@ _COMPARISONS = (
     _operator.ge,
 )
 
-# How many digits `int` writes and reads as decimal text by default.
-_MOST_INT_DIGITS = 4300
+# How many digits `int` always writes and reads as decimal text. The limit is
+# 4300 by default, and `sys.set_int_max_str_digits()` can set it down to this.
+_MOST_INT_DIGITS = 640
 
 
 # --- What the operators call -----------------------------------------------
@@ -80,7 +81,7 @@ def _construct(*args, **kwargs):
     try:
         return int(*args, **kwargs)
     except ValueError:
-        # `int` reads no more than 4300 decimal digits; this does.
+        # `int` has a limit on the number of digits; this has none.
         text = args[0] if args else None
         if isinstance(text, (bytes, bytearray)):
             text = text.decode("latin-1")
@@ -442,8 +443,11 @@ def factor(n: int | BigInt, budget: int = 2**20) -> dict[BigInt, int]:
         n: The number, above zero.
         budget: How many steps to spend. `ValueError` is raised if that is
             not enough. The default is enough when at most one prime factor
-            is above `10**11`. Four times the budget reaches a factor about
-            16 times as large.
+            is above `10**10`. Four times the budget reaches factors about 16
+            times as large.
+
+    A large number can take seconds. Ctrl-C and other threads have to wait for
+    the end of the call.
 
     >>> factor(360)
     {BigInt(2): 3, BigInt(3): 2, BigInt(5): 1}

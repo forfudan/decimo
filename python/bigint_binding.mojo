@@ -420,8 +420,14 @@ def slot_power(
                     return new_bigint(BigInt(1)).steal_data()
                 if base.is_zero():
                     return new_bigint(BigInt(0)).steal_data()
+                if base.bit_length() == 1:
+                    # -1: the exponent can be of any size.
+                    var is_even = (exponent & BigInt(1)).is_zero()
+                    return new_bigint(BigInt(1 if is_even else -1)).steal_data()
+                # `power()` takes exponents below 10^9.
                 if (
-                    exponent.bit_length() < 39
+                    exponent.bit_length() < 30
+                    and Int(exponent) < 1_000_000_000
                     and Int(exponent) <= _MOST_BITS // base.bit_length()
                 ):
                     return new_bigint(base.power(Int(exponent))).steal_data()

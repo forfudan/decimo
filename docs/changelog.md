@@ -58,12 +58,15 @@ This is a list of changes for the Decimo package (formerly DeciMojo).
 1. Converting a long decimal just below a power of two to a `BigFloat` no longer runs forever, for example `0.` followed by 40 nines, a four and 479 nines. The `BigDecimal` functions that work in binary, such as `erf()`, could hang in the same way (PR #432).
 1. In Python, `help(Decimal)` and the `__doc__` of a method such as `Decimal.sqrt` no longer crash the interpreter. These methods now have a docstring and a signature (PR #430).
 1. In Python, `sqrt()`, `exp()`, `sin()` and the other functions of one value use a rounding mode given by position, as in `x.sqrt(None, ROUND_UP)`. It was ignored. Too many arguments raise `TypeError`, and `quantize(exp=y)` works (PR #430).
+1. In the Python package, `Decimal(n)` no longer aborts the process for an `int` of more than 4300 digits or for text with half of a surrogate pair, and `int()` and `round()` of such a `Decimal` no longer raise (PR #443).
+1. `math.floor()` and `math.ceil()` of a `BigDecimal`, and of a Python `Decimal`, are exact for a number with more than 28 digits before the point. They rounded it to 28 digits (PR #443).
+1. In Python, `Decimal(value=x)` and `Decimal128(value=x)` take the value. They gave zero. Any other unknown keyword raises (PR #443).
+1. In Python, `Decimal128` takes an `int` of more than 64 bits, up to its largest value, in the constructor and in expressions. `//`, `%` and `divmod()` by zero raise `ZeroDivisionError` (PR #443).
 
 ### 💥 Breaking in v0.18.0
 
 1. `log`, `power`, `hypot` and `arctan2` no longer take the other value by position, in `BigDecimal` and `BigFloat`. Write `x.log(base=b)`, `x.power(exponent=e)`, `x.hypot(other=y)` and `y.arctan2(other=x)`. The positional form was deprecated in v0.17.0 (PR #416).
 1. `BigDecimal.scaleb()` can raise, so a function that calls it needs `raises` or a `try` (PR #424).
-1. In the Python package, `Decimal(n)` no longer aborts the process for an `int` of more than 4300 digits or for text with half of a surrogate pair, and `int()` and `round()` of such a `Decimal` no longer raise (PR #443).
 
 ## 20261218 (v0.17.0)
 

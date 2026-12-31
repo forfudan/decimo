@@ -260,8 +260,8 @@ comptime DECIMAL_ARCTANH: StaticString = """arctanh($self, /, context=None, roun
 
 Return the inverse hyperbolic tangent.
 
-The result is correctly rounded to the context precision. A number outside
-of -1 to 1 raises `InvalidOperation`.
+The result is correctly rounded to the context precision. A number that is
+not between -1 and 1, these two included, raises `InvalidOperation`.
 
 Args:
     context: Accepted, as in `decimal`, and not used.
@@ -293,7 +293,8 @@ comptime DECIMAL_LOG1P: StaticString = """log1p($self, /, context=None, rounding
 
 Return `ln(1 + x)`, with all its digits also for a small `x`.
 
-The result is correctly rounded to the context precision.
+The result is correctly rounded to the context precision. A number that is
+not above -1 raises `InvalidOperation`.
 
 Args:
     context: Accepted, as in `decimal`, and not used.
@@ -326,7 +327,8 @@ comptime DECIMAL_LGAMMA: StaticString = """lgamma($self, /, context=None, roundi
 
 Return the natural logarithm of `abs(gamma(x))`.
 
-The result is correctly rounded to the context precision.
+The result is correctly rounded to the context precision. Zero and the
+negative whole numbers raise `InvalidOperation`.
 
 Args:
     context: Accepted, as in `decimal`, and not used.
@@ -342,7 +344,8 @@ comptime DECIMAL_DIGAMMA: StaticString = """digamma($self, /, context=None, roun
 
 Return the digamma function, the derivative of `ln(gamma(x))`.
 
-The result is correctly rounded to the context precision.
+The result is correctly rounded to the context precision. Zero and the
+negative whole numbers raise `InvalidOperation`.
 
 Args:
     context: Accepted, as in `decimal`, and not used.
@@ -443,7 +446,8 @@ comptime DECIMAL_BETA: StaticString = """beta($self, /, other, context=None, rou
 
 Return the beta function, `gamma(a) * gamma(b) / gamma(a + b)`.
 
-The result is correctly rounded to the context precision.
+The result is correctly rounded to the context precision. It raises
+`InvalidOperation` where the function has no value, such as for zero.
 
 Args:
     other: A `Decimal`, an `int` or a `BigInt`.
@@ -649,7 +653,7 @@ Return the number rounded to the context precision, without trailing zeros.
 comptime DECIMAL_SCALEB: StaticString = """scaleb($self, other, /)
 --
 
-Return the number times `10**other`. Only the exponent changes.
+Return the number times `10**other`, rounded to the context precision.
 
 >>> Decimal("1.5").scaleb(3)
 Decimal('1.5E+3')
@@ -814,7 +818,9 @@ comptime DECIMAL_SHIFT: StaticString = """shift($self, other, /)
 --
 
 Return the number with its digits moved to the left by `other` places, or
-to the right if `other` is negative. Zeros fill the gap.
+to the right if `other` is negative. Zeros fill the gap, and
+digits beyond the context precision are lost. `other` can be no larger than
+the precision.
 
 >>> Decimal(1234).shift(2), Decimal(1234).shift(-2)
 (Decimal('123400'), Decimal('12'))

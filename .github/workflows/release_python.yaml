@@ -155,6 +155,7 @@ jobs:
           assert str(Decimal('2.5').shift(1)) == '25.0'
           assert str(Decimal('12.0').max(Decimal('12'))) == '12'
           assert Decimal('1E-5').number_class() == '+Normal'
+          assert decimo.BigInt('3') ** 200 == 3 ** 200
           assert decimo.__version__ == '${{ needs.version.outputs.version }}'
           print('decimo', decimo.__version__)
           "

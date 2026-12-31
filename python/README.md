@@ -163,8 +163,8 @@ binary expansion, since 55 digits do not fit 28; what is promised is that
 `BigInt` works as Python's `int` does: the same operators, methods, format
 codes and exceptions. Multiplication and division are faster than those of
 `int` from a few hundred digits on, addition from a few thousand. For small
-numbers `int` is faster, and so it is for `/`, `==` and the bitwise operators at
-any size.
+numbers `int` is faster, and so it is for `/`, `==`, `&`, `|` and `^` at any
+size.
 
 ```python
 from decimo import BigInt  # BInt is the same type
@@ -186,9 +186,10 @@ The number theory functions are `isqrt`, `gcd`, `lcm`, `factorial`,
 `isinstance(x, numbers.Integral)` is `True`. `int(x)` gives the `int`. It
 cannot be subclassed itself. A function that insists on an `int` needs `int(x)`:
 `decimal.Decimal()`, `json.dumps()` and `datetime.timedelta()` raise a
-`TypeError` without it. Do not give a `BigInt` to `statistics.mean()` or
-`statistics.variance()`. They turn the answer back into the type of the data, so
-the mean of 1 and 2 is 1.
+`TypeError` without it, and `math.log()` an `OverflowError` above `1.8E+308`. Do
+not give a `BigInt` to `mean()`, `variance()` or `pvariance()` of `statistics`.
+They turn the answer back into the type of the data, so the mean of 1 and 2 is
+1.
 
 ## What does not
 

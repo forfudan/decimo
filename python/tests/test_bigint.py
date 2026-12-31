@@ -32,6 +32,9 @@ def outcome(function, *arguments):
         return (type(error), str(error).replace("BigInt", "int"))
 
 
+GIVE_INT = (int, hash, operator.index)
+
+
 def check(function, *arguments):
     """The same call on `int`s and on `BigInt`s, in every mixture."""
     expected = outcome(function, *arguments)
@@ -44,7 +47,12 @@ def check(function, *arguments):
         got = outcome(function, *mixed)
         assert got == expected, (function, arguments, mixed, got, expected)
         if expected[0] == "value" and type(expected[1]) is int:
-            assert type(got[1]) in (BigInt, int), (function, mixed)
+            # `int()`, `hash()` and `operator.index()` give an `int`.
+            made = int if function in GIVE_INT else BigInt
+            assert type(got[1]) is made, (function, mixed)
+        if function is divmod and expected[0] == "value":
+            made = float if type(expected[1][0]) is float else BigInt
+            assert all(type(x) is made for x in got[1]), mixed
 
 
 def samples(count):
@@ -126,7 +134,9 @@ def test_shifts_and_powers():
             check(pow, x, exponent)
     check(operator.lshift, 0, 10**30)
     for base in (0, 1, -1):
-        check(pow, base, 10**6 + 1)
+        for exponent in (10**6, 10**6 + 1, 10**9, 10**9 + 1, 2**64, 2**64 + 1):
+            expected = base**2 if exponent % 2 == 0 else base
+            assert BigInt(base) ** exponent == expected
     assert BigInt(1) ** 10**30 == 1 and BigInt(0) ** 10**30 == 0
 
 
@@ -245,7 +255,8 @@ def test_methods():
             assert outcome(format, y, spec) == outcome(format, x, spec)
         assert eval(repr(y)) == y and type(eval(repr(y))) is BigInt
         for protocol in range(pickle.HIGHEST_PROTOCOL + 1):
-            assert pickle.loads(pickle.dumps(y, protocol)) == y
+            again = pickle.loads(pickle.dumps(y, protocol))
+            assert again == y and type(again) is BigInt
         assert copy.copy(y) == copy.deepcopy(y) == y
 
 
@@ -346,6 +357,15 @@ def test_text_that_is_not_plain():
     assert BigInt(digits.encode()) == BigInt(bytearray(digits.encode())) == value
     assert BigInt(digits, BigInt(10)) == BigInt(digits, base=BigInt(10)) == value
     assert BigInt(digits, 0) == value
+    assert BigInt("7" * 5000, base=8) == BigInt(8) ** 5000 - 1
+    limit = sys.get_int_max_str_digits()
+    sys.set_int_max_str_digits(640)
+    try:
+        value = BigInt("7" * 1000)
+        assert BigInt("7" * 1000, 10) == value == BigInt(b"7" * 1000)
+        assert f"{value:d}" == "7" * 1000
+    finally:
+        sys.set_int_max_str_digits(limit)
     assert outcome(BigInt, digits + "x")[0] is ValueError
 
 
@@ -390,7 +410,40 @@ def test_number_theory():
         assert decimo.factorial(n) == math.factorial(n)
 
 
+def test_number_theory_with_large_numbers():
+    for bits in (89, 107, 127, 521):  # The exponents of Mersenne primes.
+        p = 2**bits - 1
+        assert decimo.is_prime(p) and not decimo.is_prime(p + 2)
+        assert decimo.prev_prime(p + 1) == p == decimo.next_prime(p - 1)
+        for _ in range(5):
+            a = random.randrange(2, p)
+            assert decimo.mod_inverse(a, p) == pow(a, -1, p)
+            symbol = pow(a, (p - 1) // 2, p)
+            assert decimo.jacobi(a, p) == (1 if symbol == 1 else -1)
+            root = decimo.sqrt_mod(a * a, p)
+            assert root in (a, p - a)
+            assert (decimo.sqrt_mod(a, p) is None) == (symbol != 1)
+    # A product of three primes that passes Fermat's test for most bases.
+    k = 10**7 + 86
+    while not all(decimo.is_prime(i * k + 1) for i in (6, 12, 18)):
+        k += 1
+    assert not decimo.is_prime((6 * k + 1) * (12 * k + 1) * (18 * k + 1))
+    assert decimo.factorial(300) == math.factorial(300)
+    p, q = 10007, 1000003
+    n = p**2 * q * (2**89 - 1)
+    assert decimo.factor(n) == {p: 2, q: 1, 2**89 - 1: 1}
+    p, q = 4294967291, 4294967279
+    assert decimo.divisors(p * q) == [1, q, p, p * q]
+    assert decimo.euler_phi(p * q) == (p - 1) * (q - 1)
+    for function in (decimo.factor, decimo.divisors, decimo.euler_phi):
+        assert outcome(function, p * q, 100)[0] is ValueError
+
+
 def test_random_numbers():
+    assert max(decimo.random_bits(500) for _ in range(50)).bit_length() > 480
+    bound = 10**100
+    values = [decimo.random_below(bound) for _ in range(100)]
+    assert all(0 <= x < bound for x in values) and max(values) > bound // 2
     for bits in (0, 1, 64, 200):
         assert all(0 <= decimo.random_bits(bits) < 2**bits for _ in range(50))
     assert {int(decimo.random_below(3)) for _ in range(200)} == {0, 1, 2}
