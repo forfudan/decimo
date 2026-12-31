@@ -68,7 +68,7 @@ This is a list of changes for the Decimo package (formerly DeciMojo).
 
 1. `log`, `power`, `hypot` and `arctan2` no longer take the other value by position, in `BigDecimal` and `BigFloat`. Write `x.log(base=b)`, `x.power(exponent=e)`, `x.hypot(other=y)` and `y.arctan2(other=x)`. The positional form was deprecated in v0.17.0 (PR #416).
 1. `BigDecimal.scaleb()` can raise, so a function that calls it needs `raises` or a `try` (PR #424).
-1. `RoundingMode` and `TOMLValueType` have no `value` field and no constructor from an `Int`. A `RoundingMode` no longer compares with text; write `String(mode) == "ROUND_UP"`. `TOMLValueType.string()` is `TOMLValueType.string` (PR #444).
+1. `RoundingMode` and `TOMLValueType` have no `value` field and no constructor from an `Int`. A `RoundingMode` no longer compares with text; write `String(mode) == "ROUND_UP"`. `TOMLValueType.string()` is `TOMLValueType.string`, and `TokenType.KEY` is `TokenType.key` (PR #444).
 
 ## 20261218 (v0.17.0)
 

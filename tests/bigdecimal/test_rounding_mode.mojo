@@ -74,7 +74,13 @@ def test_short_form_in_an_argument() raises:
 
 def test_old_form_with_parentheses() raises:
     """`RoundingMode.up()` still works, with a warning from the compiler."""
+    testing.assert_true(RoundingMode.down() == RoundingMode.down)
+    testing.assert_true(RoundingMode.half_up() == RoundingMode.half_up)
+    testing.assert_true(RoundingMode.half_down() == RoundingMode.half_down)
+    testing.assert_true(RoundingMode.half_even() == RoundingMode.half_even)
     testing.assert_true(RoundingMode.up() == RoundingMode.up)
+    testing.assert_true(RoundingMode.ceiling() == RoundingMode.ceiling)
+    testing.assert_true(RoundingMode.floor() == RoundingMode.floor)
 
 
 def main() raises:

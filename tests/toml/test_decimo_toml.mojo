@@ -441,6 +441,51 @@ def test_our_pixi_toml() raises:
 
 
 # ---------------------------------------------------------------------------
+# 20. The types of values
+# ---------------------------------------------------------------------------
+def test_value_types() raises:
+    """Each type has its own value, name and alias in capital letters."""
+    var types: List[TOMLValueType] = [
+        .null,
+        .string,
+        .integer,
+        .float,
+        .boolean,
+        .array,
+        .table,
+    ]
+    var aliases: List[TOMLValueType] = [
+        TOMLValueType.NULL,
+        TOMLValueType.STRING,
+        TOMLValueType.INTEGER,
+        TOMLValueType.FLOAT,
+        TOMLValueType.BOOLEAN,
+        TOMLValueType.ARRAY,
+        TOMLValueType.TABLE,
+    ]
+    var names: List[String] = [
+        "NULL",
+        "STRING",
+        "INTEGER",
+        "FLOAT",
+        "BOOLEAN",
+        "ARRAY",
+        "TABLE",
+    ]
+    for i in range(len(types)):
+        testing.assert_equal(types[i].to_string(), names[i])
+        for j in range(len(types)):
+            assert_true((types[i] == aliases[j]) == (i == j), names[i])
+
+    var doc = parse_string(
+        's = "x"\ni = 1\nf = 1.5\nb = true\na = [1]\n[t]\nx = 1\n'
+    )
+    var keys: List[String] = ["", "s", "i", "f", "b", "a", "t"]
+    for i in range(1, len(keys)):
+        testing.assert_equal(doc.get(keys[i]).type.to_string(), names[i])
+
+
+# ---------------------------------------------------------------------------
 def assert_true(cond: Bool, msg: String) raises:
     if not cond:
         raise Error("ASSERTION FAILED: " + msg)

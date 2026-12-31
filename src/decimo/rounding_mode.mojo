@@ -36,7 +36,7 @@ enum RoundingMode(Copyable, Equatable, ImplicitlyCopyable, Movable, Writable):
     """How to round a result that does not fit.
 
     Where the type is known, as in an argument, the short form is enough:
-    `x.sqrt(rounding_mode=.floor)`. The names of Python's `decimal` are here
+    `x.round(2, .floor)`. The names of Python's `decimal` are here
     too: `RoundingMode.ROUND_FLOOR` and `ROUND_FLOOR` are `RoundingMode.floor`.
     """
 

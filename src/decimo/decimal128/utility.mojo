@@ -527,22 +527,22 @@ def round_to_keep_first_n_digits[
         elif rounding_mode == RoundingMode.floor:
             effective_mode = RoundingMode.down if not sign else RoundingMode.up
 
-        # If RoundingMode is down(), just truncate the value
+        # If RoundingMode is down, just truncate the value
         if effective_mode == RoundingMode.down:
             pass
 
-        # If RoundingMode is up(), round up the value if remainder is greater than 0
+        # If RoundingMode is up, round up the value if remainder is greater than 0
         elif effective_mode == RoundingMode.up:
             if remainder > 0:
                 truncated_value += 1
 
-        # If RoundingMode is half_up(), round up the value if remainder is >= 0.5
+        # If RoundingMode is half_up, round up the value if remainder is >= 0.5
         elif effective_mode == RoundingMode.half_up:
             var cutoff_value = 5 * power_of_10[dtype](ndigits_to_remove - 1)
             if remainder >= cutoff_value:
                 truncated_value += 1
 
-        # If RoundingMode is half_down(), round up only if remainder is > 0.5
+        # If RoundingMode is half_down, round up only if remainder is > 0.5
         elif effective_mode == RoundingMode.half_down:
             var cutoff_value = 5 * power_of_10[dtype](ndigits_to_remove - 1)
             if remainder > cutoff_value:
