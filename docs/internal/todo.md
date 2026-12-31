@@ -49,7 +49,7 @@ Work goes down this list. A release follows Mojo's release, not this list: when 
 
 The order and the reasons are in `plans/math_functions.md`.
 
-- **`BigComplex.zeta()` for a large imaginary part.** It raises beyond about `8E+6`, and the time grows with the imaginary part before that. The Riemann-Siegel formula needs only about its square root in terms.
+- **`BigComplex.zeta()` for a large imaginary part.** It raises beyond about `8E+6`, and the time grows with the imaginary part before that. The Riemann-Siegel formula needs only about its square root in terms, and far less memory at a high precision.
 - **Numerics:** `findroot`, tanh-sinh quadrature.
 
 ## Rational

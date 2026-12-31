@@ -1267,8 +1267,8 @@ struct BigComplex(
     ) raises -> Self:
         """Returns the Riemann zeta function, each part correctly rounded.
 
-        The time grows with the imaginary part, unless the real part is large.
-        Beyond about `8E+6` the function raises.
+        The time grows with the imaginary part. Beyond about `8E+6` the function
+        raises, unless the real part is large.
 
         Args:
             precision: The significant digits of each part.

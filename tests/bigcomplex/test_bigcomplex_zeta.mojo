@@ -291,6 +291,47 @@ def test_a_tiny_imaginary_part_with_large_digits() raises:
     testing.assert_equal(String(z.zeta(5, down).imag), "-9.9006E-60")
 
 
+def test_arguments_that_take_a_special_path() raises:
+    """Each goes through a check that hardly any other argument needs. The
+    values are Arb's."""
+    var down = RoundingMode.ROUND_DOWN
+    var even = RoundingMode.ROUND_HALF_EVEN
+    _check(
+        BigComplex(
+            "-2.717262829204574101570580661676528412424751853917+1E-100j"
+        ).zeta(5, down),
+        "0.0091598",
+        "-1.1925E-150",
+        "the slope is almost zero",
+    )
+    _check(
+        BigComplex("300+1E-30j").zeta(5, down),
+        "1.0000",
+        "-3.4027E-121",
+        "just above one",
+    )
+    _check(
+        BigComplex("110+2.3j").zeta(28, even),
+        "1.000000000000000000000000000",
+        "-7.701603138031071349705603712E-34",
+        "only the first term counts",
+    )
+    _check(
+        BigComplex("40+1E+100j").zeta(28, down),
+        "0.9999999999991477299087212992",
+        "-3.175157182196146153720145188E-13",
+        "an angle with many digits",
+    )
+    _check(
+        BigComplex(
+            "-1.9999999999999999997103446450339835669015+5.179E-10j"
+        ).zeta(5, down),
+        "2.9381E-39",
+        "-1.5769E-11",
+        "the next terms matter",
+    )
+
+
 def test_at_the_ends_of_the_exponent_range() raises:
     """Squares on the way are out of range there."""
     _check(
@@ -313,10 +354,18 @@ def test_at_the_ends_of_the_exponent_range() raises:
         _ = BigComplex("-5E+17+1j").zeta()
     with testing.assert_raises(contains="angle"):
         _ = BigComplex("2+1E+1000000000j").zeta()
-    with testing.assert_raises(contains="angle"):
-        _ = BigComplex("40+1E+40000j").zeta()
+    for text in ["40+1E+40000j", "-3+1E+17000j", "-0.6+1E+5000000j"]:
+        with testing.assert_raises(contains="angle"):
+            _ = BigComplex(String(text)).zeta()
     with testing.assert_raises(contains="too many terms"):
         _ = BigComplex("0.5+1E+7j").zeta()
+    # mpmath gives this one from the reflection formula with 20100 digits.
+    _check(
+        BigComplex("-200000+1E+20000j").zeta(5),
+        "6.0786E+3999850362",
+        "4.1949E+3999850363",
+        "a large angle on the left",
+    )
     # A large real part needs only a few terms.
     _check(BigComplex("40+1E+12j").zeta(5), "1", "-8.0829E-13", "a large angle")
 

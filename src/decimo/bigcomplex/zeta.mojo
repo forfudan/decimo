@@ -100,8 +100,8 @@ to."""
 comptime _MOST_TERMS = 1 << 22
 """The most terms of the sum of `k^(-z)` to add up.
 
-About half of the imaginary part is needed. The powers take a few hundred
-megabytes at this limit.
+About half of the imaginary part is needed. At this limit the powers take a few
+hundred megabytes for 28 digits, and more for a higher precision.
 """
 
 
@@ -749,41 +749,48 @@ def _on_the_left(a: BigDecimal, b: BigDecimal, working: Int) raises -> _Parts:
             large to reduce, or the sum has too many terms.
         Error: Propagated from the arithmetic.
     """
-    var x = _to_binary(a, working)
-    var y = _to_binary(b, working)
+    if _size(b) > _MOST_PLACES and -a <= BigDecimal(2 * working + 3):
+        # The sum for `zeta(1 - z)` would raise too, but later.
+        raise _large_angle()
+    # The whole part of the angle takes as many bits as `|z|` and a few more.
+    # They are lost, so only the logarithm is worked out with them.
+    var more = max(max(_size(a), _size(b)), 0) * 10 // 3 + 16
+    var wider = working + more
+    var x = _to_binary(a, wider)
+    var y = _to_binary(b, wider)
     var one = BigFloat.from_int(1, 1)
     # `ln gamma(1 - z)` is the conjugate of this.
     var right = _log_gamma_on_the_right(
-        bigfloat_arithmetics.subtract(one, x, working), y, working
+        bigfloat_arithmetics.subtract(one, x, wider), y, wider
     )
     var half = BigFloat.power_of_two(-1)
     var rest = _log_of_one_less_q(
-        _to_bits(_nearest_integer(a.multiply(BigDecimal("0.5")))[1], working),
-        bigfloat_arithmetics.multiply(y, half, working),
-        working,
+        _to_bits(_nearest_integer(a.multiply(BigDecimal("0.5")))[1], wider),
+        bigfloat_arithmetics.multiply(y, half, wider),
+        wider,
     )
-    var log_turn = ln_two_pi_at_width(working)
-    var quarter = bigfloat_arithmetics.multiply(pi(working), half, working)
-    var less = bigfloat_arithmetics.subtract(x, one, working)
+    var log_turn = ln_two_pi_at_width(wider)
+    var quarter = bigfloat_arithmetics.multiply(pi(wider), half, wider)
+    var less = bigfloat_arithmetics.subtract(x, one, wider)
     var reals: List[BigFloat] = [
-        bigfloat_arithmetics.multiply(less, log_turn, working),
-        bigfloat_arithmetics.multiply(quarter, y, working),
+        bigfloat_arithmetics.multiply(less, log_turn, wider),
+        bigfloat_arithmetics.multiply(quarter, y, wider),
         rest.real.copy(),
         right.real.copy(),
     ]
     var imags: List[BigFloat] = [
-        bigfloat_arithmetics.multiply(y, log_turn, working),
-        -bigfloat_arithmetics.multiply(quarter, less, working),
+        bigfloat_arithmetics.multiply(y, log_turn, wider),
+        -bigfloat_arithmetics.multiply(quarter, less, wider),
         rest.imag.copy(),
         -right.imag,
     ]
     var top = max(right.top, rest.top)
-    var size = BigFloat.zero(working)
-    var angle = BigFloat.zero(working)
+    var size = BigFloat.zero(wider)
+    var angle = BigFloat.zero(wider)
     for i in range(4):
         top = max(top, max(_leading(reals[i]), _leading(imags[i])))
-        size = bigfloat_arithmetics.add(size, reals[i], working)
-        angle = bigfloat_arithmetics.add(angle, imags[i], working)
+        size = bigfloat_arithmetics.add(size, reals[i], wider)
+        angle = bigfloat_arithmetics.add(angle, imags[i], wider)
     top += 2
     if (
         _leading(size) >= 62
@@ -792,9 +799,7 @@ def _on_the_left(a: BigDecimal, b: BigDecimal, working: Int) raises -> _Parts:
         raise _out_of_range(size.sign, "BigComplex.zeta()")
     if top > _MOST_BITS:
         raise _large_angle()
-    if top > working:
-        # Nothing of the angle is right. The caller asks for more bits.
-        return _Parts(BigFloat.zero(1), BigFloat.zero(1), top, top)
+    top = max(top - more, 0)
 
     # `zeta(1 - z)` is the conjugate of `zeta(1 - a + bi)`.
     var other = _less_one(
