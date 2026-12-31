@@ -695,6 +695,36 @@ print(x.to_hex_string())              # 0x...
 
 `to_string_in_base(base)` writes any base from 2 to 36, lower case, with a `-` for a negative number and no prefix, so `BInt.from_string(text, base=base)` reads it back. `to_hex_string()`, `to_octal_string()` and `to_binary_string()` add the prefix, as Python's `hex()`, `oct()` and `bin()` do.
 
+##### Bytes <!-- omit from toc -->
+
+*To be in v0.18.0:* <!-- [forthcoming] --> `to_bytes()` and `from_bytes()`.
+
+`to_bytes()` gives the bytes of a number as a `List[UInt8]`, and
+`BInt.from_bytes()` reads them back. They work as the methods of Python's `int`
+do:
+
+```mojo
+var x = BInt(1000)
+print(x.to_bytes(4))                        # [0, 0, 3, 232]
+print(x.to_bytes(4, little_endian=True))    # [232, 3, 0, 0]
+print(BInt.from_bytes(x.to_bytes(4)))       # 1000
+```
+
+The most significant byte comes first unless `little_endian=True`. Without a
+length, `to_bytes()` returns as few bytes as hold the number, but at least one.
+A number that does not fit in the length raises `OverflowError`.
+
+A negative number needs `signed=True` in both directions, for two's complement:
+
+```mojo
+var bytes = BInt(-200).to_bytes(2, signed=True)
+print(bytes)                                # [255, 56]
+print(BInt.from_bytes(bytes, signed=True))  # -200
+print(BInt.from_bytes(bytes))               # 65336
+```
+
+##### Chinese numerals <!-- omit from toc -->
+
 `to_chinese()` writes the number in Chinese numerals; see
 [Chinese Numerals](#chinese-numerals) for the reading rules and the available
 styles.
@@ -3493,6 +3523,7 @@ Free functions: see [Number Theory](#number-theory).
 | `a.fibonacci()`, `a.lucas()`                      | —                    | Yes     | The `n`th number             |
 | `a.test_bit(i)`                                   | `Int`                | Yes     | Whether bit `i` is set       |
 | `a.set_bit(i)`, `a.clear_bit(i)`, `a.flip_bit(i)` | `Int`                | Yes     | A copy with bit `i` changed  |
+| `a.to_bytes(length)`                              | `Int`                | Yes     | Bytes, as Python's `int`     |
 | `a.bit_count()`                                   | —                    | No      | Number of set bits           |
 | `a.trailing_zeros()`                              | —                    | No      | Zero bits at the low end     |
 
