@@ -68,6 +68,7 @@ from decimo.biguint.biguint import BigUInt
 from decimo.decimal128.decimal128 import Decimal128
 import decimo.decimal128.trigonometric as decimal128_trigonometric
 import decimo.ieee754 as ieee754
+from decimo.str import MAX_SCALE
 
 
 # ===----------------------------------------------------------------------=== #
@@ -1492,7 +1493,7 @@ def PyInit__decimo() abi("C") -> PythonObject:
             )
             .def_method[decimal128_to_repr]("__repr__")
             .def_method[decimal128_to_repr]("to_repr", docs.DECIMAL128_TO_REPR)
-            .def_method[decimal128_to_int]("__int__")
+            .def_method[reported[decimal128_to_int]]("__int__")
             .def_method[decimal128_to_float]("__float__")
             .def_method[decimal128_bool]("__bool__")
             .def_method[decimal128_neg]("__neg__")
@@ -1505,34 +1506,36 @@ def PyInit__decimo() abi("C") -> PythonObject:
             .def_method[decimal128_sin]("sin", docs.DECIMAL128_SIN)
             .def_method[decimal128_cos]("cos", docs.DECIMAL128_COS)
             .def_method[decimal128_tan]("tan", docs.DECIMAL128_TAN)
-            .def_method[decimal128_quantize](
+            .def_method[reported[decimal128_quantize]](
                 "quantize", docs.DECIMAL128_QUANTIZE
             )
-            .def_method[decimal128_floordiv]("__floordiv__")
-            .def_method[decimal128_rfloordiv]("__rfloordiv__")
-            .def_method[decimal128_mod]("__mod__")
-            .def_method[decimal128_rmod]("__rmod__")
-            .def_method[decimal128_divmod]("__divmod__")
-            .def_method[decimal128_power]("__pow__")
-            .def_method[decimal128_round]("_round")
+            .def_method[reported[decimal128_floordiv]]("__floordiv__")
+            .def_method[reported[decimal128_rfloordiv]]("__rfloordiv__")
+            .def_method[reported[decimal128_mod]]("__mod__")
+            .def_method[reported[decimal128_rmod]]("__rmod__")
+            .def_method[reported[decimal128_divmod]]("__divmod__")
+            .def_method[reported[decimal128_power]]("__pow__")
+            .def_method[reported[decimal128_round]]("_round")
             .def_method[decimal128_to_ieee754_hex]("_to_ieee754_hex")
-            .def_method[decimal128_from_ieee754_hex]("_from_ieee754_hex")
-            .def_method[decimal128_to_decimal](
+            .def_method[reported[decimal128_from_ieee754_hex]](
+                "_from_ieee754_hex"
+            )
+            .def_method[reported[decimal128_to_decimal]](
                 "to_decimal", docs.DECIMAL128_TO_DECIMAL
             )
             .def_method[decimal128_cot]("cot", docs.DECIMAL128_COT)
             .def_method[decimal128_sec]("sec", docs.DECIMAL128_SEC)
             .def_method[decimal128_csc]("csc", docs.DECIMAL128_CSC)
             .def_method[decimal128_cbrt]("cbrt", docs.DECIMAL128_CBRT)
-            .def_method[decimal128_normalize](
+            .def_method[reported[decimal128_normalize]](
                 "normalize", docs.DECIMAL128_NORMALIZE
             )
             .def_method[decimal128_root]("root", docs.DECIMAL128_ROOT)
             .def_method[decimal128_log]("log", docs.DECIMAL128_LOG)
-            .def_method[decimal128_fma]("fma", docs.DECIMAL128_FMA)
-            .def_method[decimal128_max]("max", docs.DECIMAL128_MAX)
-            .def_method[decimal128_min]("min", docs.DECIMAL128_MIN)
-            .def_method[decimal128_same_quantum](
+            .def_method[reported[decimal128_fma]]("fma", docs.DECIMAL128_FMA)
+            .def_method[reported[decimal128_max]]("max", docs.DECIMAL128_MAX)
+            .def_method[reported[decimal128_min]]("min", docs.DECIMAL128_MIN)
+            .def_method[reported[decimal128_same_quantum]](
                 "same_quantum", docs.DECIMAL128_SAME_QUANTUM
             )
             .def_method[decimal128_adjusted](
@@ -1545,8 +1548,8 @@ def PyInit__decimo() abi("C") -> PythonObject:
             .def_method[decimal128_is_integer](
                 "is_integer", docs.DECIMAL128_IS_INTEGER
             )
-            .def_method[decimal128_rdivmod]("__rdivmod__")
-            .def_method[decimal128_rpower]("__rpow__")
+            .def_method[reported[decimal128_rdivmod]]("__rdivmod__")
+            .def_method[reported[decimal128_rpower]]("__rpow__")
         )
 
         # --- the integer type ---------------------------------------
@@ -1612,11 +1615,11 @@ def kind_and_message(error: Error) -> Tuple[String, String]:
             text += character
         elif character == "m":
             in_escape = False
-    if not text.startswith("Traceback (most recent call last):"):
+    # The last traceback is the error itself, after any that caused it: a line
+    # with the file, then `ValueError: message`.
+    var frames = text.split('Traceback (most recent call last):\n  File "')
+    if len(frames) < 2:
         return (String(""), text^)
-    # The last frame is the error itself: a line with the file, then
-    # `ValueError: message`.
-    var frames = text.split('\n  File "')
     var last = String(frames[len(frames) - 1])
     var lines = last.split("\n")
     var shown = String("\n").join(lines[1:]).strip()
@@ -1650,6 +1653,55 @@ def set_library_error(
     elif kind == "ValueError" or kind == "ConversionError":
         exception = ExceptionType("PyExc_ValueError")
     return raise_python_exception(Error(message), exception)
+
+
+def failed(error: Error) -> PythonObject:
+    """What a method returns when the library raises, if no kind fits."""
+    return PythonObject(
+        from_owned=set_library_error(error, ExceptionType("PyExc_Exception"))
+    )
+
+
+def reported[
+    method: def(PythonObject) thin raises -> PythonObject
+](py_self: PythonObject) raises -> PythonObject:
+    """`method`, with its errors turned into Python's."""
+    try:
+        return method(py_self)
+    except e:
+        return failed(e)
+
+
+def reported[
+    method: def(PythonObject, PythonObject) thin raises -> PythonObject
+](py_self: PythonObject, other: PythonObject) raises -> PythonObject:
+    """`method`, with its errors turned into Python's."""
+    try:
+        return method(py_self, other)
+    except e:
+        return failed(e)
+
+
+def reported[
+    method: def(
+        PythonObject, PythonObject, PythonObject
+    ) thin raises -> PythonObject
+](
+    py_self: PythonObject, other: PythonObject, third: PythonObject
+) raises -> PythonObject:
+    """`method`, with its errors turned into Python's."""
+    try:
+        return method(py_self, other, third)
+    except e:
+        return failed(e)
+
+
+def function_failed(error: Error, message: StaticString) raises -> PyObjectPtr:
+    """Fail with `message` as a `ValueError`, or with the error itself if the
+    result is out of range."""
+    if kind_and_message(error)[0] == "OverflowError":
+        return set_library_error(error, ExceptionType("PyExc_OverflowError"))
+    return _raise_value_error(message)
 
 
 def division_failed(error: Error) -> PythonObject:
@@ -1883,8 +1935,11 @@ def _from_components(components: PythonObject) raises -> BigDecimal:
     if text == "":
         text = "0"
 
+    var places = Int(py=exponent)
+    if places < -MAX_SCALE or places > MAX_SCALE:
+        raise Error("the exponent of a decimal is out of range")
     var result = BigDecimal(
-        BigUInt.from_string(text), -Int(py=exponent), Int(py=components[0]) != 0
+        BigUInt.from_string(text), -places, Int(py=components[0]) != 0
     )
     return result^
 
@@ -3634,8 +3689,8 @@ def _method_to_precision[
         var result: BigDecimal
         try:
             result = operation(_value_of(py_self)[], cell.precision, mode)
-        except:
-            return _raise_value_error(message)
+        except e:
+            return function_failed(e, message)
         return new_decimal(cell, result^).steal_data()
     except e:
         return set_library_error(e, ExceptionType("PyExc_Exception"))
@@ -4159,8 +4214,8 @@ def _method_pair_to_precision[
             result = operation(
                 _value_of(py_self)[], other, cell.precision, mode
             )
-        except:
-            return _raise_value_error(message)
+        except e:
+            return function_failed(e, message)
         return new_decimal(cell, result^).steal_data()
     except e:
         return set_library_error(e, ExceptionType("PyExc_Exception"))

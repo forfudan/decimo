@@ -4791,7 +4791,11 @@ def hypot_rounded(
     nought stands in once `2 gap > s + g + 2`. BigFloat's `hypot` has the same
     gate.
     """
-    if not x.coefficient.is_zero() and not y.coefficient.is_zero():
+    if x.coefficient.is_zero() != y.coefficient.is_zero():
+        # The other leg is the answer. Squaring it would write out all the
+        # zeros between the two scales.
+        return abs(x).add(abs(y), precision, rounding_mode)
+    if not x.coefficient.is_zero():
         var larger = abs(x)
         var smaller = abs(y)
         if larger < smaller:

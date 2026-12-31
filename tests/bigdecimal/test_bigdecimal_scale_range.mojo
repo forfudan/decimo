@@ -523,12 +523,49 @@ def test_a_result_with_too_many_digits_is_refused() raises:
     with assert_raises(contains="too many digits"):
         _ = far.fma(one, one)
 
+    # A length that fits is not refused.
+    var long = BDec("9E+200000")
+    assert_equal((long // BDec(7)).coefficient.number_of_digits(), 200001)
+    assert_equal(
+        long.add(one, precision=0).coefficient.number_of_digits(), 200001
+    )
+    assert_equal(one.round(200000).coefficient.number_of_digits(), 200001)
+
     # The zeros are not needed here, so nothing is refused.
+    assert_equal(String(BDec(-1) // -far), "0")
+    assert_equal(String(BDec(0).round(1_000_000_000_000)), "0E-1000000000000")
+    assert_equal(
+        String(BDec(0).hypot(precision=3, other=-far)), "1.00E+1000000000000"
+    )
+    assert_equal(
+        String((-far).hypot(precision=3, other=BDec(0))), "1.00E+1000000000000"
+    )
+    assert_equal(
+        String(BDec("0E-1000000000000").hypot(precision=3, other=one)), "1.00"
+    )
+    assert_equal(
+        String(
+            BDec("0E-3").hypot(
+                precision=2, rounding_mode=.ROUND_UP, other=BDec("-1.21")
+            )
+        ),
+        "1.3",
+    )
     assert_equal(String(one // far), "0")
     assert_equal(String(BDec(-1) // far), "-0")
     assert_equal(String(BDec(0).quantize(near_zero)), "0E-1000000000000")
     assert_equal(String(BDec("0E+1000000000000").add(one, precision=0)), "1")
     assert_equal(String(far.multiply(one)), "1E+1000000000000")
+
+
+def test_a_quotient_of_operands_with_the_same_leading_exponent() raises:
+    """Far-apart scales with equal magnitudes: the quotient is one digit."""
+    var nine = BDec("9E+2000")
+    var seven = BDec("7" + String("0") * 2000)
+    assert_equal(String(nine // seven), "1")
+    assert_equal(String(seven // nine), "0")
+    assert_equal(String(nine // BDec("9" + String("0") * 2000)), "1")
+    assert_equal(String(-nine // BDec("4" + String("0") * 2000)), "-2")
 
 
 def test_the_remainder_of_a_distant_dividend() raises:

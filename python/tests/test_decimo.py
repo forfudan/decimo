@@ -1108,7 +1108,7 @@ assert str(decimo.Decimal("0.5").beta(decimo.Decimal("0.5"))) == (
 for _pair in [(0, 1), (-2, 3), ("1E+2000000000000000000", "3000000000000.5")]:
     try:
         decimo.Decimal(_pair[0]).beta(decimo.Decimal(_pair[1]))
-    except ValueError:
+    except (ValueError, OverflowError):
         pass
     else:
         raise AssertionError("beta should raise here")
@@ -1188,7 +1188,8 @@ assert "erfc(self, /, context=None, rounding=None)" in pydoc.render_doc(
 )
 print("[PASS] docstrings and signatures can be read")
 
-# Outside the domain is a ValueError, as it is for sqrt, ln and log10.
+# Outside the domain is a ValueError, as it is for sqrt, ln and log10. A result
+# out of range is an OverflowError.
 for _text, _name in [
     ("2", "arcsin"),
     ("-2", "arccos"),
@@ -1204,7 +1205,7 @@ for _text, _name in [
 ]:
     try:
         getattr(decimo.Decimal(_text), _name)()
-    except ValueError:
+    except (ValueError, OverflowError):
         pass
     else:
         raise AssertionError(f"{_name}({_text}) should raise")
@@ -1530,7 +1531,16 @@ for _call, _kind in (
     (lambda: decimo.Decimal(float("inf")), ValueError),
     (lambda: D128(float("nan")), ValueError),
     (lambda: D128("x"), ValueError),
+    (lambda: decimo.Decimal((0, (1,), 2**62)), ValueError),
+    (lambda: _far.exp(), OverflowError),
+    (lambda: _far.cosh(), OverflowError),
+    (lambda: _edge.scaleb(2305843009213693950), OverflowError),
     (lambda: D128("7e28") * 100, OverflowError),
+    (lambda: D128("7e28") // D128("0.5"), OverflowError),
+    (lambda: divmod(D128("7e28"), D128("0.5")), OverflowError),
+    (lambda: D128(2) ** 1000, OverflowError),
+    (lambda: D128("7e28").fma(D128("7e28"), D128(0)), OverflowError),
+    (lambda: D128(5).max("abc"), ValueError),
     (lambda: D128(1) / 0, ZeroDivisionError),
 ):
     try:
@@ -1538,8 +1548,13 @@ for _call, _kind in (
     except _kind as _error:
         _shown = str(_error)
         assert _shown and "\n" not in _shown and "\x1b" not in _shown, _shown
+        assert not _shown.startswith(("ValueError", "OverflowError")), _shown
         continue
     raise AssertionError(f"expected {_kind.__name__}")
+try:
+    _one / 0
+except ZeroDivisionError as _error:
+    assert str(_error) == "division by zero"
 print("[PASS] errors are one line and of the right kind")
 
 # Numbers far apart: the digits between them are never written out.
