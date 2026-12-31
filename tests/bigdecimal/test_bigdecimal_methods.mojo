@@ -892,6 +892,8 @@ def test_clamp() raises:
         testing.assert_equal(
             String(BigDecimal(String(text)).clamp(lower, upper)), String(text)
         )
+    var one = BigDecimal("1.0")
+    testing.assert_equal(String(BigDecimal(5).clamp(1, one)), "1.0")
     with testing.assert_raises(contains="`lower` must be"):
         _ = BigDecimal(5).clamp(upper, lower)
 

@@ -131,9 +131,16 @@ def test_the_shortest_length() raises:
     testing.assert_equal(len((BigInt(1) << 127).to_bytes(signed=True)), 17)
 
 
+def test_the_defaults_of_from_bytes() raises:
+    """The most significant byte is first, and there is no sign."""
+    testing.assert_equal(String(BigInt.from_bytes([0x03, 0xE8])), "1000")
+    testing.assert_equal(String(BigInt.from_bytes([0xFF, 0x38])), "65336")
+
+
 def test_minus_zero_is_zero() raises:
-    """A zero with a sign, which arithmetic can leave, writes as zero."""
-    var zero = -BigInt(0)
+    """A zero with a sign, which the representation allows, writes as zero."""
+    var zero = BigInt(raw_words=[UInt64(0)], sign=True)
+    testing.assert_true(zero.sign)
     testing.assert_equal(String(zero.to_bytes(3)), "[0, 0, 0]")
     testing.assert_equal(String(zero.to_bytes(3, signed=True)), "[0, 0, 0]")
 
@@ -141,6 +148,8 @@ def test_minus_zero_is_zero() raises:
 def test_what_raises() raises:
     """The kind of error and what it says."""
     with testing.assert_raises(contains="length cannot be negative"):
+        _ = BigInt(1).to_bytes(-1)
+    with testing.assert_raises(contains="ValueError"):
         _ = BigInt(1).to_bytes(-1)
     with testing.assert_raises(contains="needs signed=True"):
         _ = BigInt(-1).to_bytes(8)

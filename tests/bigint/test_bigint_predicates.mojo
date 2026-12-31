@@ -286,7 +286,9 @@ def test_signum() raises:
     assert_equal(String(large.signum()), "1")
     assert_equal(String((-large).signum()), "-1")
     assert_equal(String(BigInt(0).signum()), "0")
-    assert_equal(String((-BigInt(0)).signum()), "0")
+    var minus_zero = BigInt(raw_words=[UInt64(0)], sign=True)
+    assert_equal(String(minus_zero.signum()), "0")
+    assert_false(minus_zero.signum().sign)
 
 
 def test_clamp() raises:
