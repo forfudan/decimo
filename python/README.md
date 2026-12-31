@@ -215,14 +215,16 @@ decimo refuses these rather than answering differently:
   a smallest exponent.
 - **Signals and traps.** `Context.flags` and `Context.traps` exist and stay
   empty. `Inexact`, `Rounded` and the rest are importable but never raised.
-- **`Emin` / `Emax`.** Exponents are unbounded, so nothing ever underflows to
-  zero or overflows to infinity. A loop that waits for a term to become
+- **`Emin` / `Emax`.** Exponents reach about 2.3E+18 either way, so nothing
+  underflows to zero or overflows to infinity. A result past that raises
+  `OverflowError`. A loop that waits for a term to become
   exactly zero will not stop; wait for the sum to stop changing instead.
 - **One context per process, not per thread.**
 
 `DivisionByZero` and `InvalidOperation` are aliases for `ZeroDivisionError`
 and `ValueError`, which is what decimo actually raises, so `except` clauses
-written against `decimal` still catch.
+written against `decimal` still catch. A result out of range is Python's own
+`OverflowError`, not `decimal.Overflow`.
 
 ## Installing
 

@@ -1579,8 +1579,17 @@ def truncate_modulo(
 
     # The quotient may have far too many digits to write, but the remainder has
     # no more than the divisor: `10 ** zeros` is only needed modulo the divisor.
+    # For a divisor of about that length, one long division is faster.
     var zeros = x2.scale - x1.scale
-    if zeros > 1000:
+    if (
+        zeros > 1000
+        and not x1.coefficient.is_zero()
+        and x1.adjusted() >= x2.adjusted()
+        and (
+            zeros > MAX_ADDED_ZEROS
+            or zeros // 4 > x2.coefficient.number_of_digits()
+        )
+    ):
         ref modulus = x2.coefficient
         var remainder = x1.coefficient % modulus
         var power = BigUInt(10) % modulus

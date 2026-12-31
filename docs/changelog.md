@@ -63,16 +63,19 @@ This is a list of changes for the Decimo package (formerly DeciMojo).
 1. `math.floor()` and `math.ceil()` of a `BigDecimal`, and of a Python `Decimal`, are exact for a number with more than 28 digits before the point. They rounded it to 28 digits (PR #443).
 1. In Python, `Decimal(value=x)` and `Decimal128(value=x)` take the value. They gave zero. Any other unknown keyword raises (PR #443).
 1. In Python, `Decimal128` takes an `int` of more than 64 bits, up to its largest value, in the constructor and in expressions. `//`, `%` and `divmod()` by zero raise `ZeroDivisionError` (PR #443).
-1. `//`, `quantize()`, the `round()` method and exact sums of `BigDecimal` raise `OverflowError` when the result has far more digits than memory holds, as in `1E+1000000000000 // 1`. They aborted the process. `%` and `hypot()` give the answer for such numbers. The Python package follows, and its `fma()` no longer aborts when the exponents are far apart (PR #445).
+1. `//`, `quantize()`, the `round()` method and exact sums of `BigDecimal` raise `OverflowError` when they would have to add more than 100 million zeros, as in `1E+1000000000000 // 1`. With enough zeros they aborted the process. `%` and `hypot()` give the answer for such numbers. The Python package follows, and its `fma()` no longer aborts when the exponents are far apart (PR #445).
 1. In Python, `pow(a, b, m)` of `Decimal` has the sign that `a ** b % m` has: `pow(Decimal(-1), 1, 2)` is `-1`, not `1`. A negative `m` works, and zero to the power zero raises (PR #445).
 1. In Python, `Decimal` and `Decimal128` allow tabs and line ends around a number, as in `Decimal("1.5\n")` (PR #445).
-1. In Python, an error in `Decimal` or `Decimal128` is one line, without a Mojo traceback. A result out of range raises `OverflowError`. `/` called it a division by zero, and functions such as `exp()` raised `ValueError` (PR #445).
+1. In Python, an error in `Decimal` or `Decimal128` is one line, without a Mojo traceback. See the breaking changes for their types (PR #445).
+1. In Python, `int()` and `round()` of a `Decimal128` give an `int` of any size. They raised above 64 bits (PR #445).
+1. `Decimal128` zero to a negative whole power raises `ZeroDivisionError`, as for other negative exponents. It raised `ValueError` (PR #445).
 
 ### 💥 Breaking in v0.18.0
 
 1. `log`, `power`, `hypot` and `arctan2` no longer take the other value by position, in `BigDecimal` and `BigFloat`. Write `x.log(base=b)`, `x.power(exponent=e)`, `x.hypot(other=y)` and `y.arctan2(other=x)`. The positional form was deprecated in v0.17.0 (PR #416).
 1. `BigDecimal.scaleb()` can raise, so a function that calls it needs `raises` or a `try` (PR #424).
 1. `RoundingMode` and `TOMLValueType` have no `value` field and no constructor from an `Int`. A `RoundingMode` no longer compares with text; write `String(mode) == "ROUND_UP"`. `TOMLValueType.string()` is `TOMLValueType.string`, and `TokenType.KEY` is `TokenType.key` (PR #444).
+1. In Python, an operation whose result is out of range raises `OverflowError`. `/` raised `ZeroDivisionError`, and `**` and functions such as `exp()` raised `ValueError`. `Decimal(0) ** -1` raises `ZeroDivisionError` instead of `ValueError`. `Decimal((sign, digits, exponent))` refuses an exponent that the text form refuses too (PR #445).
 
 ## 20261218 (v0.17.0)
 

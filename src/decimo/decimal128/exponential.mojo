@@ -366,7 +366,7 @@ def power(base: Decimal128, exponent: Int) raises -> Decimal128:
         The power, correctly rounded.
 
     Raises:
-        ValueError: If the base is zero and the exponent is negative
+        ZeroDivisionError: If the base is zero and the exponent is negative
             (`0^n` is undefined for `n < 0`).
         OverflowError: If the result does not fit `Decimal128`'s 96-bit
             coefficient.
@@ -386,7 +386,7 @@ def power(base: Decimal128, exponent: Int) raises -> Decimal128:
     if base.is_zero():
         if exponent > 0:
             return Decimal128.ZERO()
-        raise ValueError(
+        raise ZeroDivisionError(
             message="Zero cannot be raised to a negative power.",
             function="power()",
         )

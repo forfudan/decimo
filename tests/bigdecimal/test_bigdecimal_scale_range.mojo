@@ -503,24 +503,24 @@ def test_a_result_with_too_many_digits_is_refused() raises:
     var one = BDec(1)
     var far = BDec("1E+1000000000000")
     var near_zero = BDec("1E-1000000000000")
-    with assert_raises(contains="too many digits"):
+    with assert_raises(contains="OverflowError"):
         _ = far // one
-    with assert_raises(contains="too many digits"):
+    with assert_raises(contains="OverflowError"):
         _ = one // near_zero
-    with assert_raises(contains="too many digits"):
+    with assert_raises(contains="OverflowError"):
         _ = far.__divmod__(BDec(7))
-    with assert_raises(contains="too many digits"):
+    with assert_raises(contains="OverflowError"):
         _ = one.quantize(near_zero)
-    with assert_raises(contains="too many digits"):
+    with assert_raises(contains="OverflowError"):
         _ = one.round(1_000_000_000_000)
-    with assert_raises(contains="too many digits"):
+    with assert_raises(contains="OverflowError"):
         _ = far.add(one, precision=0)
-    with assert_raises(contains="too many digits"):
+    with assert_raises(contains="OverflowError"):
         _ = one.subtract(far, precision=0)
-    with assert_raises(contains="too many digits"):
+    with assert_raises(contains="OverflowError"):
         var total = far.copy()
         add_inplace(total, one)
-    with assert_raises(contains="too many digits"):
+    with assert_raises(contains="OverflowError"):
         _ = far.fma(one, one)
 
     # A length that fits is not refused.
@@ -558,6 +558,14 @@ def test_a_result_with_too_many_digits_is_refused() raises:
     assert_equal(String(far.multiply(one)), "1E+1000000000000")
 
 
+def test_a_zero_argument_is_refused_for_what_it_is() raises:
+    """A zero with a tiny exponent is outside the domain, not too long."""
+    with assert_raises(contains="ValueError"):
+        _ = BDec("0E-1000000000000").ln()
+    with assert_raises(contains="at least one digit"):
+        _ = BDec(3).hypot(precision=0, other=BDec(0))
+
+
 def test_a_quotient_of_operands_with_the_same_leading_exponent() raises:
     """Far-apart scales with equal magnitudes: the quotient is one digit."""
     var nine = BDec("9E+2000")
@@ -581,6 +589,10 @@ def test_the_remainder_of_a_distant_dividend() raises:
     assert_equal(String(BDec(1) % far), "1")
     assert_equal(String(BDec("1E-1000000000000") % BDec(7)), "1E-1000000000000")
 
+    # A zero keeps its sign, near or far.
+    assert_equal(String(BDec("-0E+1000") % BDec(3)), "-0")
+    assert_equal(String(BDec("-0E+1002") % BDec(3)), "-0")
+
     # Just above and below the length where the method changes.
     var divisor = BDec("-98765432109876543210.123")
     for zeros in range(990, 1010):
@@ -600,6 +612,7 @@ def test_the_nearest_remainder_goes_to_the_even_multiple() raises:
     # x / y -> n, and x - y * n
     for row in [
         ("1", "2", "1"),
+        ("1", "-2", "1"),
         ("3", "2", "-1"),
         ("5", "2", "1"),
         ("-1", "2", "-1"),

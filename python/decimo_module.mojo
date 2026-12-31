@@ -67,6 +67,7 @@ from decimo.bigint.bigint import BigInt
 from decimo.biguint.biguint import BigUInt
 from decimo.decimal128.decimal128 import Decimal128
 import decimo.decimal128.trigonometric as decimal128_trigonometric
+from decimo.errors import OverflowError
 import decimo.ieee754 as ieee754
 from decimo.str import MAX_SCALE
 
@@ -379,7 +380,10 @@ def constructor_argument(
 def bigint_to_decimal128(value: BigInt) raises -> Decimal128:
     """An integer as a `Decimal128`, which holds up to 96 bits."""
     if value.bit_length() > 96:
-        raise Error("the integer is too large for a Decimal128")
+        raise OverflowError(
+            message="the integer is too large for a Decimal128",
+            function="bigint_to_decimal128()",
+        )
     return Decimal128.from_string(value.to_string())
 
 
@@ -443,7 +447,7 @@ def _decimal128_from_arguments(
         except:
             pass
         # As for `Decimal`: whitespace around the number is allowed.
-        return Decimal128.from_string(text_of(argument.strip()))
+        return Decimal128.from_string(_stripped(argument))
 
     raise Error(
         "Decimal128() argument must be a string, a number, or a decimal"
@@ -641,9 +645,8 @@ def decimal128_to_repr(py_self: PythonObject) raises -> PythonObject:
 
 def decimal128_to_int(py_self: PythonObject) raises -> PythonObject:
     """`int(x)`, truncated toward zero."""
-    return PythonObject(
-        Int(py_self.unchecked_downcast_value_ptr[Decimal128]()[])
-    )
+    var value = py_self.unchecked_downcast_value_ptr[Decimal128]()[]
+    return integer_of(BigDecimal(String(value)))
 
 
 def decimal128_to_float(py_self: PythonObject) raises -> PythonObject:
@@ -691,7 +694,7 @@ def _decimal128_unary[
     try:
         result = operation(value)
     except e:
-        raise Error(String(name, " is not defined for this value"))
+        return method_failed(e, String(name, " is not defined for this value"))
     return new_decimal128(state()[], result)
 
 
@@ -812,7 +815,7 @@ def decimal128_root(
     try:
         result = value.root(Int(py=degree))
     except e:
-        raise Error("the root is not defined for this value")
+        return method_failed(e, "the root is not defined for this value")
     return new_decimal128(state()[], result)
 
 
@@ -825,7 +828,7 @@ def decimal128_log(
     try:
         result = value.log(_operand128(base))
     except e:
-        raise Error("the logarithm is not defined for these values")
+        return method_failed(e, "the logarithm is not defined for these values")
     return new_decimal128(state()[], result)
 
 
@@ -950,8 +953,11 @@ def decimal128_quantize(
     var result: Decimal128
     try:
         result = value.quantize(target, cell.rounding)
-    except e:
-        raise Error("quantize result has too many digits for Decimal128")
+    except:
+        # `Decimal` and `decimal` call this InvalidOperation as well.
+        return raise_as["PyExc_ValueError"](
+            "quantize result has too many digits for Decimal128"
+        )
     return new_decimal128(cell, result)
 
 
@@ -1617,15 +1623,25 @@ def kind_and_message(error: Error) -> Tuple[String, String]:
             in_escape = False
     # The last traceback is the error itself, after any that caused it: a line
     # with the file, then `ValueError: message`.
-    var frames = text.split('Traceback (most recent call last):\n  File "')
-    if len(frames) < 2:
+    var tracebacks = text.split('Traceback (most recent call last):\n  File "')
+    var last = len(tracebacks) - 1
+    if last < 1:
         return (String(""), text^)
-    var last = String(frames[len(frames) - 1])
-    var lines = last.split("\n")
-    var shown = String("\n").join(lines[1:]).strip()
-    var parts = String(shown).split(": ", 1)
+    var described = _last_line_of_traceback(String(tracebacks[last]))
+    if described[0] == "ConversionError" and last > 1:
+        # It says only that a conversion failed. What caused it says why.
+        return _last_line_of_traceback(String(tracebacks[last - 1]))
+    return described^
+
+
+def _last_line_of_traceback(traceback: String) -> Tuple[String, String]:
+    """The name and the message from the text of one traceback."""
+    comptime CHAINED = "\n\nThe above exception was the direct cause"
+    var lines = String(traceback.split(CHAINED)[0]).split("\n")
+    var shown = String(String("\n").join(lines[1:]).strip())
+    var parts = shown.split(": ", 1)
     if len(parts) < 2:
-        return (String(""), String(shown))
+        return (String(""), shown^)
     return (String(parts[0]), String(parts[1]))
 
 
@@ -1696,12 +1712,18 @@ def reported[
         return failed(e)
 
 
-def function_failed(error: Error, message: StaticString) raises -> PyObjectPtr:
+def function_failed(error: Error, message: String) -> PyObjectPtr:
     """Fail with `message` as a `ValueError`, or with the error itself if the
     result is out of range."""
+    var exception = ExceptionType("PyExc_ValueError")
     if kind_and_message(error)[0] == "OverflowError":
-        return set_library_error(error, ExceptionType("PyExc_OverflowError"))
-    return _raise_value_error(message)
+        return set_library_error(error, exception)
+    return set_library_error(Error(message), exception)
+
+
+def method_failed(error: Error, message: String) -> PythonObject:
+    """`function_failed()` for a method that returns a `PythonObject`."""
+    return PythonObject(from_owned=function_failed(error, message))
 
 
 def division_failed(error: Error) -> PythonObject:
@@ -1748,6 +1770,16 @@ def text_of(object: PythonObject) raises -> String:
         cpython.PyErr_Clear()
         raise Error("the argument has characters that cannot be read")
     return String(borrowed.value())
+
+
+def _stripped(text: PythonObject) raises -> String:
+    """A `str` without the whitespace around it, whatever a subclass does."""
+    return text_of(Python.import_module("builtins").str.strip(text))
+
+
+def _shown_text(text: PythonObject) raises -> String:
+    """A `str` for a message, on one line and in quotation marks."""
+    return text_of(Python.import_module("builtins").repr(text))
 
 
 def integer_of(truncated: BigDecimal) raises -> PythonObject:
@@ -2017,10 +2049,12 @@ def bigdecimal_py_init(
         # `int()` and `float()` allow whitespace around the number, such as
         # the end of a line. Only text that did not parse pays for this.
         try:
-            self = BigDecimal(text_of(argument.strip()))
+            self = BigDecimal(_stripped(argument))
             return
         except:
-            raise Error(String("could not parse as a decimal: ", argument))
+            raise Error(
+                "could not parse as a decimal: " + _shown_text(argument)
+            )
     # Not a string. Whatever it is, its `__str__` may still be a number.
     cpython.PyErr_Clear()
 
@@ -2469,22 +2503,35 @@ def _modular_power(
         raise Error("pow() with three arguments needs a non-zero modulus")
     if base.is_zero() and exponent.is_zero():
         raise Error("zero to the power zero is undefined")
+    if base.is_zero():
+        return BigDecimal.zero()
+    if exponent.is_zero():
+        return BigDecimal.one() % modulus
     # An exponent written as `1E+1000000000` would never finish, and a modulus
     # like that would not fit in memory.
     if exponent.scale < -MAX_POWER_ZEROS or modulus.scale < -MAX_POWER_ZEROS:
         raise Error("pow() with three arguments has too large an argument")
-    var divisor = abs(modulus)
-    var power = BigInt.from_string(exponent.to_string(force_plain=True))
+    var divisor = BigInt.from_string(abs(modulus).to_string(force_plain=True))
+    # The zeros at the end of the exponent stay out of it: `b ** (e * 10)` is
+    # `(b ** e) ** 10`.
+    var zeros = max(0, -exponent.scale)
+    var digits = BigDecimal(
+        exponent.coefficient.copy(), max(0, exponent.scale), False
+    )
+    var power = BigInt.from_string(digits.to_string(force_plain=True))
     var result = BigInt.from_string(
-        (abs(base) % divisor).to_string(force_plain=True)
-    ).mod_pow(power, BigInt.from_string(divisor.to_string(force_plain=True)))
-    if base.is_negative() and power.words[0] & 1:
+        (abs(base) % abs(modulus)).to_string(force_plain=True)
+    ).mod_pow(power, divisor)
+    var ten = BigInt(10)
+    for _ in range(zeros):
+        result = result.mod_pow(ten, divisor)
+    if base.is_negative() and zeros == 0 and power.words[0] & 1:
         result = -result
     return BigDecimal(result.to_string())
 
 
-comptime MAX_POWER_ZEROS = 100_000
-"""The most zeros that `pow(a, b, m)` writes after the digits of `b` or `m`."""
+comptime MAX_POWER_ZEROS = 1_000_000
+"""The most zeros at the end of `b` or `m` in `pow(a, b, m)`."""
 
 
 def _power_to_context(
@@ -4076,10 +4123,7 @@ def method_gamma(
     """`gamma(context=None, rounding=None)`, to the context precision."""
     return _method_to_precision[
         _do_gamma,
-        (
-            "gamma() needs a value that is not zero or a negative integer, and"
-            " a result in range"
-        ),
+        "gamma() needs a value that is not zero or a negative integer",
     ](py_self, py_args, py_kwargs)
 
 
@@ -4119,7 +4163,7 @@ def method_erfc(
     """`erfc(context=None, rounding=None)`, to the context precision."""
     return _method_to_precision[
         _do_erfc,
-        "erfc() needs a finite value, and a result in range",
+        "erfc() is undefined for this value",
     ](py_self, py_args, py_kwargs)
 
 
@@ -4129,7 +4173,7 @@ def method_zeta(
     """`zeta(context=None, rounding=None)`, to the context precision."""
     return _method_to_precision[
         _do_zeta,
-        "zeta() needs a finite value other than one, and a result in range",
+        "zeta() needs a value other than one",
     ](py_self, py_args, py_kwargs)
 
 
@@ -4268,7 +4312,7 @@ def method_beta(
     return _method_pair_to_precision[
         _do_beta,
         "beta",
-        "beta() is undefined for this pair, or its result is out of range",
+        "beta() is undefined for this pair",
     ](py_self, py_args, py_kwargs)
 
 
