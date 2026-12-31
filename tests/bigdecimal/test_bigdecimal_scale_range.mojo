@@ -17,6 +17,7 @@ from std.testing import assert_equal, assert_raises, assert_true
 
 from decimo.bigdecimal.arithmetics import add, add_inplace, subtract
 from decimo.bigdecimal.bigdecimal import BDec
+from decimo.bigdecimal.spec import remainder_near
 from decimo.bigfloat.bigfloat import BigFloat
 from decimo.bigint.bigint import BigInt
 from decimo.rounding_mode import RoundingMode
@@ -495,6 +496,131 @@ def test_arctan2_of_exponents_far_apart() raises:
     var angle = BDec(5).arctan2(1, other=BDec("4265E+" + String(MAX_SCALE - 5)))
     assert_equal(String(angle.coefficient), "1")
     assert_equal(angle.scale, MAX_SCALE - 2)
+
+
+def test_a_result_with_too_many_digits_is_refused() raises:
+    """An exact result that no memory holds raises instead of aborting."""
+    var one = BDec(1)
+    var far = BDec("1E+1000000000000")
+    var near_zero = BDec("1E-1000000000000")
+    with assert_raises(contains="OverflowError"):
+        _ = far // one
+    with assert_raises(contains="OverflowError"):
+        _ = one // near_zero
+    with assert_raises(contains="OverflowError"):
+        _ = far.__divmod__(BDec(7))
+    with assert_raises(contains="OverflowError"):
+        _ = one.quantize(near_zero)
+    with assert_raises(contains="OverflowError"):
+        _ = one.round(1_000_000_000_000)
+    with assert_raises(contains="OverflowError"):
+        _ = far.add(one, precision=0)
+    with assert_raises(contains="OverflowError"):
+        _ = one.subtract(far, precision=0)
+    with assert_raises(contains="OverflowError"):
+        var total = far.copy()
+        add_inplace(total, one)
+    with assert_raises(contains="OverflowError"):
+        _ = far.fma(one, one)
+
+    # A length that fits is not refused.
+    var long = BDec("9E+200000")
+    assert_equal((long // BDec(7)).coefficient.number_of_digits(), 200001)
+    assert_equal(
+        long.add(one, precision=0).coefficient.number_of_digits(), 200001
+    )
+    assert_equal(one.round(200000).coefficient.number_of_digits(), 200001)
+
+    # The zeros are not needed here, so nothing is refused.
+    assert_equal(String(BDec(-1) // -far), "0")
+    assert_equal(String(BDec(0).round(1_000_000_000_000)), "0E-1000000000000")
+    assert_equal(
+        String(BDec(0).hypot(precision=3, other=-far)), "1.00E+1000000000000"
+    )
+    assert_equal(
+        String((-far).hypot(precision=3, other=BDec(0))), "1.00E+1000000000000"
+    )
+    assert_equal(
+        String(BDec("0E-1000000000000").hypot(precision=3, other=one)), "1.00"
+    )
+    assert_equal(
+        String(
+            BDec("0E-3").hypot(
+                precision=2, rounding_mode=.ROUND_UP, other=BDec("-1.21")
+            )
+        ),
+        "1.3",
+    )
+    assert_equal(String(one // far), "0")
+    assert_equal(String(BDec(-1) // far), "-0")
+    assert_equal(String(BDec(0).quantize(near_zero)), "0E-1000000000000")
+    assert_equal(String(BDec("0E+1000000000000").add(one, precision=0)), "1")
+    assert_equal(String(far.multiply(one)), "1E+1000000000000")
+
+
+def test_a_zero_argument_is_refused_for_what_it_is() raises:
+    """A zero with a tiny exponent is outside the domain, not too long."""
+    with assert_raises(contains="ValueError"):
+        _ = BDec("0E-1000000000000").ln()
+    with assert_raises(contains="at least one digit"):
+        _ = BDec(3).hypot(precision=0, other=BDec(0))
+
+
+def test_a_quotient_of_operands_with_the_same_leading_exponent() raises:
+    """Far-apart scales with equal magnitudes: the quotient is one digit."""
+    var nine = BDec("9E+2000")
+    var seven = BDec("7" + String("0") * 2000)
+    assert_equal(String(nine // seven), "1")
+    assert_equal(String(seven // nine), "0")
+    assert_equal(String(nine // BDec("9" + String("0") * 2000)), "1")
+    assert_equal(String(-nine // BDec("4" + String("0") * 2000)), "-2")
+
+
+def test_the_remainder_of_a_distant_dividend() raises:
+    """`%` does not write out the quotient, and agrees with the short way."""
+    # 10 ** 1000000000000 is 4 modulo 7: the powers of ten repeat every 6.
+    var far = BDec("1E+1000000000000")
+    assert_equal(String(far % BDec(7)), "4")
+    assert_equal(String(-far % BDec(7)), "-4")
+    assert_equal(String(far % BDec(-7)), "4")
+    assert_equal(String(far % BDec(5)), "0")
+    assert_equal(String(-far % BDec(5)), "0")
+    assert_equal(String(far % BDec("0.7")), "0.5")
+    assert_equal(String(BDec(1) % far), "1")
+    assert_equal(String(BDec("1E-1000000000000") % BDec(7)), "1E-1000000000000")
+
+    # A zero keeps its sign, near or far.
+    assert_equal(String(BDec("-0E+1000") % BDec(3)), "-0")
+    assert_equal(String(BDec("-0E+1002") % BDec(3)), "-0")
+
+    # Just above and below the length where the method changes.
+    var divisor = BDec("-98765432109876543210.123")
+    for zeros in range(990, 1010):
+        var x = BDec("-12345678901234567890123E+" + String(zeros))
+        var written = BDec(
+            "-12345678901234567890123" + String("0") * zeros + ".000"
+        )
+        assert_equal(String(x % divisor), String(written % divisor))
+        assert_equal(
+            String(remainder_near(x, divisor)),
+            String(remainder_near(written, divisor)),
+        )
+
+
+def test_the_nearest_remainder_goes_to_the_even_multiple() raises:
+    """A tie looks at whether the quotient is odd, however long it is."""
+    # x / y -> n, and x - y * n
+    for row in [
+        ("1", "2", "1"),
+        ("1", "-2", "1"),
+        ("3", "2", "-1"),
+        ("5", "2", "1"),
+        ("-1", "2", "-1"),
+        ("-3", "2", "1"),
+        ("3", "-2", "-1"),
+        ("7", "2", "-1"),
+    ]:
+        assert_equal(String(remainder_near(BDec(row[0]), BDec(row[1]))), row[2])
 
 
 def main() raises:

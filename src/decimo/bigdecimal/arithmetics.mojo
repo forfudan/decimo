@@ -29,6 +29,49 @@ from decimo.rounding_mode import RoundingMode
 from decimo.str import MAX_SCALE
 
 
+comptime MAX_ADDED_ZEROS = 100_000_000
+"""The most zeros an operation writes after the digits of its operands.
+
+`1E+1000000000000 // 1` has a trillion digits, which no memory holds. Without a
+limit the process ends instead of raising."""
+
+
+def check_added_zeros(count: Int, digits: Int, function: String) raises:
+    """Raises if a result needs far more zeros than its operands have digits.
+
+    Args:
+        count: The number of zeros to write.
+        digits: The number of digits in the operands. Operands that are that
+            long themselves are not refused.
+        function: The name of the calling function, for the error message.
+
+    Raises:
+        OverflowError: If `count` is above both `MAX_ADDED_ZEROS` and `digits`.
+    """
+    if count > MAX_ADDED_ZEROS and count > digits:
+        raise OverflowError(
+            message="The result has too many digits.",
+            function=function,
+        )
+
+
+def _check_exact_sum(x1: BigDecimal, x2: BigDecimal, function: String) raises:
+    """Raises if the exact sum of two numbers far apart is too long to write.
+
+    The operand with the smaller scale is filled with zeros, unless it is zero
+    itself.
+    """
+    var zeros = abs(x1.scale - x2.scale)
+    ref filled = x1.coefficient if x1.scale < x2.scale else x2.coefficient
+    if not filled.is_zero():
+        check_added_zeros(
+            zeros,
+            x1.coefficient.number_of_digits()
+            + x2.coefficient.number_of_digits(),
+            function,
+        )
+
+
 def checked_scale(scale: Int, function: String) raises -> Int:
     """Returns a result's scale, or raises if it is out of range.
 
@@ -117,6 +160,8 @@ def add(
       `decimal`.
 
     Raises:
+        OverflowError: If an exact result has far more digits than the
+            operands.
         Error: If an arithmetic error occurs during computation.
     """
     if precision > 0:
@@ -146,6 +191,8 @@ def add(
     var max_scale = max(x1.scale, x2.scale)
     var scale_factor1 = (max_scale - x1.scale) if x1.scale < max_scale else 0
     var scale_factor2 = (max_scale - x2.scale) if x2.scale < max_scale else 0
+    if scale_factor1 + scale_factor2 > MAX_ADDED_ZEROS:
+        _check_exact_sum(x1, x2, "add()")
 
     # Handle zero operands as special cases for efficiency
     if x1.coefficient.is_zero():
@@ -399,6 +446,8 @@ def subtract(
       `decimal`.
 
     Raises:
+        OverflowError: If an exact result has far more digits than the
+            operands.
         Error: If an arithmetic error occurs during computation.
     """
     if precision > 0:
@@ -454,6 +503,8 @@ def subtract(
     var max_scale = max(x1.scale, x2.scale)
     var scale_factor1 = (max_scale - x1.scale) if x1.scale < max_scale else 0
     var scale_factor2 = (max_scale - x2.scale) if x2.scale < max_scale else 0
+    if scale_factor1 + scale_factor2 > MAX_ADDED_ZEROS:
+        _check_exact_sum(x1, x2, "subtract()")
 
     # Handle zero operands as special cases for efficiency
     if x2.coefficient.is_zero():
@@ -645,6 +696,8 @@ def add_inplace_signed(
             the sign of a zero result.
 
     Raises:
+        OverflowError: If an exact result has far more digits than the
+            operands.
         Error: If an arithmetic error occurs during computation.
     """
     if precision > 0:
@@ -658,6 +711,8 @@ def add_inplace_signed(
     var max_scale = max(x1.scale, x2.scale)
     var scale_factor1 = (max_scale - x1.scale) if x1.scale < max_scale else 0
     var scale_factor2 = (max_scale - x2.scale) if x2.scale < max_scale else 0
+    if scale_factor1 + scale_factor2 > MAX_ADDED_ZEROS:
+        _check_exact_sum(x1, x2, "add_inplace_signed()")
 
     # Handle zero operands
     if x1.coefficient.is_zero():
@@ -1454,6 +1509,7 @@ def truncate_divide(x1: BigDecimal, x2: BigDecimal) raises -> BigDecimal:
 
     Raises:
         ZeroDivisionError: If division by zero is attempted.
+        OverflowError: If the quotient has far more digits than the operands.
 
     Notes:
         This function performs integer division that truncates toward zero.
@@ -1472,6 +1528,18 @@ def truncate_divide(x1: BigDecimal, x2: BigDecimal) raises -> BigDecimal:
 
     # Calculate adjusted scales to align decimal points
     var scale_diff = x1.scale - x2.scale
+
+    # Far apart, one operand would be filled with zeros. Look first whether the
+    # quotient is zero, or too long to write.
+    if abs(scale_diff) > 1000:
+        if x1.adjusted() < x2.adjusted():
+            return BigDecimal(BigUInt.zero(), 0, x1.sign != x2.sign)
+        check_added_zeros(
+            -scale_diff,
+            x1.coefficient.number_of_digits()
+            + x2.coefficient.number_of_digits(),
+            "truncate_divide()",
+        )
 
     # If scale_diff is positive, we need to scale up the dividend
     # If scale_diff is negative, we need to scale up the divisor
@@ -1508,6 +1576,31 @@ def truncate_modulo(
             message="Division by zero.",
             function="truncate_modulo()",
         )
+
+    # The quotient may have far too many digits to write, but the remainder has
+    # no more than the divisor: `10 ** zeros` is only needed modulo the divisor.
+    # For a divisor of about that length, one long division is faster.
+    var zeros = x2.scale - x1.scale
+    if (
+        zeros > 1000
+        and not x1.coefficient.is_zero()
+        and x1.adjusted() >= x2.adjusted()
+        and (
+            zeros > MAX_ADDED_ZEROS
+            or zeros // 4 > x2.coefficient.number_of_digits()
+        )
+    ):
+        ref modulus = x2.coefficient
+        var remainder = x1.coefficient % modulus
+        var power = BigUInt(10) % modulus
+        while zeros > 0:
+            if zeros & 1:
+                remainder = (remainder * power) % modulus
+            zeros >>= 1
+            if zeros > 0:
+                power = (power * power) % modulus
+        var sign = x1.sign and not remainder.is_zero()
+        return BigDecimal(remainder^, x2.scale, sign)
 
     return subtract(
         x1,

@@ -1105,10 +1105,14 @@ assert str(decimo.Decimal("0.5").beta(decimo.Decimal("0.5"))) == (
     "3.141592653589793238462643383"
 ), "beta(1/2, 1/2) is pi"
 # This last pair ended the process, because of a step on the way.
-for _pair in [(0, 1), (-2, 3), ("1E+2000000000000000000", "3000000000000.5")]:
+for _pair, _kind in [
+    ((0, 1), ValueError),
+    ((-2, 3), ValueError),
+    (("1E+2000000000000000000", "3000000000000.5"), OverflowError),
+]:
     try:
         decimo.Decimal(_pair[0]).beta(decimo.Decimal(_pair[1]))
-    except ValueError:
+    except _kind:
         pass
     else:
         raise AssertionError("beta should raise here")
@@ -1188,7 +1192,8 @@ assert "erfc(self, /, context=None, rounding=None)" in pydoc.render_doc(
 )
 print("[PASS] docstrings and signatures can be read")
 
-# Outside the domain is a ValueError, as it is for sqrt, ln and log10.
+# Outside the domain is a ValueError, as it is for sqrt, ln and log10. A result
+# out of range is an OverflowError.
 for _text, _name in [
     ("2", "arcsin"),
     ("-2", "arccos"),
@@ -1201,10 +1206,16 @@ for _text, _name in [
     ("-1", "digamma"),
     ("1e10", "erfc"),
     ("1", "zeta"),
+    ("0", "ln"),
+    ("0E-1000000000000", "ln"),
+    ("0E-1000000000000", "log10"),
 ]:
+    _kind = ValueError
+    if (_text, _name) in (("1e18", "gamma"), ("1e10", "erfc")):
+        _kind = OverflowError
     try:
         getattr(decimo.Decimal(_text), _name)()
-    except ValueError:
+    except _kind:
         pass
     else:
         raise AssertionError(f"{_name}({_text}) should raise")
@@ -1476,6 +1487,133 @@ for _function in (operator.floordiv, operator.mod, divmod):
             continue
         raise AssertionError("division by zero should raise")
 print("[PASS] Decimal128 with long integers and zero divisors")
+
+# Whitespace around a number, such as the end of a line, is allowed.
+for _text in ("1.5\n", "\t-2e3\r\n", " 7 ", "\u00a01.5"):
+    assert str(decimo.Decimal(_text)) == str(decimal.Decimal(_text)), repr(_text)
+    assert D128(_text) == D128(str(decimal.Decimal(_text))), repr(_text)
+for _text in ("", " ", "\n", "x\n", "1.5\nx"):
+    for _type in (decimo.Decimal, D128):
+        try:
+            _type(_text)
+        except ValueError:
+            continue
+        raise AssertionError(f"{_type} should refuse {_text!r}")
+print("[PASS] whitespace around a number")
+
+# pow() with three arguments has the sign that `%` gives the power.
+for _a in range(-6, 7):
+    for _b in range(0, 5):
+        for _m in (-7, -4, -1, 1, 2, 5, 12):
+            if _a == 0 and _b == 0:
+                continue
+            _ours = pow(decimo.Decimal(_a), _b, _m)
+            assert _ours == decimo.Decimal(_a) ** _b % _m, (_a, _b, _m)
+            assert int(_ours) == int(pow(decimal.Decimal(_a), _b, _m))
+assert pow(decimo.Decimal(3), decimo.Decimal("-0"), 7) == 1
+assert pow(decimo.Decimal("3E+1000000000000"), 3, 7) == 6
+assert pow(decimo.Decimal(3), decimo.Decimal("1E+100001"), 7) == 4
+assert pow(decimo.Decimal(-3), decimo.Decimal("12E+3"), 101) == pow(3, 12000, 101)
+assert pow(decimo.Decimal(3), 2, decimo.Decimal("1E+100001")) == 9
+assert pow(decimo.Decimal(3), decimo.Decimal("0E+1000000000000"), 7) == 1
+assert pow(decimo.Decimal(3), decimo.Decimal("0E-1000000000000"), 1) == 0
+assert pow(decimo.Decimal("0E-1000000000000"), 2, 7) == 0
+print("[PASS] pow() with three arguments")
+
+# An error is one line without a traceback, and of the right kind.
+_far = decimo.Decimal("1E+1000000000000")
+_edge = decimo.Decimal("1E+2305843009213693950")
+_one = decimo.Decimal(1)
+for _call, _kind in (
+    (lambda: _far // 1, OverflowError),
+    (lambda: divmod(_far, 7), OverflowError),
+    (lambda: _one // decimo.Decimal("1E-1000000000000"), OverflowError),
+    (lambda: _one.quantize(decimo.Decimal("1E-1000000000000")), ValueError),
+    (lambda: round(_one, 10**12), ValueError),
+    (lambda: _edge / decimo.Decimal("1E-2305843009213693950"), OverflowError),
+    (lambda: _edge * _edge, OverflowError),
+    (lambda: _edge.fma(_edge, 1), OverflowError),
+    (lambda: int(_edge), OverflowError),
+    (lambda: _one / 0, ZeroDivisionError),
+    (lambda: _far // 0, ZeroDivisionError),
+    (lambda: _one % 0, ZeroDivisionError),
+    (lambda: decimo.Decimal(0) ** -1, ZeroDivisionError),
+    (lambda: decimo.Decimal(-2) ** decimo.Decimal("0.5"), ValueError),
+    (lambda: pow(decimo.Decimal(3), -1, 5), ValueError),
+    (lambda: pow(decimo.Decimal(0), 0, 5), ValueError),
+    (lambda: pow(decimo.Decimal(3), _far, 7), ValueError),
+    (lambda: pow(decimo.Decimal(3), 2, _far), ValueError),
+    (lambda: decimo.Decimal(float("nan")), ValueError),
+    (lambda: decimo.Decimal(float("inf")), ValueError),
+    (lambda: D128(float("nan")), ValueError),
+    (lambda: D128("x"), ValueError),
+    (lambda: decimo.Decimal((0, (1,), 2**62)), ValueError),
+    (lambda: decimo.Decimal((0, (1,), -(2**62))), ValueError),
+    (lambda: decimo.Decimal("1.5\\nx"), ValueError),
+    (lambda: D128("7e28").quantize(D128("0.01")), ValueError),
+    (lambda: _far.exp(), OverflowError),
+    (lambda: _far.cosh(), OverflowError),
+    (lambda: _edge.scaleb(2305843009213693950), OverflowError),
+    (lambda: D128("7e28") * 100, OverflowError),
+    (lambda: D128("7e28") // D128("0.5"), OverflowError),
+    (lambda: divmod(D128("7e28"), D128("0.5")), OverflowError),
+    (lambda: D128(2) ** 1000, OverflowError),
+    (lambda: D128("7e28").fma(D128("7e28"), D128(0)), OverflowError),
+    (lambda: D128(5).max("abc"), ValueError),
+    (lambda: D128(5).max(10**40), OverflowError),
+    (lambda: D128(2) ** D128("7e28"), OverflowError),
+    (lambda: D128(100).exp(), OverflowError),
+    (lambda: D128(0) ** -3, ZeroDivisionError),
+    (lambda: D128(0).ln(), ValueError),
+    (lambda: D128(-1).sqrt(), ValueError),
+    (lambda: D128(0).cot(), ValueError),
+    (lambda: D128(2).root(0), ValueError),
+    (lambda: D128(2).log(1), ValueError),
+    (lambda: D128(1) / 0, ZeroDivisionError),
+):
+    try:
+        _call()
+    except _kind as _error:
+        _shown = str(_error)
+        assert _shown and "\n" not in _shown and "\x1b" not in _shown, _shown
+        assert not _shown.startswith(("ValueError", "OverflowError")), _shown
+        continue
+    raise AssertionError(f"expected {_kind.__name__}")
+for _divide in (operator.truediv, operator.floordiv, operator.mod, divmod):
+    try:
+        _divide(_one, 0)
+    except ZeroDivisionError as _error:
+        assert str(_error) == "division by zero"
+try:
+    D128(decimo.Decimal("1E+40"))
+except ValueError as _error:
+    assert "Exponent is too large" in str(_error)
+
+
+class _Odd(str):
+    def strip(self, *_):
+        return "42"
+
+
+try:
+    decimo.Decimal(_Odd("abc"))
+except ValueError:
+    pass
+else:
+    raise AssertionError("the text is not a number")
+print("[PASS] errors are one line and of the right kind")
+
+# An int of any size comes out of a Decimal128.
+assert int(D128("7e28")) == round(D128("7e28")) == 7 * 10**28
+assert int(D128("-1.9")) == -1 and int(D128("-0.5")) == 0
+
+# Numbers far apart: the digits between them are never written out.
+assert str(_far % 7) == "4"
+assert str(_far.remainder_near(7)) == "-3"
+assert str(_far.fma(1, 1)) == "1.000000000000000000000000000E+1000000000000"
+assert str(_one // _far) == "0"
+assert str(decimo.Decimal(0).quantize(1 / _far)) == "0E-1000000000000"
+print("[PASS] numbers with far-apart exponents")
 
 # Every public method has a docstring, and its examples are true.
 _parser, _runner = doctest.DocTestParser(), doctest.DocTestRunner()

@@ -472,9 +472,7 @@ def remainder_near(x: BigDecimal, y: BigDecimal) raises -> BigDecimal:
             message="Division by zero.",
             function="remainder_near()",
         )
-    var pair = x.__divmod__(y)
-    ref quotient = pair[0]
-    ref remainder = pair[1]
+    var remainder = x % y
     if remainder.coefficient.is_zero():
         # A remainder of zero keeps the sign of the dividend, as in
         # `decimal`: `-1` divided exactly leaves `-0`.
@@ -492,7 +490,10 @@ def remainder_near(x: BigDecimal, y: BigDecimal) raises -> BigDecimal:
     if order > 0:
         step = True
     elif order == 0:
-        step = quotient.is_odd()
+        # The quotient is odd when `y` still fits into what is left after
+        # taking out pairs of `y`. It may be too long to write out itself.
+        var rest = abs(x) % abs(y).multiply(BigDecimal(2), precision=0)
+        step = bigdecimal_comparison.compare(rest, abs(y)) >= 0
     else:
         step = False
     if not step:

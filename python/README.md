@@ -207,21 +207,24 @@ decimo refuses these rather than answering differently:
 - **`//`, `%`, `divmod()` and `remainder_near` with a long quotient.**
   `decimal` raises `InvalidOperation` when the integer quotient has more
   digits than the precision; decimo answers. The remainder is rounded to the
-  context, as in `decimal`.
+  context, as in `decimal`. A quotient that needs more than 100 million added
+  zeros, such as `Decimal("1E+1000000000000") // 1`, raises `OverflowError`.
 - **`Emin` only reaches four methods.** Exponents are unbounded, so `Emin`
   changes nothing except what `next_plus(0)`, `next_minus(0)`,
   `is_subnormal()` and `number_class()` say, where `decimal`'s answers need
   a smallest exponent.
 - **Signals and traps.** `Context.flags` and `Context.traps` exist and stay
   empty. `Inexact`, `Rounded` and the rest are importable but never raised.
-- **`Emin` / `Emax`.** Exponents are unbounded, so nothing ever underflows to
-  zero or overflows to infinity. A loop that waits for a term to become
+- **`Emin` / `Emax`.** Exponents reach about 2.3E+18 either way, so nothing
+  underflows to zero or overflows to infinity. A result past that raises
+  `OverflowError`. A loop that waits for a term to become
   exactly zero will not stop; wait for the sum to stop changing instead.
 - **One context per process, not per thread.**
 
 `DivisionByZero` and `InvalidOperation` are aliases for `ZeroDivisionError`
 and `ValueError`, which is what decimo actually raises, so `except` clauses
-written against `decimal` still catch.
+written against `decimal` still catch. A result out of range is Python's own
+`OverflowError`, not `decimal.Overflow`.
 
 ## Installing
 

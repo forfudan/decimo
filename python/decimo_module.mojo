@@ -67,7 +67,9 @@ from decimo.bigint.bigint import BigInt
 from decimo.biguint.biguint import BigUInt
 from decimo.decimal128.decimal128 import Decimal128
 import decimo.decimal128.trigonometric as decimal128_trigonometric
+from decimo.errors import OverflowError
 import decimo.ieee754 as ieee754
+from decimo.str import MAX_SCALE
 
 
 # ===----------------------------------------------------------------------=== #
@@ -378,7 +380,10 @@ def constructor_argument(
 def bigint_to_decimal128(value: BigInt) raises -> Decimal128:
     """An integer as a `Decimal128`, which holds up to 96 bits."""
     if value.bit_length() > 96:
-        raise Error("the integer is too large for a Decimal128")
+        raise OverflowError(
+            message="the integer is too large for a Decimal128",
+            function="bigint_to_decimal128()",
+        )
     return Decimal128.from_string(value.to_string())
 
 
@@ -395,10 +400,20 @@ def decimal128_py_init(
         Decimal128(Decimal("3.14"))
         Decimal128()            # zero
     """
+    try:
+        self = _decimal128_from_arguments(args, kwargs)
+    except e:
+        var described = kind_and_message(e)
+        raise Error(described[1])
+
+
+def _decimal128_from_arguments(
+    args: PythonObject, kwargs: PythonObject
+) raises -> Decimal128:
+    """The value that `decimal128_py_init()` stores."""
     var given = constructor_argument(args, kwargs, "Decimal128")
     if not given:
-        self = Decimal128.ZERO()
-        return
+        return Decimal128.ZERO()
 
     ref cpython = Python().cpython()
     var argument = given.take()
@@ -406,36 +421,33 @@ def decimal128_py_init(
     if cpython.PyLong_Check(argument._obj_ptr):
         var value = cpython.PyLong_AsSsize_t(argument._obj_ptr)
         if value != -1:
-            self = Decimal128.from_int(Int(value))
-            return
+            return Decimal128.from_int(Int(value))
         if not cpython.PyErr_Occurred():
-            self = Decimal128.from_int(-1)
-            return
+            return Decimal128.from_int(-1)
         cpython.PyErr_Clear()
-        self = bigint_to_decimal128(int_to_bigint(argument._obj_ptr))
-        return
+        return bigint_to_decimal128(int_to_bigint(argument._obj_ptr))
 
     if cpython.PyFloat_Check(argument._obj_ptr):
-        self = Decimal128.from_float(
+        return Decimal128.from_float(
             Float64(cpython.PyFloat_AsDouble(argument._obj_ptr))
         )
-        return
 
     ref cell = state()[]
     if cpython.Py_TYPE(argument._obj_ptr) == decimal128_type_ptr(cell):
-        self = _value128_of(argument._obj_ptr)[]
-        return
+        return _value128_of(argument._obj_ptr)[]
     if cpython.Py_TYPE(argument._obj_ptr) == decimal_type_ptr(cell):
-        self = Decimal128(String(_value_of(argument._obj_ptr)[]))
-        return
+        return Decimal128(String(_value_of(argument._obj_ptr)[]))
     if is_bigint(argument._obj_ptr):
-        self = bigint_to_decimal128(bigint_of(argument._obj_ptr)[])
-        return
+        return bigint_to_decimal128(bigint_of(argument._obj_ptr)[])
 
     var borrowed = cpython.PyUnicode_AsUTF8AndSize(argument._obj_ptr)
     if borrowed:
-        self = Decimal128.from_string(borrowed.value())
-        return
+        try:
+            return Decimal128.from_string(borrowed.value())
+        except:
+            pass
+        # As for `Decimal`: whitespace around the number is allowed.
+        return Decimal128.from_string(_stripped(argument))
 
     raise Error(
         "Decimal128() argument must be a string, a number, or a decimal"
@@ -509,12 +521,9 @@ def _binary_slot_128[
 
         return new_decimal128(cell, result).steal_data()
     except e:
-        comptime if is_division:
-            return raise_python_exception(
-                Error("division by zero"),
-                ExceptionType("PyExc_ZeroDivisionError"),
-            )
-        return raise_python_exception(e, ExceptionType("PyExc_OverflowError"))
+        return set_library_error(
+            e, ExceptionType("PyExc_OverflowError"), is_division
+        )
 
 
 def _do_add_128(x: Decimal128, y: Decimal128) raises -> Decimal128:
@@ -613,7 +622,7 @@ def slot128_richcompare(
 
         return PythonObject(answer).steal_data()
     except e:
-        return raise_python_exception(e)
+        return set_library_error(e, ExceptionType("PyExc_Exception"))
 
 
 def decimal128_to_string(py_self: PythonObject) raises -> PythonObject:
@@ -636,9 +645,8 @@ def decimal128_to_repr(py_self: PythonObject) raises -> PythonObject:
 
 def decimal128_to_int(py_self: PythonObject) raises -> PythonObject:
     """`int(x)`, truncated toward zero."""
-    return PythonObject(
-        Int(py_self.unchecked_downcast_value_ptr[Decimal128]()[])
-    )
+    var value = py_self.unchecked_downcast_value_ptr[Decimal128]()[]
+    return integer_of(BigDecimal(String(value)))
 
 
 def decimal128_to_float(py_self: PythonObject) raises -> PythonObject:
@@ -686,7 +694,7 @@ def _decimal128_unary[
     try:
         result = operation(value)
     except e:
-        raise Error(String(name, " is not defined for this value"))
+        return method_failed(e, String(name, " is not defined for this value"))
     return new_decimal128(state()[], result)
 
 
@@ -807,7 +815,7 @@ def decimal128_root(
     try:
         result = value.root(Int(py=degree))
     except e:
-        raise Error("the root is not defined for this value")
+        return method_failed(e, "the root is not defined for this value")
     return new_decimal128(state()[], result)
 
 
@@ -820,7 +828,7 @@ def decimal128_log(
     try:
         result = value.log(_operand128(base))
     except e:
-        raise Error("the logarithm is not defined for these values")
+        return method_failed(e, "the logarithm is not defined for these values")
     return new_decimal128(state()[], result)
 
 
@@ -945,8 +953,11 @@ def decimal128_quantize(
     var result: Decimal128
     try:
         result = value.quantize(target, cell.rounding)
-    except e:
-        raise Error("quantize result has too many digits for Decimal128")
+    except:
+        # `Decimal` and `decimal` call this InvalidOperation as well.
+        return raise_as["PyExc_ValueError"](
+            "quantize result has too many digits for Decimal128"
+        )
     return new_decimal128(cell, result)
 
 
@@ -1488,7 +1499,7 @@ def PyInit__decimo() abi("C") -> PythonObject:
             )
             .def_method[decimal128_to_repr]("__repr__")
             .def_method[decimal128_to_repr]("to_repr", docs.DECIMAL128_TO_REPR)
-            .def_method[decimal128_to_int]("__int__")
+            .def_method[reported[decimal128_to_int]]("__int__")
             .def_method[decimal128_to_float]("__float__")
             .def_method[decimal128_bool]("__bool__")
             .def_method[decimal128_neg]("__neg__")
@@ -1501,34 +1512,36 @@ def PyInit__decimo() abi("C") -> PythonObject:
             .def_method[decimal128_sin]("sin", docs.DECIMAL128_SIN)
             .def_method[decimal128_cos]("cos", docs.DECIMAL128_COS)
             .def_method[decimal128_tan]("tan", docs.DECIMAL128_TAN)
-            .def_method[decimal128_quantize](
+            .def_method[reported[decimal128_quantize]](
                 "quantize", docs.DECIMAL128_QUANTIZE
             )
-            .def_method[decimal128_floordiv]("__floordiv__")
-            .def_method[decimal128_rfloordiv]("__rfloordiv__")
-            .def_method[decimal128_mod]("__mod__")
-            .def_method[decimal128_rmod]("__rmod__")
-            .def_method[decimal128_divmod]("__divmod__")
-            .def_method[decimal128_power]("__pow__")
-            .def_method[decimal128_round]("_round")
+            .def_method[reported[decimal128_floordiv]]("__floordiv__")
+            .def_method[reported[decimal128_rfloordiv]]("__rfloordiv__")
+            .def_method[reported[decimal128_mod]]("__mod__")
+            .def_method[reported[decimal128_rmod]]("__rmod__")
+            .def_method[reported[decimal128_divmod]]("__divmod__")
+            .def_method[reported[decimal128_power]]("__pow__")
+            .def_method[reported[decimal128_round]]("_round")
             .def_method[decimal128_to_ieee754_hex]("_to_ieee754_hex")
-            .def_method[decimal128_from_ieee754_hex]("_from_ieee754_hex")
-            .def_method[decimal128_to_decimal](
+            .def_method[reported[decimal128_from_ieee754_hex]](
+                "_from_ieee754_hex"
+            )
+            .def_method[reported[decimal128_to_decimal]](
                 "to_decimal", docs.DECIMAL128_TO_DECIMAL
             )
             .def_method[decimal128_cot]("cot", docs.DECIMAL128_COT)
             .def_method[decimal128_sec]("sec", docs.DECIMAL128_SEC)
             .def_method[decimal128_csc]("csc", docs.DECIMAL128_CSC)
             .def_method[decimal128_cbrt]("cbrt", docs.DECIMAL128_CBRT)
-            .def_method[decimal128_normalize](
+            .def_method[reported[decimal128_normalize]](
                 "normalize", docs.DECIMAL128_NORMALIZE
             )
             .def_method[decimal128_root]("root", docs.DECIMAL128_ROOT)
             .def_method[decimal128_log]("log", docs.DECIMAL128_LOG)
-            .def_method[decimal128_fma]("fma", docs.DECIMAL128_FMA)
-            .def_method[decimal128_max]("max", docs.DECIMAL128_MAX)
-            .def_method[decimal128_min]("min", docs.DECIMAL128_MIN)
-            .def_method[decimal128_same_quantum](
+            .def_method[reported[decimal128_fma]]("fma", docs.DECIMAL128_FMA)
+            .def_method[reported[decimal128_max]]("max", docs.DECIMAL128_MAX)
+            .def_method[reported[decimal128_min]]("min", docs.DECIMAL128_MIN)
+            .def_method[reported[decimal128_same_quantum]](
                 "same_quantum", docs.DECIMAL128_SAME_QUANTUM
             )
             .def_method[decimal128_adjusted](
@@ -1541,8 +1554,8 @@ def PyInit__decimo() abi("C") -> PythonObject:
             .def_method[decimal128_is_integer](
                 "is_integer", docs.DECIMAL128_IS_INTEGER
             )
-            .def_method[decimal128_rdivmod]("__rdivmod__")
-            .def_method[decimal128_rpower]("__rpow__")
+            .def_method[reported[decimal128_rdivmod]]("__rdivmod__")
+            .def_method[reported[decimal128_rpower]]("__rpow__")
         )
 
         # --- the integer type ---------------------------------------
@@ -1591,6 +1604,137 @@ def raise_as[
     return PythonObject(from_owned=PyObjectPtr())
 
 
+def kind_and_message(error: Error) -> Tuple[String, String]:
+    """The name and the message of an error of the library.
+
+    The text of such an error is a traceback with terminal colours, which says
+    nothing to a Python caller. An error of any other sort has no name, and its
+    text is the message.
+    """
+    var coloured = String(error)
+    var text = String(capacity_bytes=coloured.byte_length())
+    var in_escape = False
+    for character in coloured.codepoint_slices():
+        if character == "\x1b":
+            in_escape = True
+        elif not in_escape:
+            text += character
+        elif character == "m":
+            in_escape = False
+    # The last traceback is the error itself, after any that caused it: a line
+    # with the file, then `ValueError: message`.
+    var tracebacks = text.split('Traceback (most recent call last):\n  File "')
+    var last = len(tracebacks) - 1
+    if last < 1:
+        return (String(""), text^)
+    var described = _last_line_of_traceback(String(tracebacks[last]))
+    if described[0] == "ConversionError" and last > 1:
+        # It says only that a conversion failed. What caused it says why.
+        return _last_line_of_traceback(String(tracebacks[last - 1]))
+    return described^
+
+
+def _last_line_of_traceback(traceback: String) -> Tuple[String, String]:
+    """The name and the message from the text of one traceback."""
+    comptime CHAINED = "\n\nThe above exception was the direct cause"
+    var lines = String(traceback.split(CHAINED)[0]).split("\n")
+    var shown = String(String("\n").join(lines[1:]).strip())
+    var parts = shown.split(": ", 1)
+    if len(parts) < 2:
+        return (String(""), shown^)
+    return (String(parts[0]), String(parts[1]))
+
+
+def set_library_error(
+    error: Error, otherwise: ExceptionType, is_division: Bool = False
+) -> PyObjectPtr:
+    """Fail with the Python exception that fits an error of the library.
+
+    Args:
+        error: What the library raised.
+        otherwise: The exception for an error without a kind of its own.
+        is_division: Whether to say "division by zero", as Python does.
+
+    Returns:
+        A null pointer, which is what a failing C function returns.
+    """
+    var kind, message = kind_and_message(error)
+    var exception = otherwise
+    if kind == "ZeroDivisionError":
+        exception = ExceptionType("PyExc_ZeroDivisionError")
+        if is_division:
+            message = "division by zero"
+    elif kind == "OverflowError":
+        exception = ExceptionType("PyExc_OverflowError")
+    elif kind == "ValueError" or kind == "ConversionError":
+        exception = ExceptionType("PyExc_ValueError")
+    return raise_python_exception(Error(message), exception)
+
+
+def failed(error: Error) -> PythonObject:
+    """What a method returns when the library raises, if no kind fits."""
+    return PythonObject(
+        from_owned=set_library_error(error, ExceptionType("PyExc_Exception"))
+    )
+
+
+def reported[
+    method: def(PythonObject) thin raises -> PythonObject
+](py_self: PythonObject) raises -> PythonObject:
+    """`method`, with its errors turned into Python's."""
+    try:
+        return method(py_self)
+    except e:
+        return failed(e)
+
+
+def reported[
+    method: def(PythonObject, PythonObject) thin raises -> PythonObject
+](py_self: PythonObject, other: PythonObject) raises -> PythonObject:
+    """`method`, with its errors turned into Python's."""
+    try:
+        return method(py_self, other)
+    except e:
+        return failed(e)
+
+
+def reported[
+    method: def(
+        PythonObject, PythonObject, PythonObject
+    ) thin raises -> PythonObject
+](
+    py_self: PythonObject, other: PythonObject, third: PythonObject
+) raises -> PythonObject:
+    """`method`, with its errors turned into Python's."""
+    try:
+        return method(py_self, other, third)
+    except e:
+        return failed(e)
+
+
+def function_failed(error: Error, message: String) -> PyObjectPtr:
+    """Fail with `message` as a `ValueError`, or with the error itself if the
+    result is out of range."""
+    var exception = ExceptionType("PyExc_ValueError")
+    if kind_and_message(error)[0] == "OverflowError":
+        return set_library_error(error, exception)
+    return set_library_error(Error(message), exception)
+
+
+def method_failed(error: Error, message: String) -> PythonObject:
+    """`function_failed()` for a method that returns a `PythonObject`."""
+    return PythonObject(from_owned=function_failed(error, message))
+
+
+def division_failed(error: Error) -> PythonObject:
+    """What `//`, `%` and `divmod()` return when the library raises."""
+    return PythonObject(
+        from_owned=set_library_error(
+            error, ExceptionType("PyExc_ValueError"), is_division=True
+        )
+    )
+
+
 def not_implemented() raises -> PythonObject:
     """Python's `NotImplemented`, so an unsupported operand reads as a normal
     `TypeError` from the operator rather than a parse error from deep inside
@@ -1628,13 +1772,28 @@ def text_of(object: PythonObject) raises -> String:
     return String(borrowed.value())
 
 
+def _stripped(text: PythonObject) raises -> String:
+    """A `str` without the whitespace around it, whatever a subclass does."""
+    return text_of(Python.import_module("builtins").str.strip(text))
+
+
+def _shown_text(text: PythonObject) raises -> String:
+    """A `str` for a message, on one line and in quotation marks."""
+    return text_of(Python.import_module("builtins").repr(text))
+
+
 def integer_of(truncated: BigDecimal) raises -> PythonObject:
     """The Python `int` of a decimal without a fraction, of any size."""
     var value = BigInt.from_biguint(truncated.coefficient)
     if value.is_zero():
         return bigint_to_int(value)
     if truncated.scale < 0:
-        value *= BigInt(10).power(-truncated.scale)
+        try:
+            value *= BigInt(10).power(-truncated.scale)
+        except:
+            return raise_as["PyExc_OverflowError"](
+                "the number is too large for an int"
+            )
     elif truncated.scale > 0:
         value = value // BigInt(10).power(truncated.scale)
     if truncated.sign:
@@ -1808,8 +1967,11 @@ def _from_components(components: PythonObject) raises -> BigDecimal:
     if text == "":
         text = "0"
 
+    var places = Int(py=exponent)
+    if places < -MAX_SCALE or places > MAX_SCALE:
+        raise Error("the exponent of a decimal is out of range")
     var result = BigDecimal(
-        BigUInt.from_string(text), -Int(py=exponent), Int(py=components[0]) != 0
+        BigUInt.from_string(text), -places, Int(py=components[0]) != 0
     )
     return result^
 
@@ -1853,15 +2015,13 @@ def bigdecimal_py_init(
         self = BigDecimal(int_to_bigint(argument._obj_ptr))
         return
 
-    if cpython.PyFloat_CheckExact(argument._obj_ptr):
-        self = BigDecimal.from_float_scalar(
-            Float64(cpython.PyFloat_AsDouble(argument._obj_ptr))
-        )
-        return
-
     if cpython.PyFloat_Check(argument._obj_ptr):
-        self = from_python_float(argument)
-        return
+        try:
+            self = from_python_float(argument)
+            return
+        except e:
+            var described = kind_and_message(e)
+            raise Error(described[1])
 
     # `Decimal(x)` where `x` is already one. Through the text and back it cost
     # 348 ns against `decimal`'s 41; the value is right there to copy. The
@@ -1885,7 +2045,16 @@ def bigdecimal_py_init(
             self = BigDecimal(borrowed.value())
             return
         except:
-            raise Error(String("could not parse as a decimal: ", argument))
+            pass
+        # `int()` and `float()` allow whitespace around the number, such as
+        # the end of a line. Only text that did not parse pays for this.
+        try:
+            self = BigDecimal(_stripped(argument))
+            return
+        except:
+            raise Error(
+                "could not parse as a decimal: " + _shown_text(argument)
+            )
     # Not a string. Whatever it is, its `__str__` may still be a number.
     cpython.PyErr_Clear()
 
@@ -2095,8 +2264,8 @@ def bigdecimal_div(
             result = self_ptr[].true_divide(
                 other.unchecked_downcast_value_ptr[BigDecimal]()[], digits
             )
-        except:
-            return raise_as["PyExc_ZeroDivisionError"]("division by zero")
+        except e:
+            return division_failed(e)
     else:
         var converted: BigDecimal
         try:
@@ -2105,8 +2274,8 @@ def bigdecimal_div(
             return not_implemented()
         try:
             result = self_ptr[].true_divide(converted, digits)
-        except:
-            return raise_as["PyExc_ZeroDivisionError"]("division by zero")
+        except e:
+            return division_failed(e)
     return new_decimal(cell, result^)
 
 
@@ -2123,8 +2292,8 @@ def bigdecimal_rdiv(
     var result: BigDecimal
     try:
         result = converted.true_divide(self_ptr[], precision())
-    except:
-        return raise_as["PyExc_ZeroDivisionError"]("division by zero")
+    except e:
+        return division_failed(e)
     return new_decimal(state()[], result^)
 
 
@@ -2144,8 +2313,8 @@ def bigdecimal_floordiv(
     var result: BigDecimal
     try:
         result = self_ptr[] // converted
-    except:
-        return raise_as["PyExc_ZeroDivisionError"]("division by zero")
+    except e:
+        return division_failed(e)
     return new_decimal(state()[], result^)
 
 
@@ -2162,8 +2331,8 @@ def bigdecimal_rfloordiv(
     var result: BigDecimal
     try:
         result = converted // self_ptr[]
-    except:
-        return raise_as["PyExc_ZeroDivisionError"]("division by zero")
+    except e:
+        return division_failed(e)
     return new_decimal(state()[], result^)
 
 
@@ -2183,8 +2352,8 @@ def bigdecimal_mod(
     var result: BigDecimal
     try:
         result = round_to_context(self_ptr[] % converted)
-    except:
-        return raise_as["PyExc_ZeroDivisionError"]("division by zero")
+    except e:
+        return division_failed(e)
     return new_decimal(state()[], result^)
 
 
@@ -2201,8 +2370,8 @@ def bigdecimal_rmod(
     var result: BigDecimal
     try:
         result = round_to_context(converted % self_ptr[])
-    except:
-        return raise_as["PyExc_ZeroDivisionError"]("division by zero")
+    except e:
+        return division_failed(e)
     return new_decimal(state()[], result^)
 
 
@@ -2222,8 +2391,8 @@ def bigdecimal_divmod(
     var pair: Tuple[BigDecimal, BigDecimal]
     try:
         pair = self_ptr[].__divmod__(converted)
-    except:
-        return raise_as["PyExc_ZeroDivisionError"]("division by zero")
+    except e:
+        return division_failed(e)
     ref cell = state()[]
     return Python.tuple(
         new_decimal(cell, pair[0].copy()),
@@ -2244,8 +2413,8 @@ def bigdecimal_rdivmod(
     var pair: Tuple[BigDecimal, BigDecimal]
     try:
         pair = converted.__divmod__(self_ptr[])
-    except:
-        return raise_as["PyExc_ZeroDivisionError"]("division by zero")
+    except e:
+        return division_failed(e)
     ref cell = state()[]
     return Python.tuple(
         new_decimal(cell, pair[0].copy()),
@@ -2313,14 +2482,14 @@ def _modular_power(
         modulus: The modulus. It must be a whole number, and not zero.
 
     Returns:
-        `base ** exponent` reduced modulo `modulus`, computed by repeated
-        squaring rather than by raising the base first, so the exponent may
-        be as large as it likes.
+        `base ** exponent % modulus`, computed by repeated squaring rather than
+        by raising the base first. As with `%`, the result has the sign of the
+        power, and the sign of the modulus does not matter.
 
     Raises:
         Error: If any of the three is not a whole number, if the exponent is
-            negative, or if the modulus is zero. `decimal` refuses all of
-            those too.
+            negative or has too many digits, if the modulus is zero, or for
+            zero to the power zero. `decimal` refuses all of those too.
     """
     if (
         not base.is_integer()
@@ -2328,15 +2497,41 @@ def _modular_power(
         or not modulus.is_integer()
     ):
         raise Error("pow() with three arguments needs whole numbers")
-    if exponent.is_negative():
+    if exponent.is_negative() and not exponent.is_zero():
         raise Error("pow() with three arguments needs a non-negative exponent")
     if modulus.is_zero():
         raise Error("pow() with three arguments needs a non-zero modulus")
-    var result = BigInt.from_string(base.to_string(force_plain=True)).mod_pow(
-        BigInt.from_string(exponent.to_string(force_plain=True)),
-        BigInt.from_string(modulus.to_string(force_plain=True)),
+    if base.is_zero() and exponent.is_zero():
+        raise Error("zero to the power zero is undefined")
+    if base.is_zero():
+        return BigDecimal.zero()
+    if exponent.is_zero():
+        return BigDecimal.one() % modulus
+    # An exponent written as `1E+1000000000` would never finish, and a modulus
+    # like that would not fit in memory.
+    if exponent.scale < -MAX_POWER_ZEROS or modulus.scale < -MAX_POWER_ZEROS:
+        raise Error("pow() with three arguments has too large an argument")
+    var divisor = BigInt.from_string(abs(modulus).to_string(force_plain=True))
+    # The zeros at the end of the exponent stay out of it: `b ** (e * 10)` is
+    # `(b ** e) ** 10`.
+    var zeros = max(0, -exponent.scale)
+    var digits = BigDecimal(
+        exponent.coefficient.copy(), max(0, exponent.scale), False
     )
+    var power = BigInt.from_string(digits.to_string(force_plain=True))
+    var result = BigInt.from_string(
+        (abs(base) % abs(modulus)).to_string(force_plain=True)
+    ).mod_pow(power, divisor)
+    var ten = BigInt(10)
+    for _ in range(zeros):
+        result = result.mod_pow(ten, divisor)
+    if base.is_negative() and zeros == 0 and power.words[0] & 1:
+        result = -result
     return BigDecimal(result.to_string())
+
+
+comptime MAX_POWER_ZEROS = 1_000_000
+"""The most zeros at the end of `b` or `m` in `pow(a, b, m)`."""
 
 
 def _power_to_context(
@@ -2706,14 +2901,24 @@ def bigdecimal_fma(
 ) raises -> PythonObject:
     """Return self * other + third, rounded once at the end.
 
-    `decimal` rounds an `fma` to the context, and only there -- the product
-    is exact -- so the result goes through `round_to_context()`.
+    The product is exact, and the addition rounds to the context without
+    writing out a sum of numbers that are far apart.
     """
     var self_ptr = py_self.unchecked_downcast_value_ptr[BigDecimal]()
-    var result = round_to_context(
-        self_ptr[].fma(as_decimal(py_self, other), as_decimal(py_self, third))
-    )
-    return new_decimal(state()[], result^)
+    var factor = as_decimal(py_self, other)
+    var addend = as_decimal(py_self, third)
+    ref cell = state()[]
+    try:
+        var result = (
+            self_ptr[]
+            .multiply(factor, precision=0)
+            .add(addend, cell.precision, cell.rounding)
+        )
+        return new_decimal(cell, result^)
+    except e:
+        return PythonObject(
+            from_owned=set_library_error(e, ExceptionType("PyExc_ValueError"))
+        )
 
 
 def bigdecimal_normalize(py_self: PythonObject) raises -> PythonObject:
@@ -2742,10 +2947,14 @@ def bigdecimal_scaleb(
     """
     var self_ptr = py_self.unchecked_downcast_value_ptr[BigDecimal]()
     var builtins = Python.import_module("builtins")
-    var result = round_to_context(
-        self_ptr[].scaleb(Int(py=builtins.int(other)))
-    )
-    return new_decimal(state()[], result^)
+    var places = Int(py=builtins.int(other))
+    try:
+        var result = round_to_context(self_ptr[].scaleb(places))
+        return new_decimal(state()[], result^)
+    except e:
+        return PythonObject(
+            from_owned=set_library_error(e, ExceptionType("PyExc_ValueError"))
+        )
 
 
 def bigdecimal_copy_abs(py_self: PythonObject) raises -> PythonObject:
@@ -2966,12 +3175,9 @@ def _binary_slot[
 
         return new_decimal(cell, result^).steal_data()
     except e:
-        comptime if is_division:
-            return raise_python_exception(
-                Error("division by zero"),
-                ExceptionType("PyExc_ZeroDivisionError"),
-            )
-        return raise_python_exception(e)
+        return set_library_error(
+            e, ExceptionType("PyExc_Exception"), is_division
+        )
 
 
 def _do_add(
@@ -3068,7 +3274,7 @@ def slot_str(py_self: PyObjectPtr) abi("C") -> PyObjectPtr:
     try:
         return PythonObject(_value_of(py_self)[].to_string()).steal_data()
     except e:
-        return raise_python_exception(e)
+        return set_library_error(e, ExceptionType("PyExc_Exception"))
 
 
 def slot128_str(py_self: PyObjectPtr) abi("C") -> PyObjectPtr:
@@ -3076,7 +3282,7 @@ def slot128_str(py_self: PyObjectPtr) abi("C") -> PyObjectPtr:
     try:
         return PythonObject(String(_value128_of(py_self)[])).steal_data()
     except e:
-        return raise_python_exception(e)
+        return set_library_error(e, ExceptionType("PyExc_Exception"))
 
 
 def slot_hash(py_self: PyObjectPtr) abi("C") -> Py_ssize_t:
@@ -3146,7 +3352,7 @@ def slot_power(
     except e:
         # A modulus that is not a whole number, or a negative exponent:
         # `decimal` calls that InvalidOperation, which is ValueError here.
-        return raise_python_exception(e, ExceptionType("PyExc_ValueError"))
+        return set_library_error(e, ExceptionType("PyExc_ValueError"))
 
 
 def slot_add(left: PyObjectPtr, right: PyObjectPtr) abi("C") -> PyObjectPtr:
@@ -3227,7 +3433,7 @@ def slot_richcompare(
 
         return _compare_answer(order, operation)
     except e:
-        return raise_python_exception(e)
+        return set_library_error(e, ExceptionType("PyExc_Exception"))
 
 
 @always_inline
@@ -3453,6 +3659,12 @@ def method_quantize(
                     )
                 mode = rounding_from(named)
 
+        if _needs_more_digits(
+            _value_of(py_self)[], template.scale, cell.precision
+        ):
+            return _raise_value_error(
+                "quantize result has too many digits for current context"
+            )
         var result = _value_of(py_self)[].quantize(template, mode)
         # `decimal` refuses a quantize whose result needs more digits than
         # the context allows: InvalidOperation, which is ValueError here.
@@ -3462,7 +3674,7 @@ def method_quantize(
             )
         return new_decimal(cell, result^).steal_data()
     except e:
-        return raise_python_exception(e)
+        return set_library_error(e, ExceptionType("PyExc_Exception"))
 
 
 def _method_to_precision[
@@ -3524,11 +3736,11 @@ def _method_to_precision[
         var result: BigDecimal
         try:
             result = operation(_value_of(py_self)[], cell.precision, mode)
-        except:
-            return _raise_value_error(message)
+        except e:
+            return function_failed(e, message)
         return new_decimal(cell, result^).steal_data()
     except e:
-        return raise_python_exception(e)
+        return set_library_error(e, ExceptionType("PyExc_Exception"))
 
 
 def _raise_not_implemented(message: StaticString) raises -> PyObjectPtr:
@@ -3553,6 +3765,15 @@ def _mode_or_none(value: PythonObject) raises -> PythonObject:
     if value == PythonObject("ROUND_05UP"):
         raise Error("decimo does not implement ROUND_05UP")
     return value
+
+
+def _needs_more_digits(value: BigDecimal, scale: Int, digits: Int) -> Bool:
+    """Whether `value` needs more than `digits` digits with this scale.
+
+    Asked before the number is written out, as it can have billions of digits.
+    Rounding can still add one, so the result is checked as well.
+    """
+    return not value.is_zero() and scale > digits - 1 - value.adjusted()
 
 
 def _raise_type_error(error: Error) raises -> PyObjectPtr:
@@ -3902,10 +4123,7 @@ def method_gamma(
     """`gamma(context=None, rounding=None)`, to the context precision."""
     return _method_to_precision[
         _do_gamma,
-        (
-            "gamma() needs a value that is not zero or a negative integer, and"
-            " a result in range"
-        ),
+        "gamma() needs a value that is not zero or a negative integer",
     ](py_self, py_args, py_kwargs)
 
 
@@ -3945,7 +4163,7 @@ def method_erfc(
     """`erfc(context=None, rounding=None)`, to the context precision."""
     return _method_to_precision[
         _do_erfc,
-        "erfc() needs a finite value, and a result in range",
+        "erfc() is undefined for this value",
     ](py_self, py_args, py_kwargs)
 
 
@@ -3955,7 +4173,7 @@ def method_zeta(
     """`zeta(context=None, rounding=None)`, to the context precision."""
     return _method_to_precision[
         _do_zeta,
-        "zeta() needs a finite value other than one, and a result in range",
+        "zeta() needs a value other than one",
     ](py_self, py_args, py_kwargs)
 
 
@@ -4040,11 +4258,11 @@ def _method_pair_to_precision[
             result = operation(
                 _value_of(py_self)[], other, cell.precision, mode
             )
-        except:
-            return _raise_value_error(message)
+        except e:
+            return function_failed(e, message)
         return new_decimal(cell, result^).steal_data()
     except e:
-        return raise_python_exception(e)
+        return set_library_error(e, ExceptionType("PyExc_Exception"))
 
 
 def _do_arctan2(
@@ -4094,7 +4312,7 @@ def method_beta(
     return _method_pair_to_precision[
         _do_beta,
         "beta",
-        "beta() is undefined for this pair, or its result is out of range",
+        "beta() is undefined for this pair",
     ](py_self, py_args, py_kwargs)
 
 
@@ -4151,7 +4369,7 @@ def method_to_integral(
             result = value.round(0, mode)
         return new_decimal(state()[], result^).steal_data()
     except e:
-        return raise_python_exception(e)
+        return set_library_error(e, ExceptionType("PyExc_Exception"))
 
 
 def fastcall_round(
@@ -4178,7 +4396,12 @@ def fastcall_round(
             )
             return integer_of(value).steal_data()
         ref cell = state()[]
-        var result = _value_of(py_self)[].round(Int(py=places), cell.rounding)
+        var scale = Int(py=places)
+        if _needs_more_digits(_value_of(py_self)[], scale, cell.precision):
+            return _raise_value_error(
+                "quantize result has too many digits for current context"
+            )
+        var result = _value_of(py_self)[].round(scale, cell.rounding)
         # `round(x, n)` is a quantize, with the same limit.
         if result.coefficient.number_of_digits() > cell.precision:
             return _raise_value_error(
@@ -4186,7 +4409,7 @@ def fastcall_round(
             )
         return new_decimal(cell, result^).steal_data()
     except e:
-        return raise_python_exception(e)
+        return set_library_error(e, ExceptionType("PyExc_Exception"))
 
 
 # ===----------------------------------------------------------------------=== #

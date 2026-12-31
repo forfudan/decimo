@@ -2938,7 +2938,12 @@ def ln_rounded(
     # The difference is only worth forming where it could be small, which
     # the adjusted exponent settles without touching the digits: a huge
     # argument would otherwise pay for a subtraction that cannot help.
-    if not x.sign and (x.adjusted() == 0 or x.adjusted() == -1):
+    # `adjusted()` of a zero is 0 too, and a zero is refused below.
+    if (
+        not x.sign
+        and not x.coefficient.is_zero()
+        and (x.adjusted() == 0 or x.adjusted() == -1)
+    ):
         var difference = x.subtract(BigDecimal.one())
         if not difference.is_zero() and _square_term_is_below_a_guard_unit(
             difference, precision
@@ -4791,7 +4796,12 @@ def hypot_rounded(
     nought stands in once `2 gap > s + g + 2`. BigFloat's `hypot` has the same
     gate.
     """
-    if not x.coefficient.is_zero() and not y.coefficient.is_zero():
+    # A precision below one is refused by `sqrt()`; `add()` takes it as exact.
+    if precision > 0 and x.coefficient.is_zero() != y.coefficient.is_zero():
+        # The other leg is the answer. Squaring it would write out all the
+        # zeros between the two scales.
+        return abs(x).add(abs(y), precision, rounding_mode)
+    if not x.coefficient.is_zero():
         var larger = abs(x)
         var smaller = abs(y)
         if larger < smaller:
