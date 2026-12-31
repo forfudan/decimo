@@ -808,7 +808,13 @@ def _by_asymptotic_series[
     var real_total = real_term.copy()
     var imag_total = BigInt.zero()
     var odd = 1
-    while real_term.bit_length() > 1 or imag_term.bit_length() > 1:
+    # The terms grow again past the one numbered `|z^2|`, and with them what the
+    # shifts rounded off, so the sum has to end before. `|z^2|` is above
+    # `ln 2 * scale`, twice of which is above `18/13 * scale`. The terms are
+    # below a few units there.
+    while (real_term.bit_length() > 1 or imag_term.bit_length() > 1) and (
+        odd * 13 <= 18 * scale
+    ):
         var factor = BigInt(odd)
         var next_real = (
             (real_term * real_step - imag_term * imag_step) * factor
@@ -820,8 +826,6 @@ def _by_asymptotic_series[
         real_total += real_term
         imag_total += imag_term
         odd += 2
-        if odd > 2 * scale:
-            break
     var real_sum = _to_float(real_total, scale, working)
     var imag_sum = _to_float(imag_total, scale, working)
 

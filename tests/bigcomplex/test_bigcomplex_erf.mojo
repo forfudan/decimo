@@ -263,6 +263,23 @@ def test_every_precision() raises:
             )
 
 
+def test_next_to_the_limit_between_the_series() raises:
+    """The asymptotic series is just good enough here, and its terms grow again
+    if it goes on for too long. Twice the precision takes the other series."""
+    var texts = ["0.84+35.53j", "0.03+41.39j", "0.3+49.2j", "49.2+0.3j"]
+    var precisions = [500, 694, 1000, 1000]
+    for i in range(len(texts)):
+        var z = BigComplex(String(texts[i]))
+        var precision = precisions[i]
+        var some = z.erf(precision)
+        var wide = z.erf(2 * precision)
+        testing.assert_true(
+            some.real == wide.real.add(BigDecimal(), precision)
+            and some.imag == wide.imag.add(BigDecimal(), precision),
+            String(texts[i]) + " to " + String(precision),
+        )
+
+
 def test_bad_precisions_raise() raises:
     """A precision below one raises."""
     for precision in [0, -6]:
