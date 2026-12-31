@@ -875,7 +875,7 @@ def _less_one(a: BigDecimal, b: BigDecimal, working: Int) raises -> _Parts:
     _add_corrections(total, last, a, b, count, scale)
 
     # `N^(1 - z) / (z - 1)`, which is large next to the pole.
-    var d = _to_bits(_from_one(a, scale // 3 + 10), scale)
+    var d = _to_binary(_from_one(a, scale // 3 + 10), scale)
     var y = _to_binary(b, scale)
     var norm = bigfloat_arithmetics.add(
         bigfloat_arithmetics.multiply(d, d, scale),
