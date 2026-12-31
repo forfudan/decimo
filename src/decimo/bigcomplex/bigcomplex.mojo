@@ -20,6 +20,7 @@ from std.hash.hasher import Hasher
 import decimo.bigcomplex.beta as bigcomplex_beta
 import decimo.bigcomplex.conversion as bigcomplex_conversion
 import decimo.bigcomplex.digamma as bigcomplex_digamma
+import decimo.bigcomplex.erf as bigcomplex_erf
 import decimo.bigcomplex.exponential as bigcomplex_exponential
 import decimo.bigcomplex.gamma as bigcomplex_gamma
 import decimo.bigcomplex.inverse_trigonometric as bigcomplex_inverse_trigonometric
@@ -1210,6 +1211,51 @@ struct BigComplex(
                 the rounding could not be decided.
         """
         return bigcomplex_beta.beta(self, other, precision, rounding_mode)
+
+    def erf(
+        self,
+        precision: Int = PRECISION,
+        rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
+    ) raises -> Self:
+        """Returns the error function, each part correctly rounded.
+
+        Args:
+            precision: The significant digits of each part.
+            rounding_mode: How to round.
+
+        Returns:
+            The value.
+
+        Raises:
+            ValueError: If the precision is below 1.
+            OverflowError: If a part is too large or too small to hold.
+            Error: Propagated from the `BigDecimal` functions.
+        """
+        return bigcomplex_erf.erf(self, precision, rounding_mode)
+
+    def erfc(
+        self,
+        precision: Int = PRECISION,
+        rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
+    ) raises -> Self:
+        """Returns `1 - erf(self)`, each part correctly rounded.
+
+        Every digit is right for a large real part too, where subtracting
+        `erf()` from one would keep none.
+
+        Args:
+            precision: The significant digits of each part.
+            rounding_mode: How to round.
+
+        Returns:
+            The value.
+
+        Raises:
+            ValueError: If the precision is below 1.
+            OverflowError: If a part is too large or too small to hold.
+            Error: Propagated from the `BigDecimal` functions.
+        """
+        return bigcomplex_erf.erfc(self, precision, rounding_mode)
 
 
 comptime BComplex = BigComplex

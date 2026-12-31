@@ -51,7 +51,7 @@ Work goes down this list. A release follows Mojo's release, not this list: when 
 The order and the reasons are in `plans/math_functions.md`.
 
 - **`BigComplex`** over two `BigDecimal`s. Gamma and zeta matter mostly off the real line, so it comes first. The type and the elementary functions are done. Design in `plans/big_complex.md`.
-- **The special functions over `BigComplex`:** `erf`, `erfc` and `zeta`. `gamma`, `lgamma`, `digamma` and `beta` are done, and so are all of them for real arguments.
+- **The special functions over `BigComplex`:** `zeta`. `gamma`, `lgamma`, `digamma`, `beta`, `erf` and `erfc` are done, and so are all of them for real arguments.
 - **Numerics:** `findroot`, tanh-sinh quadrature.
 
 ## Rational

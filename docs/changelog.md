@@ -17,6 +17,7 @@ This is a list of changes for the Decimo package (formerly DeciMojo).
 1. `BigComplex` has `gamma()` and `lgamma()`, the gamma function and its logarithm. Each part is correctly rounded, in any rounding mode. `lgamma()` has its branch cut on the negative real axis (PR #433).
 1. `BigComplex` has `digamma()`, the derivative of `lgamma()`. Each part is correctly rounded, in any rounding mode (PR #434).
 1. `BigComplex` has `beta()`, the beta function of two values: `a.beta(other=b)`. Each part is correctly rounded, in any rounding mode. The values can be extremely large or small, but in some of those cases it raises an error (PRs #435, #437).
+1. `BigComplex` has the error functions `erf()` and `erfc()`. Each part is correctly rounded, in any rounding mode (PR #439).
 
 ### 🦋 Changed in v0.18.0
 
