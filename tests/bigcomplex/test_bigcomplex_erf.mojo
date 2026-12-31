@@ -187,6 +187,23 @@ def test_the_real_part_beside_a_whole_number() raises:
     testing.assert_true(z.erf(5, up).real == BigDecimal("1.0001"))
     testing.assert_true((-z).erfc(5, down).real == BigDecimal(2))
     testing.assert_true((-z).erfc(5, up).real == BigDecimal("2.0001"))
+    # `erfc(z)` is about `e^(-z^2) / (1.77 z)`, small for a large `z` even where
+    # the exponential is not.
+    z = BigComplex("1E+5000+1E+5000j")
+    var above = z.erfc(5).real.sign
+    testing.assert_true(
+        z.erf(5, down).real == BigDecimal("1" if above else "0.99999")
+    )
+    testing.assert_true(
+        z.erf(5, up).real == BigDecimal("1.0001" if above else "1")
+    )
+    testing.assert_true(
+        (-z).erfc(5, down).real == BigDecimal("2" if above else "1.9999")
+    )
+    # The real part of `erf` is `5.8E-3967`.
+    z = BigComplex("1E-390869000+3E+4j")
+    testing.assert_true(z.erfc(5, down).real == BigDecimal("0.99999"))
+    testing.assert_true(z.erfc(28, up).real == BigDecimal(1))
     # `erfc(z)` next to zero is `1 - 1.13 z`.
     z = BigComplex("1E-1000000000+1E-1000000000j")
     testing.assert_true(z.erfc(5, down).real == BigDecimal("0.99999"))
@@ -231,14 +248,23 @@ def test_at_the_ends_of_the_exponent_range() raises:
     # The angle of `e^(-z^2)` is `2E+2000`.
     z = BigComplex("1E+1000+1E+1000j")
     _check(z.erfc(9), "3.87211561E-1001", "-9.60320260E-1002", "diagonal")
-    for text in ["1E+10+1j", "1E+1000000000+1j", "2.33E+9+1j"]:
+    for text in [
+        "1E+10+1j",
+        "1E+1000000000+1j",
+        "2.33E+9+1j",
+        "2E+1200000000000000000+1E+1200000000000000000j",
+    ]:
         with testing.assert_raises(contains="too small"):
             _ = BigComplex(String(text)).erf()
     for text in ["1+1E+10j", "1E-1000000000+3E+20j"]:
         with testing.assert_raises(contains="too large"):
             _ = BigComplex(String(text)).erfc()
-    with testing.assert_raises(contains="angle"):
-        _ = BigComplex("1E+1000000000+1E+1000000000j").erf()
+    for text in [
+        "1E+1000000000+1E+1000000000j",
+        "2E+2300000000000000000-2E+2300000000000000000j",
+    ]:
+        with testing.assert_raises(contains="angle"):
+            _ = BigComplex(String(text)).erf()
 
 
 def test_every_precision() raises:

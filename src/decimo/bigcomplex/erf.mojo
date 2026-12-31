@@ -248,7 +248,8 @@ def _power(a: BigDecimal, b: BigDecimal, function: String) raises -> BigDecimal:
         The value to a few digits, or zero if it is below one hundredth.
 
     Raises:
-        OverflowError: If `e` to that power is out of range.
+        OverflowError: If `e` to that power is out of range, or the angle of
+            `e^(-z^2)` is too large to reduce.
         Error: Propagated from the arithmetic.
     """
     var above = _size(b) > _size(a)
@@ -262,9 +263,21 @@ def _power(a: BigDecimal, b: BigDecimal, function: String) raises -> BigDecimal:
     if apart > 30:
         power = b.multiply(b, 20) if above else -a.multiply(a, 20)
     else:
-        power = b.subtract(a).multiply(b.add(a), 20)
+        var difference = b.subtract(a)
+        var sum = b.add(a)
+        # The product itself could be too large to hold.
+        if _size(difference) + _size(sum) > 22:
+            raise _out_of_range(difference.sign, function)
+        power = BigDecimal()
+        if not difference.is_zero():
+            power = difference.multiply(sum, 20)
     if abs(power) > BigDecimal(_LARGEST_EXPONENT):
         raise _out_of_range(power.sign, function)
+    if most > _MOST_BITS // 8:
+        raise OverflowError(
+            message="The angle of the result is too large to reduce.",
+            function=function,
+        )
     return power^
 
 
@@ -297,10 +310,11 @@ def _beside_a_whole_number(
     Raises:
         Error: Propagated from the arithmetic.
     """
-    if kind != _ERFC and power < BigDecimal(-(precision + 4) * 5).multiply(
-        BigDecimal("0.5")
-    ):
-        # `|erfc(z)|` is not above `e^(b^2 - a^2)`.
+    # `|erfc(z)|` is not above `e^(b^2 - a^2)`, and for a large `z` close to the
+    # diagonal or below it not above that over `|z|` either. In places:
+    var spare = max(max(_size(a), _size(b)) - 2, 0) - precision - 4
+    var limit = BigDecimal(spare * 2 if spare > 0 else spare * 5 // 2)
+    if kind != _ERFC and power < limit:
         var rest = _wide_real(a, b, _ERFC, _START, most, function)
         return _rounded_beside(
             BigDecimal(kind), precision, rounding_mode, not rest.sign
@@ -308,7 +322,8 @@ def _beside_a_whole_number(
     if kind != _ERF and _size(a) < 0:
         # `erf(z)` has a real part below `1.13 a e^(b^2)`. It is positive for
         # an `a` far below `e^(-b^2)`.
-        var grown = _size(a) + Int(0.4343 * _square(b)) + 2
+        var growth = power.multiply(BigDecimal("0.4342944819032518277"), 20)
+        var grown = _size(a) + Int(growth) + 2
         if grown < -(precision + 3):
             return _rounded_beside(
                 BigDecimal(1), precision, rounding_mode, kind == _ERFC
@@ -567,7 +582,7 @@ def _from_binary[
                     )
                     top = max(top, 0)
         else:
-            part, top = _by_asymptotic_series[is_real](a, b, working, function)
+            part, top = _by_asymptotic_series[is_real](a, b, working)
             comptime if is_real:
                 if kind != _ERFC:
                     part = bigfloat_arithmetics.subtract(
@@ -744,9 +759,7 @@ def _to_float(value: BigInt, places: Int, working: Int) raises -> BigFloat:
 
 def _by_asymptotic_series[
     is_real: Bool
-](a: BigDecimal, b: BigDecimal, working: Int, function: String) raises -> Tuple[
-    BigFloat, Int
-]:
+](a: BigDecimal, b: BigDecimal, working: Int) raises -> Tuple[BigFloat, Int]:
     """Returns one part of `erfc(a + bi)` by the series for a large argument.
 
     Parameters:
@@ -757,14 +770,12 @@ def _by_asymptotic_series[
         b: The imaginary part, positive.
         working: The bits to work in. `|z^2|` is above `ln 2` times
             `_places(working)`.
-        function: The caller, for the message.
 
     Returns:
         The part, and the leading bit its error goes by: the part is off by a
         small multiple of `2^(top - working)`.
 
     Raises:
-        OverflowError: If the angle of `e^(-z^2)` is too large to reduce.
         Error: Propagated from the arithmetic.
 
     Notes:
@@ -772,11 +783,6 @@ def _by_asymptotic_series[
     What is left out after a term is below the next one times a small multiple
     of the square root of its number, up to the imaginary axis.
     """
-    if max(_size(a), _size(b)) > _MOST_BITS // 8:
-        raise OverflowError(
-            message="The angle of the result is too large to reduce.",
-            function=function,
-        )
     var above = 2 * (max(_size(a), _size(b)) * 10 // 3 + 2)
     var x = _to_binary(a, working + above)
     var y = _to_binary(b, working + above)
