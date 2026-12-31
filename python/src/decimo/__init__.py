@@ -37,9 +37,31 @@ except ImportError as _err:
         "  pip install -e python/\n"
     ) from _err
 
+from ._bigint import (
+    BigInt,
+    divisors,
+    euler_phi,
+    factor,
+    factorial,
+    gcd,
+    is_prime,
+    isqrt,
+    jacobi,
+    lcm,
+    mod_inverse,
+    next_prime,
+    prev_prime,
+    random_below,
+    random_bits,
+    sqrt_mod,
+)
+
 import sys as _sys
 from collections import namedtuple as _namedtuple
 
+
+#: A shorter name for the same type, as the Mojo library has.
+BInt = BigInt
 
 # --- Operator wiring -------------------------------------------------------
 #
@@ -91,6 +113,25 @@ del _name
 # name, so point it at our own text instead.
 Decimal.__repr__ = Decimal.to_repr
 
+Decimal.__doc__ = """A decimal number of any size, as `decimal.Decimal` is.
+
+    Decimal(value=0)
+
+Args:
+    value: Text such as `"3.14"`, an `int`, a `BigInt`, a `float`, another
+        decimal, or a tuple `(sign, digits, exponent)`. It is read exactly, so
+        `Decimal(0.1)` is the value the `float` has, not one tenth.
+
+The operators round to the precision of the context, 28 digits unless
+`getcontext().prec` says otherwise. An `int` or a `BigInt` can be the other
+operand, a `float` cannot. There are no infinities and no NaN.
+
+>>> Decimal("0.1") + Decimal("0.2")
+Decimal('0.3')
+>>> Decimal(1) / 3
+Decimal('0.3333333333333333333333333333')
+"""
+
 
 # --- The fixed-width type --------------------------------------------------
 #
@@ -123,6 +164,22 @@ for _name in (
 del _name
 
 Decimal128.__repr__ = Decimal128.to_repr
+
+Decimal128.__doc__ = """A decimal number of a fixed size, for values such as money.
+
+    Decimal128(value=0)
+
+Args:
+    value: Text such as `"3.14"`, an `int`, a `BigInt`, a `float`, a `Decimal`
+        or another `Decimal128`.
+
+It holds up to 28 decimal places and values up to `Decimal128.MAX`, about
+`7.9E+28`. A result that is too large raises an exception. An expression with
+a `Decimal` gives a `Decimal`.
+
+>>> Decimal128("19.99") * 3
+Decimal128('59.97')
+"""
 
 
 def _decimal128_round(self, ndigits=None):
@@ -477,8 +534,8 @@ Decimal.__deepcopy__ = _deepcopy
 Decimal.__complex__ = _complex
 Decimal.from_float = classmethod(_from_float)
 Decimal.from_number = classmethod(_from_number)
-Decimal.real = property(_real)
-Decimal.imag = property(_imaginary)
+Decimal.real = property(_real, doc="The number itself.")
+Decimal.imag = property(_imaginary, doc="Zero.")
 Decimal.next_plus = _wrapped_next_plus
 Decimal.next_minus = _wrapped_next_minus
 Decimal.next_toward = _wrapped_next_toward
@@ -978,6 +1035,21 @@ __all__ = [
     "pi",
     "e",
     "BigDecimal",
+    # `isqrt`, `factorial`, `gcd` and `lcm` are left out, so that
+    # `from decimo import *` does not replace those of `math`.
+    "BigInt",
+    "BInt",
+    "divisors",
+    "euler_phi",
+    "factor",
+    "is_prime",
+    "jacobi",
+    "mod_inverse",
+    "next_prime",
+    "prev_prime",
+    "random_below",
+    "random_bits",
+    "sqrt_mod",
     "DecimalTuple",
     "Context",
     "getcontext",

@@ -23,12 +23,14 @@ This is a list of changes for the Decimo package (formerly DeciMojo).
 1. `BigInt` and `BigDecimal` have `signum()` and `clamp()`, as `Decimal128` does. `BigInt` also has `is_integer()` and `as_integer_ratio()`, as Python's `int` does, and `BigDecimal` has `exponent()` and `significand()` (PR #441).
 1. `BigInt` has random numbers: `BigInt.random_bits(n)` and `BigInt.random_below(n)`. `RandomState(seed=42)` has both too, and gives the same numbers each time. They are not for keys or passwords (PR #442).
 1. `BigDecimal` and `BigFloat` have `is_close()`, with the rule and the defaults of Python's `math.isclose()` (PR #442).
+1. The Python package has `BigInt`, with the operators, methods and exceptions of Python's `int`. It multiplies and divides large numbers faster than `int`, and has no limit on the digits of its text. The number theory functions come with it, such as `is_prime()` and `factor()` (PR #443).
 
 ### 🦋 Changed in v0.18.0
 
 1. `BigDecimal.arctan2()` works in binary inside, as `arctan()` does. At 1000 digits it is thousands of times faster (PR #418).
 1. The user manual has a page on limits: how large and how small each type can be, and what happens past that (PR #424).
 1. Decimo is on [Mojo Forge](https://forge.mojolang.org), a new package channel for Mojo, starting with v0.17.0. The installation instructions use it (PR #427).
+1. Every method of `Decimal` and `Decimal128` in the Python package has a docstring, most of them with an example (PR #443).
 
 ### 🩹 Fixed in v0.18.0
 
@@ -56,6 +58,10 @@ This is a list of changes for the Decimo package (formerly DeciMojo).
 1. Converting a long decimal just below a power of two to a `BigFloat` no longer runs forever, for example `0.` followed by 40 nines, a four and 479 nines. The `BigDecimal` functions that work in binary, such as `erf()`, could hang in the same way (PR #432).
 1. In Python, `help(Decimal)` and the `__doc__` of a method such as `Decimal.sqrt` no longer crash the interpreter. These methods now have a docstring and a signature (PR #430).
 1. In Python, `sqrt()`, `exp()`, `sin()` and the other functions of one value use a rounding mode given by position, as in `x.sqrt(None, ROUND_UP)`. It was ignored. Too many arguments raise `TypeError`, and `quantize(exp=y)` works (PR #430).
+1. In the Python package, `Decimal(n)` no longer aborts the process for an `int` of more than 4300 digits or for text with half of a surrogate pair, and `int()` and `round()` of such a `Decimal` no longer raise (PR #443).
+1. `math.floor()` and `math.ceil()` of a `BigDecimal`, and of a Python `Decimal`, are exact for a number with more than 28 digits before the point. They rounded it to 28 digits (PR #443).
+1. In Python, `Decimal(value=x)` and `Decimal128(value=x)` take the value. They gave zero. Any other unknown keyword raises (PR #443).
+1. In Python, `Decimal128` takes an `int` of more than 64 bits, up to its largest value, in the constructor and in expressions. `//`, `%` and `divmod()` by zero raise `ZeroDivisionError` (PR #443).
 
 ### 💥 Breaking in v0.18.0
 

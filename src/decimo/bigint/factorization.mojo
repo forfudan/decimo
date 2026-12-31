@@ -76,10 +76,11 @@ comptime DEFAULT_FACTOR_BUDGET = 1 << 20
 """How many rho iterations `factor` spends before giving up, by default.
 
 Rho finds a factor `p` in roughly the square root of `p` iterations, so a
-million of them reach a factor of around `10^12`, which with the trial
-division before it covers everything a sixty-four-bit integer can hold except
-a product of two primes above `10^12`. A caller who wants more can ask for
-more: four times the budget doubles the reach.
+million of them reach a factor of around `10^11`, or several of up to `10^10`,
+since the budget is for all of them together. That covers everything a
+sixty-four-bit integer can hold, because its second largest prime factor is
+below `2^32`. A caller who wants more can ask for more: four times the budget
+reaches a factor sixteen times as large.
 """
 
 comptime _GCD_BATCH = 128

@@ -51,6 +51,15 @@ from std.python.python_object import (
     _unsafe_init,
 )
 
+from bigint_binding import (
+    bigint_of,
+    bigint_to_int,
+    int_to_bigint,
+    is_bigint,
+    register_bigint,
+)
+import decimal_docstrings as docs
+
 from decimo import BigDecimal, RoundingMode
 import decimo.bigdecimal.comparison as bigdecimal_comparison
 import decimo.bigdecimal.spec as bigdecimal_spec
@@ -339,6 +348,40 @@ def round_to_context(var value: BigDecimal) raises -> BigDecimal:
 # ===----------------------------------------------------------------------=== #
 
 
+def constructor_argument(
+    args: PythonObject, kwargs: PythonObject, name: String
+) raises -> Optional[PythonObject]:
+    """The one argument of `Decimal()` or `Decimal128()`, by position or as
+    `value=`, or `None` if there is none.
+
+    `context=` is accepted and not used, as everywhere in the package.
+    """
+    var given = len(args)
+    var value = Optional[PythonObject](None)
+    if given:
+        value = args[0]
+    if kwargs._obj_ptr:
+        for key in kwargs:
+            var word = String(key)
+            if word == "value":
+                given += 1
+                value = kwargs[key]
+            elif word != "context":
+                raise Error(name + "() has no argument named '" + word + "'")
+    if given > 1:
+        raise Error(
+            name + "() takes at most 1 argument (" + String(given) + " given)"
+        )
+    return value^
+
+
+def bigint_to_decimal128(value: BigInt) raises -> Decimal128:
+    """An integer as a `Decimal128`, which holds up to 96 bits."""
+    if value.bit_length() > 96:
+        raise Error("the integer is too large for a Decimal128")
+    return Decimal128.from_string(value.to_string())
+
+
 def decimal128_py_init(
     out self: Decimal128, args: PythonObject, kwargs: PythonObject
 ) raises:
@@ -352,18 +395,13 @@ def decimal128_py_init(
         Decimal128(Decimal("3.14"))
         Decimal128()            # zero
     """
-    if len(args) == 0:
+    var given = constructor_argument(args, kwargs, "Decimal128")
+    if not given:
         self = Decimal128.ZERO()
         return
-    if len(args) != 1:
-        raise Error(
-            "Decimal128() takes at most 1 argument ("
-            + String(len(args))
-            + " given)"
-        )
 
     ref cpython = Python().cpython()
-    var argument = args[0]
+    var argument = given.take()
 
     if cpython.PyLong_Check(argument._obj_ptr):
         var value = cpython.PyLong_AsSsize_t(argument._obj_ptr)
@@ -374,6 +412,8 @@ def decimal128_py_init(
             self = Decimal128.from_int(-1)
             return
         cpython.PyErr_Clear()
+        self = bigint_to_decimal128(int_to_bigint(argument._obj_ptr))
+        return
 
     if cpython.PyFloat_Check(argument._obj_ptr):
         self = Decimal128.from_float(
@@ -387,6 +427,9 @@ def decimal128_py_init(
         return
     if cpython.Py_TYPE(argument._obj_ptr) == decimal_type_ptr(cell):
         self = Decimal128(String(_value_of(argument._obj_ptr)[]))
+        return
+    if is_bigint(argument._obj_ptr):
+        self = bigint_to_decimal128(bigint_of(argument._obj_ptr)[])
         return
 
     var borrowed = cpython.PyUnicode_AsUTF8AndSize(argument._obj_ptr)
@@ -420,8 +463,11 @@ def _coerce128(object: PyObjectPtr) raises -> Decimal128:
         if value != -1 or not cpython.PyErr_Occurred():
             return Decimal128.from_int(Int(value))
         cpython.PyErr_Clear()
+        return bigint_to_decimal128(int_to_bigint(object))
     if cpython.PyFloat_Check(object):
         return Decimal128.from_float(Float64(cpython.PyFloat_AsDouble(object)))
+    if is_bigint(object):
+        return bigint_to_decimal128(bigint_of(object)[])
     var borrowed = cpython.PyUnicode_AsUTF8AndSize(object)
     if borrowed:
         return Decimal128.from_string(borrowed.value())
@@ -855,6 +901,8 @@ def decimal128_rdivmod(
     ref cell = state()[]
     var right = py_self.unchecked_downcast_value_ptr[Decimal128]()[]
     var left = _operand128(other)
+    if right.is_zero():
+        return raise_as["PyExc_ZeroDivisionError"]("division by zero")
     return Python.tuple(
         new_decimal128(cell, left // right), new_decimal128(cell, left % right)
     )
@@ -921,7 +969,10 @@ def decimal128_floordiv(
     """`a // b`, truncated toward zero as `decimal` does it."""
     ref cell = state()[]
     var left = py_self.unchecked_downcast_value_ptr[Decimal128]()[]
-    return new_decimal128(cell, left // _operand128(other))
+    var right = _operand128(other)
+    if right.is_zero():
+        return raise_as["PyExc_ZeroDivisionError"]("division by zero")
+    return new_decimal128(cell, left // right)
 
 
 def decimal128_rfloordiv(
@@ -930,7 +981,10 @@ def decimal128_rfloordiv(
     """`b // a`, when the left operand is not one of ours."""
     ref cell = state()[]
     var right = py_self.unchecked_downcast_value_ptr[Decimal128]()[]
-    return new_decimal128(cell, _operand128(other) // right)
+    var left = _operand128(other)
+    if right.is_zero():
+        return raise_as["PyExc_ZeroDivisionError"]("division by zero")
+    return new_decimal128(cell, left // right)
 
 
 def decimal128_mod(
@@ -939,7 +993,10 @@ def decimal128_mod(
     """`a % b`, whose sign follows the dividend."""
     ref cell = state()[]
     var left = py_self.unchecked_downcast_value_ptr[Decimal128]()[]
-    return new_decimal128(cell, left % _operand128(other))
+    var right = _operand128(other)
+    if right.is_zero():
+        return raise_as["PyExc_ZeroDivisionError"]("division by zero")
+    return new_decimal128(cell, left % right)
 
 
 def decimal128_rmod(
@@ -948,7 +1005,10 @@ def decimal128_rmod(
     """`b % a`, when the left operand is not one of ours."""
     ref cell = state()[]
     var right = py_self.unchecked_downcast_value_ptr[Decimal128]()[]
-    return new_decimal128(cell, _operand128(other) % right)
+    var left = _operand128(other)
+    if right.is_zero():
+        return raise_as["PyExc_ZeroDivisionError"]("division by zero")
+    return new_decimal128(cell, left % right)
 
 
 def decimal128_divmod(
@@ -958,6 +1018,8 @@ def decimal128_divmod(
     ref cell = state()[]
     var left = py_self.unchecked_downcast_value_ptr[Decimal128]()[]
     var right = _operand128(other)
+    if right.is_zero():
+        return raise_as["PyExc_ZeroDivisionError"]("division by zero")
     return Python.tuple(
         new_decimal128(cell, left // right), new_decimal128(cell, left % right)
     )
@@ -1098,9 +1160,13 @@ def PyInit__decimo() abi("C") -> PythonObject:
         _ = (
             decimal_builder.def_py_init[bigdecimal_py_init]()
             # --- text ---------------------------------------------------
-            .def_method[bigdecimal_to_string]("to_string")
-            .def_method[bigdecimal_to_repr]("to_repr")
-            .def_method[bigdecimal_to_eng_string]("to_eng_string")
+            .def_method[bigdecimal_to_string](
+                "to_string", docs.DECIMAL_TO_STRING
+            )
+            .def_method[bigdecimal_to_repr]("to_repr", docs.DECIMAL_TO_REPR)
+            .def_method[bigdecimal_to_eng_string](
+                "to_eng_string", docs.DECIMAL_TO_ENG_STRING
+            )
             .def_method[bigdecimal_to_string]("__str__")
             # --- arithmetic ---------------------------------------------
             .def_method[bigdecimal_floordiv]("__floordiv__")
@@ -1130,247 +1196,153 @@ def PyInit__decimo() abi("C") -> PythonObject:
             .def_py_c_method[static_method=False](
                 method_quantize,
                 "quantize",
-                (
-                    "quantize($self, /, exp, rounding=None,"
-                    " context=None)\n--\n\nThe value rounded to the exponent of"
-                    " `exp`."
-                ),
+                docs.DECIMAL_QUANTIZE,
             )
             .def_py_c_method[static_method=False](
                 method_sqrt,
                 "sqrt",
-                (
-                    "sqrt($self, /, context=None, rounding=None)\n--\n\nThe"
-                    " square root."
-                ),
+                docs.DECIMAL_SQRT,
             )
             .def_py_c_method[static_method=False](
                 method_exp,
                 "exp",
-                (
-                    "exp($self, /, context=None, rounding=None)\n--\n\n`e` to"
-                    " the power of the value."
-                ),
+                docs.DECIMAL_EXP,
             )
             .def_py_c_method[static_method=False](
                 method_ln,
                 "ln",
-                (
-                    "ln($self, /, context=None, rounding=None)\n--\n\nThe"
-                    " natural logarithm."
-                ),
+                docs.DECIMAL_LN,
             )
             .def_py_c_method[static_method=False](
                 method_log10,
                 "log10",
-                (
-                    "log10($self, /, context=None, rounding=None)\n--\n\nThe"
-                    " logarithm to base 10."
-                ),
+                docs.DECIMAL_LOG10,
             )
             # --- the mathematics `decimal` does not have ----------------
             .def_py_c_method[static_method=False](
                 method_sin,
                 "sin",
-                (
-                    "sin($self, /, context=None, rounding=None)\n--\n\nThe sine"
-                    " of an angle in radians."
-                ),
+                docs.DECIMAL_SIN,
             )
             .def_py_c_method[static_method=False](
                 method_cos,
                 "cos",
-                (
-                    "cos($self, /, context=None, rounding=None)\n--\n\nThe"
-                    " cosine of an angle in radians."
-                ),
+                docs.DECIMAL_COS,
             )
             .def_py_c_method[static_method=False](
                 method_tan,
                 "tan",
-                (
-                    "tan($self, /, context=None, rounding=None)\n--\n\nThe"
-                    " tangent of an angle in radians."
-                ),
+                docs.DECIMAL_TAN,
             )
             .def_py_c_method[static_method=False](
                 method_arctan,
                 "arctan",
-                (
-                    "arctan($self, /, context=None, rounding=None)\n--\n\nThe"
-                    " inverse tangent, in radians."
-                ),
+                docs.DECIMAL_ARCTAN,
             )
             .def_py_c_method[static_method=False](
                 method_arcsin,
                 "arcsin",
-                (
-                    "arcsin($self, /, context=None, rounding=None)\n--\n\nThe"
-                    " inverse sine, in radians."
-                ),
+                docs.DECIMAL_ARCSIN,
             )
             .def_py_c_method[static_method=False](
                 method_arccos,
                 "arccos",
-                (
-                    "arccos($self, /, context=None, rounding=None)\n--\n\nThe"
-                    " inverse cosine, in radians."
-                ),
+                docs.DECIMAL_ARCCOS,
             )
             .def_py_c_method[static_method=False](
                 method_expm1,
                 "expm1",
-                (
-                    "expm1($self, /, context=None,"
-                    " rounding=None)\n--\n\n`exp(x) - 1`, which keeps its"
-                    " digits for a small value."
-                ),
+                docs.DECIMAL_EXPM1,
             )
             .def_py_c_method[static_method=False](
                 method_log1p,
                 "log1p",
-                (
-                    "log1p($self, /, context=None, rounding=None)\n--\n\n`ln(1"
-                    " + x)`, which keeps its digits for a small value."
-                ),
+                docs.DECIMAL_LOG1P,
             )
             .def_py_c_method[static_method=False](
                 method_sinh,
                 "sinh",
-                (
-                    "sinh($self, /, context=None, rounding=None)\n--\n\nThe"
-                    " hyperbolic sine."
-                ),
+                docs.DECIMAL_SINH,
             )
             .def_py_c_method[static_method=False](
                 method_cosh,
                 "cosh",
-                (
-                    "cosh($self, /, context=None, rounding=None)\n--\n\nThe"
-                    " hyperbolic cosine."
-                ),
+                docs.DECIMAL_COSH,
             )
             .def_py_c_method[static_method=False](
                 method_tanh,
                 "tanh",
-                (
-                    "tanh($self, /, context=None, rounding=None)\n--\n\nThe"
-                    " hyperbolic tangent."
-                ),
+                docs.DECIMAL_TANH,
             )
             .def_py_c_method[static_method=False](
                 method_arcsinh,
                 "arcsinh",
-                (
-                    "arcsinh($self, /, context=None, rounding=None)\n--\n\nThe"
-                    " inverse hyperbolic sine."
-                ),
+                docs.DECIMAL_ARCSINH,
             )
             .def_py_c_method[static_method=False](
                 method_arccosh,
                 "arccosh",
-                (
-                    "arccosh($self, /, context=None, rounding=None)\n--\n\nThe"
-                    " inverse hyperbolic cosine."
-                ),
+                docs.DECIMAL_ARCCOSH,
             )
             .def_py_c_method[static_method=False](
                 method_arctanh,
                 "arctanh",
-                (
-                    "arctanh($self, /, context=None, rounding=None)\n--\n\nThe"
-                    " inverse hyperbolic tangent."
-                ),
+                docs.DECIMAL_ARCTANH,
             )
             .def_py_c_method[static_method=False](
                 method_gamma,
                 "gamma",
-                (
-                    "gamma($self, /, context=None, rounding=None)\n--\n\nThe"
-                    " gamma function."
-                ),
+                docs.DECIMAL_GAMMA,
             )
             .def_py_c_method[static_method=False](
                 method_lgamma,
                 "lgamma",
-                (
-                    "lgamma($self, /, context=None, rounding=None)\n--\n\nThe"
-                    " natural logarithm of `abs(gamma(x))`."
-                ),
+                docs.DECIMAL_LGAMMA,
             )
             .def_py_c_method[static_method=False](
                 method_digamma,
                 "digamma",
-                (
-                    "digamma($self, /, context=None, rounding=None)\n--\n\nThe"
-                    " digamma function, the derivative of `ln(gamma(x))`."
-                ),
+                docs.DECIMAL_DIGAMMA,
             )
             .def_py_c_method[static_method=False](
                 method_beta,
                 "beta",
-                (
-                    "beta($self, /, other, context=None,"
-                    " rounding=None)\n--\n\nThe beta function,"
-                    " `gamma(a) * gamma(b) / gamma(a + b)`."
-                ),
+                docs.DECIMAL_BETA,
             )
             .def_py_c_method[static_method=False](
                 method_erf,
                 "erf",
-                (
-                    "erf($self, /, context=None, rounding=None)\n--\n\nThe"
-                    " error function."
-                ),
+                docs.DECIMAL_ERF,
             )
             .def_py_c_method[static_method=False](
                 method_erfc,
                 "erfc",
-                (
-                    "erfc($self, /, context=None, rounding=None)\n--\n\n`1 -"
-                    " erf(x)`, which keeps its digits for a large value."
-                ),
+                docs.DECIMAL_ERFC,
             )
             .def_py_c_method[static_method=False](
                 method_zeta,
                 "zeta",
-                (
-                    "zeta($self, /, context=None, rounding=None)\n--\n\nThe"
-                    " Riemann zeta function."
-                ),
+                docs.DECIMAL_ZETA,
             )
             .def_py_c_method[static_method=False](
                 method_arctan2,
                 "arctan2",
-                (
-                    "arctan2($self, /, other, context=None,"
-                    " rounding=None)\n--\n\nThe angle of the point `(other,"
-                    " self)`, in radians."
-                ),
+                docs.DECIMAL_ARCTAN2,
             )
             .def_py_c_method[static_method=False](
                 method_hypot,
                 "hypot",
-                (
-                    "hypot($self, /, other, context=None,"
-                    " rounding=None)\n--\n\n`sqrt(self**2 + other**2)`."
-                ),
+                docs.DECIMAL_HYPOT,
             )
             .def_py_c_method[static_method=False](
                 method_to_integral,
                 "to_integral_value",
-                (
-                    "to_integral_value($self, /, rounding=None,"
-                    " context=None)\n--\n\nThe value rounded to an integer."
-                ),
+                docs.DECIMAL_TO_INTEGRAL_VALUE,
             )
             .def_py_c_method[static_method=False](
                 method_to_integral,
                 "to_integral",
-                (
-                    "to_integral($self, /, rounding=None,"
-                    " context=None)\n--\n\nThe same as `to_integral_value()`."
-                ),
+                docs.DECIMAL_TO_INTEGRAL,
             )
             .def_py_c_method[static_method=False](
                 fastcall_round,
@@ -1381,55 +1353,96 @@ def PyInit__decimo() abi("C") -> PythonObject:
                 ),
             )
             # --- comparison ---------------------------------------------
-            .def_method[bigdecimal_compare]("compare")
-            .def_method[bigdecimal_max]("max")
-            .def_method[bigdecimal_min]("min")
+            .def_method[bigdecimal_compare]("compare", docs.DECIMAL_COMPARE)
+            .def_method[bigdecimal_max]("max", docs.DECIMAL_MAX)
+            .def_method[bigdecimal_min]("min", docs.DECIMAL_MIN)
             # --- the `decimal.Decimal` method surface -------------------
-            .def_method[bigdecimal_fma]("fma")
-            .def_method[bigdecimal_normalize]("normalize")
-            .def_method[bigdecimal_adjusted]("adjusted")
-            .def_method[bigdecimal_scaleb]("scaleb")
-            .def_method[bigdecimal_copy_abs]("copy_abs")
-            .def_method[bigdecimal_copy_negate]("copy_negate")
-            .def_method[bigdecimal_copy_sign]("copy_sign")
-            .def_method[bigdecimal_same_quantum]("same_quantum")
-            .def_method[bigdecimal_is_zero]("is_zero")
-            .def_method[bigdecimal_is_signed]("is_signed")
-            .def_method[bigdecimal_is_finite]("is_finite")
-            .def_method[bigdecimal_is_nan]("is_nan")
-            .def_method[bigdecimal_is_infinite]("is_infinite")
-            .def_method[bigdecimal_is_canonical]("is_canonical")
-            .def_method[bigdecimal_canonical]("canonical")
-            .def_method[bigdecimal_conjugate]("conjugate")
-            .def_method[bigdecimal_radix]("radix")
-            .def_method[bigdecimal_copy]("copy")
+            .def_method[bigdecimal_fma]("fma", docs.DECIMAL_FMA)
+            .def_method[bigdecimal_normalize](
+                "normalize", docs.DECIMAL_NORMALIZE
+            )
+            .def_method[bigdecimal_adjusted]("adjusted", docs.DECIMAL_ADJUSTED)
+            .def_method[bigdecimal_scaleb]("scaleb", docs.DECIMAL_SCALEB)
+            .def_method[bigdecimal_copy_abs]("copy_abs", docs.DECIMAL_COPY_ABS)
+            .def_method[bigdecimal_copy_negate](
+                "copy_negate", docs.DECIMAL_COPY_NEGATE
+            )
+            .def_method[bigdecimal_copy_sign](
+                "copy_sign", docs.DECIMAL_COPY_SIGN
+            )
+            .def_method[bigdecimal_same_quantum](
+                "same_quantum", docs.DECIMAL_SAME_QUANTUM
+            )
+            .def_method[bigdecimal_is_zero]("is_zero", docs.DECIMAL_IS_ZERO)
+            .def_method[bigdecimal_is_signed](
+                "is_signed", docs.DECIMAL_IS_SIGNED
+            )
+            .def_method[bigdecimal_is_finite](
+                "is_finite", docs.DECIMAL_IS_FINITE
+            )
+            .def_method[bigdecimal_is_nan]("is_nan", docs.DECIMAL_IS_NAN)
+            .def_method[bigdecimal_is_infinite](
+                "is_infinite", docs.DECIMAL_IS_INFINITE
+            )
+            .def_method[bigdecimal_is_canonical](
+                "is_canonical", docs.DECIMAL_IS_CANONICAL
+            )
+            .def_method[bigdecimal_canonical](
+                "canonical", docs.DECIMAL_CANONICAL
+            )
+            .def_method[bigdecimal_conjugate](
+                "conjugate", docs.DECIMAL_CONJUGATE
+            )
+            .def_method[bigdecimal_radix]("radix", docs.DECIMAL_RADIX)
+            .def_method[bigdecimal_copy]("copy", docs.DECIMAL_COPY)
             # --- digits, neighbours and the total order -----------------
-            .def_method[bigdecimal_remainder_near]("remainder_near")
-            .def_method[bigdecimal_next_plus]("next_plus")
-            .def_method[bigdecimal_next_minus]("next_minus")
-            .def_method[bigdecimal_next_toward]("next_toward")
-            .def_method[bigdecimal_shift]("shift")
-            .def_method[bigdecimal_rotate]("rotate")
-            .def_method[bigdecimal_logical_and]("logical_and")
-            .def_method[bigdecimal_logical_or]("logical_or")
-            .def_method[bigdecimal_logical_xor]("logical_xor")
-            .def_method[bigdecimal_logical_invert]("logical_invert")
-            .def_method[bigdecimal_logb]("logb")
-            .def_method[bigdecimal_compare_total]("compare_total")
-            .def_method[bigdecimal_compare_total_mag]("compare_total_mag")
-            .def_method[bigdecimal_compare]("compare_signal")
-            .def_method[bigdecimal_max_mag]("max_mag")
-            .def_method[bigdecimal_min_mag]("min_mag")
-            .def_method[bigdecimal_number_class]("number_class")
-            .def_method[bigdecimal_is_qnan]("is_qnan")
-            .def_method[bigdecimal_is_snan]("is_snan")
+            .def_method[bigdecimal_remainder_near](
+                "remainder_near", docs.DECIMAL_REMAINDER_NEAR
+            )
+            .def_method[bigdecimal_next_plus](
+                "next_plus", docs.DECIMAL_NEXT_PLUS
+            )
+            .def_method[bigdecimal_next_minus](
+                "next_minus", docs.DECIMAL_NEXT_MINUS
+            )
+            .def_method[bigdecimal_next_toward](
+                "next_toward", docs.DECIMAL_NEXT_TOWARD
+            )
+            .def_method[bigdecimal_shift]("shift", docs.DECIMAL_SHIFT)
+            .def_method[bigdecimal_rotate]("rotate", docs.DECIMAL_ROTATE)
+            .def_method[bigdecimal_logical_and](
+                "logical_and", docs.DECIMAL_LOGICAL_AND
+            )
+            .def_method[bigdecimal_logical_or](
+                "logical_or", docs.DECIMAL_LOGICAL_OR
+            )
+            .def_method[bigdecimal_logical_xor](
+                "logical_xor", docs.DECIMAL_LOGICAL_XOR
+            )
+            .def_method[bigdecimal_logical_invert](
+                "logical_invert", docs.DECIMAL_LOGICAL_INVERT
+            )
+            .def_method[bigdecimal_logb]("logb", docs.DECIMAL_LOGB)
+            .def_method[bigdecimal_compare_total](
+                "compare_total", docs.DECIMAL_COMPARE_TOTAL
+            )
+            .def_method[bigdecimal_compare_total_mag](
+                "compare_total_mag", docs.DECIMAL_COMPARE_TOTAL_MAG
+            )
+            .def_method[bigdecimal_compare](
+                "compare_signal", docs.DECIMAL_COMPARE_SIGNAL
+            )
+            .def_method[bigdecimal_max_mag]("max_mag", docs.DECIMAL_MAX_MAG)
+            .def_method[bigdecimal_min_mag]("min_mag", docs.DECIMAL_MIN_MAG)
+            .def_method[bigdecimal_number_class](
+                "number_class", docs.DECIMAL_NUMBER_CLASS
+            )
+            .def_method[bigdecimal_is_qnan]("is_qnan", docs.DECIMAL_IS_QNAN)
+            .def_method[bigdecimal_is_snan]("is_snan", docs.DECIMAL_IS_SNAN)
             .def_py_c_method[static_method=False](
                 method_to_integral,
                 "to_integral_exact",
-                (
-                    "to_integral_exact($self, /, rounding=None,"
-                    " context=None)\n--\n\nThe same as `to_integral_value()`."
-                ),
+                docs.DECIMAL_TO_INTEGRAL_EXACT,
             )
         )
         # --- the fixed-width type -----------------------------------
@@ -1470,23 +1483,27 @@ def PyInit__decimo() abi("C") -> PythonObject:
         _ = (
             decimal128_builder.def_py_init[decimal128_py_init]()
             .def_method[decimal128_to_string]("__str__")
-            .def_method[decimal128_to_string]("to_string")
+            .def_method[decimal128_to_string](
+                "to_string", docs.DECIMAL128_TO_STRING
+            )
             .def_method[decimal128_to_repr]("__repr__")
-            .def_method[decimal128_to_repr]("to_repr")
+            .def_method[decimal128_to_repr]("to_repr", docs.DECIMAL128_TO_REPR)
             .def_method[decimal128_to_int]("__int__")
             .def_method[decimal128_to_float]("__float__")
             .def_method[decimal128_bool]("__bool__")
             .def_method[decimal128_neg]("__neg__")
             .def_method[decimal128_pos]("__pos__")
             .def_method[decimal128_abs]("__abs__")
-            .def_method[decimal128_sqrt]("sqrt")
-            .def_method[decimal128_exp]("exp")
-            .def_method[decimal128_ln]("ln")
-            .def_method[decimal128_log10]("log10")
-            .def_method[decimal128_sin]("sin")
-            .def_method[decimal128_cos]("cos")
-            .def_method[decimal128_tan]("tan")
-            .def_method[decimal128_quantize]("quantize")
+            .def_method[decimal128_sqrt]("sqrt", docs.DECIMAL128_SQRT)
+            .def_method[decimal128_exp]("exp", docs.DECIMAL128_EXP)
+            .def_method[decimal128_ln]("ln", docs.DECIMAL128_LN)
+            .def_method[decimal128_log10]("log10", docs.DECIMAL128_LOG10)
+            .def_method[decimal128_sin]("sin", docs.DECIMAL128_SIN)
+            .def_method[decimal128_cos]("cos", docs.DECIMAL128_COS)
+            .def_method[decimal128_tan]("tan", docs.DECIMAL128_TAN)
+            .def_method[decimal128_quantize](
+                "quantize", docs.DECIMAL128_QUANTIZE
+            )
             .def_method[decimal128_floordiv]("__floordiv__")
             .def_method[decimal128_rfloordiv]("__rfloordiv__")
             .def_method[decimal128_mod]("__mod__")
@@ -1496,25 +1513,40 @@ def PyInit__decimo() abi("C") -> PythonObject:
             .def_method[decimal128_round]("_round")
             .def_method[decimal128_to_ieee754_hex]("_to_ieee754_hex")
             .def_method[decimal128_from_ieee754_hex]("_from_ieee754_hex")
-            .def_method[decimal128_to_decimal]("to_decimal")
-            .def_method[decimal128_cot]("cot")
-            .def_method[decimal128_sec]("sec")
-            .def_method[decimal128_csc]("csc")
-            .def_method[decimal128_cbrt]("cbrt")
-            .def_method[decimal128_normalize]("normalize")
-            .def_method[decimal128_root]("root")
-            .def_method[decimal128_log]("log")
-            .def_method[decimal128_fma]("fma")
-            .def_method[decimal128_max]("max")
-            .def_method[decimal128_min]("min")
-            .def_method[decimal128_same_quantum]("same_quantum")
-            .def_method[decimal128_adjusted]("adjusted")
-            .def_method[decimal128_is_zero]("is_zero")
-            .def_method[decimal128_is_signed]("is_signed")
-            .def_method[decimal128_is_integer]("is_integer")
+            .def_method[decimal128_to_decimal](
+                "to_decimal", docs.DECIMAL128_TO_DECIMAL
+            )
+            .def_method[decimal128_cot]("cot", docs.DECIMAL128_COT)
+            .def_method[decimal128_sec]("sec", docs.DECIMAL128_SEC)
+            .def_method[decimal128_csc]("csc", docs.DECIMAL128_CSC)
+            .def_method[decimal128_cbrt]("cbrt", docs.DECIMAL128_CBRT)
+            .def_method[decimal128_normalize](
+                "normalize", docs.DECIMAL128_NORMALIZE
+            )
+            .def_method[decimal128_root]("root", docs.DECIMAL128_ROOT)
+            .def_method[decimal128_log]("log", docs.DECIMAL128_LOG)
+            .def_method[decimal128_fma]("fma", docs.DECIMAL128_FMA)
+            .def_method[decimal128_max]("max", docs.DECIMAL128_MAX)
+            .def_method[decimal128_min]("min", docs.DECIMAL128_MIN)
+            .def_method[decimal128_same_quantum](
+                "same_quantum", docs.DECIMAL128_SAME_QUANTUM
+            )
+            .def_method[decimal128_adjusted](
+                "adjusted", docs.DECIMAL128_ADJUSTED
+            )
+            .def_method[decimal128_is_zero]("is_zero", docs.DECIMAL128_IS_ZERO)
+            .def_method[decimal128_is_signed](
+                "is_signed", docs.DECIMAL128_IS_SIGNED
+            )
+            .def_method[decimal128_is_integer](
+                "is_integer", docs.DECIMAL128_IS_INTEGER
+            )
             .def_method[decimal128_rdivmod]("__rdivmod__")
             .def_method[decimal128_rpower]("__rpow__")
         )
+
+        # --- the integer type ---------------------------------------
+        register_bigint(m)
 
         return m.finalize()
     except e:
@@ -1568,14 +1600,46 @@ def not_implemented() raises -> PythonObject:
 
 
 def convert_big_int(other: PythonObject) raises -> BigDecimal:
-    """An `int` too wide for a machine word, or an `int` subclass such as
-    `bool`. Off the hot path on purpose, so it can afford the text detour.
+    """An `int` too wide for a machine word, or a `BigInt`."""
+    if is_bigint(other._obj_ptr):
+        return BigDecimal(bigint_of(other._obj_ptr)[])
+    if Python().cpython().PyLong_Check(other._obj_ptr):
+        return BigDecimal(int_to_bigint(other._obj_ptr))
+    raise Error("no implicit conversion from this type")
+
+
+def text_of(object: PythonObject) raises -> String:
+    """`str(object)`, which raises where `String(object)` ends the process.
+
+    That happens when `__str__` itself raises, as that of an `int` of more than
+    4300 digits does, and when the text has half of a surrogate pair, which
+    UTF-8 cannot write.
     """
-    var builtins = Python.import_module("builtins")
-    if not Bool(builtins.isinstance(other, builtins.int)):
-        raise Error("no implicit conversion from this type")
-    # `str(True)` is "True", so go through `int()` rather than the text.
-    return BigDecimal(String(builtins.int(other)))
+    ref cpython = Python().cpython()
+    var text = cpython.PyObject_Str(object._obj_ptr)
+    if not text:
+        cpython.PyErr_Clear()
+        raise Error("the argument has no text form")
+    var owned = PythonObject(from_owned=text)
+    var borrowed = cpython.PyUnicode_AsUTF8AndSize(owned._obj_ptr)
+    if not borrowed:
+        cpython.PyErr_Clear()
+        raise Error("the argument has characters that cannot be read")
+    return String(borrowed.value())
+
+
+def integer_of(truncated: BigDecimal) raises -> PythonObject:
+    """The Python `int` of a decimal without a fraction, of any size."""
+    var value = BigInt.from_biguint(truncated.coefficient)
+    if value.is_zero():
+        return bigint_to_int(value)
+    if truncated.scale < 0:
+        value *= BigInt(10).power(-truncated.scale)
+    elif truncated.scale > 0:
+        value = value // BigInt(10).power(truncated.scale)
+    if truncated.sign:
+        value = -value
+    return bigint_to_int(value)
 
 
 def convert_operand(other: PythonObject) raises -> BigDecimal:
@@ -1762,19 +1826,14 @@ def bigdecimal_py_init(
         Decimal((0, (1, 2), -1))  # sign, digits, exponent -- as_tuple()'s form
         Decimal()              # zero
     """
-    if len(args) == 0:
+    var given = constructor_argument(args, kwargs, "Decimal")
+    if not given:
         self = BigDecimal.zero()
         return
-    if len(args) != 1:
-        raise Error(
-            "Decimal() takes at most 1 argument ("
-            + String(len(args))
-            + " given)"
-        )
     # A float is read exactly, like `decimal.Decimal(float)`. Everything else
     # -- str, int, another Decimal -- goes through its string form.
     ref cpython = Python().cpython()
-    var argument = args[0]
+    var argument = given.take()
 
     # An `int` without the text detour. `Decimal(n)` inside a loop is how
     # every series in `python/benchmarks/workload.py` is written, and
@@ -1791,6 +1850,8 @@ def bigdecimal_py_init(
             self = BigDecimal.from_integral_scalar(Int64(-1))
             return
         cpython.PyErr_Clear()
+        self = BigDecimal(int_to_bigint(argument._obj_ptr))
+        return
 
     if cpython.PyFloat_CheckExact(argument._obj_ptr):
         self = BigDecimal.from_float_scalar(
@@ -1811,6 +1872,10 @@ def bigdecimal_py_init(
         self = argument.unchecked_downcast_value_ptr[BigDecimal]()[].copy()
         return
 
+    if is_bigint(argument._obj_ptr):
+        self = BigDecimal(bigint_of(argument._obj_ptr)[])
+        return
+
     # A `str` is parsed out of CPython's own buffer. `String(argument)` would
     # allocate a Mojo string and copy the text into it first, which for
     # `Decimal("10000.00")` was a third of the call.
@@ -1827,7 +1892,7 @@ def bigdecimal_py_init(
     # The Mojo error carries a whole traceback with terminal colours in it,
     # which is not what a Python programmer should see from a constructor.
     try:
-        self = BigDecimal(String(argument))
+        self = BigDecimal(text_of(argument))
     except:
         # `as_tuple()`'s own form, so that the round trip closes: sign, the
         # digits one by one, and the exponent. Asked here, where the parse
@@ -1840,7 +1905,12 @@ def bigdecimal_py_init(
         ):
             self = _from_components(argument)
             return
-        raise Error(String("could not parse as a decimal: ", argument))
+        var shown: String
+        try:
+            shown = text_of(argument)
+        except:
+            shown = "the argument has no text form"
+        raise Error(String("could not parse as a decimal: ", shown))
 
 
 def bigdecimal_to_string(py_self: PythonObject) raises -> PythonObject:
@@ -2343,8 +2413,8 @@ def float_builtin() raises -> PythonObject:
 def bigdecimal_int(py_self: PythonObject) raises -> PythonObject:
     """Return int(self), truncating towards zero.
 
-    Built from the text rather than `BigDecimal.__int__`, which goes through a
-    64-bit `Int` and so cannot carry a value with more than nineteen digits.
+    Not through `BigDecimal.__int__`, which gives a 64-bit `Int` and so cannot
+    carry a value with more than nineteen digits.
     Python's `int` has no such limit, and neither does `decimal`.
     """
     var self_ptr = py_self.unchecked_downcast_value_ptr[BigDecimal]()
@@ -2361,8 +2431,7 @@ def bigdecimal_int(py_self: PythonObject) raises -> PythonObject:
         ref cpython = Python().cpython()
         return PythonObject(from_owned=cpython.PyLong_FromSsize_t(word))
 
-    var builtins = Python.import_module("builtins")
-    return builtins.int(PythonObject(truncated.to_string(force_plain=True)))
+    return integer_of(truncated)
 
 
 def bigdecimal_float(py_self: PythonObject) raises -> PythonObject:
@@ -2380,24 +2449,21 @@ def bigdecimal_trunc(py_self: PythonObject) raises -> PythonObject:
     """Return math.trunc(self): the integer part, towards zero."""
     var self_ptr = py_self.unchecked_downcast_value_ptr[BigDecimal]()
     var truncated = self_ptr[].truncate()
-    var builtins = Python.import_module("builtins")
-    return builtins.int(PythonObject(truncated.to_string(force_plain=True)))
+    return integer_of(truncated)
 
 
 def bigdecimal_floor(py_self: PythonObject) raises -> PythonObject:
     """Return math.floor(self)."""
     var self_ptr = py_self.unchecked_downcast_value_ptr[BigDecimal]()
     var value = self_ptr[].__floor__()
-    var builtins = Python.import_module("builtins")
-    return builtins.int(PythonObject(value.to_string(force_plain=True)))
+    return integer_of(value)
 
 
 def bigdecimal_ceil(py_self: PythonObject) raises -> PythonObject:
     """Return math.ceil(self)."""
     var self_ptr = py_self.unchecked_downcast_value_ptr[BigDecimal]()
     var value = self_ptr[].__ceil__()
-    var builtins = Python.import_module("builtins")
-    return builtins.int(PythonObject(value.to_string(force_plain=True)))
+    return integer_of(value)
 
 
 def bigdecimal_round(
@@ -2411,8 +2477,7 @@ def bigdecimal_round(
     var self_ptr = py_self.unchecked_downcast_value_ptr[BigDecimal]()
     if len(args) == 0 or args[0] is PythonObject(None):
         var value = self_ptr[].round(0, RoundingMode.ROUND_HALF_EVEN)
-        var builtins = Python.import_module("builtins")
-        return builtins.int(PythonObject(value.to_string(force_plain=True)))
+        return integer_of(value)
     var result = self_ptr[].round(Int(py=args[0]), RoundingMode.ROUND_HALF_EVEN)
     return new_decimal(state()[], result^)
 
@@ -4111,10 +4176,7 @@ def fastcall_round(
             var value = _value_of(py_self)[].round(
                 0, RoundingMode.ROUND_HALF_EVEN
             )
-            var builtins = Python.import_module("builtins")
-            return builtins.int(
-                PythonObject(value.to_string(force_plain=True))
-            ).steal_data()
+            return integer_of(value).steal_data()
         ref cell = state()[]
         var result = _value_of(py_self)[].round(Int(py=places), cell.rounding)
         # `round(x, n)` is a quantize, with the same limit.

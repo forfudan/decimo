@@ -7,6 +7,7 @@ modes and the error types.
 
 import copy
 import decimal
+import doctest
 import inspect
 import math
 import operator
@@ -1434,6 +1435,64 @@ except ZeroDivisionError:
     pass
 print("[PASS] Decimal128 refuses what it cannot hold")
 
+
+# The constructors take `value=` and refuse what they do not know.
+for _type in (decimo.Decimal, D128):
+    assert _type(value="1.5") == _type("1.5") == _type("1.5", context=None)
+    for _arguments, _keywords in [((), {"x": 3}), (("1",), {"value": 1})]:
+        try:
+            _type(*_arguments, **_keywords)
+        except ValueError:
+            continue
+        raise AssertionError("an unknown argument should raise")
+print("[PASS] the constructors take the value by keyword")
+
+# Whole numbers of any length, and a zero with a large exponent.
+_long = decimal.Decimal("12345678901234567890123456789012345.5")
+for _x in (_long, -_long, decimal.Decimal("99999999999999999999999999999999.1")):
+    _y = decimo.Decimal(str(_x))
+    for _function in (math.floor, math.ceil, math.trunc, int, round):
+        assert _function(_y) == _function(_x), (_function, _x)
+for _function in (math.floor, math.ceil, math.trunc, int, round):
+    assert _function(decimo.Decimal("0E+2000000000")) == 0
+print("[PASS] floor and ceil of long numbers are exact")
+
+# `Decimal128` holds integers of up to 96 bits.
+assert D128(10**25) == 10**25 == D128("10000000000000000000000000")
+assert str(D128(1) + 10**25) == str(10**25 + 1)
+assert str(D128(2**96 - 1)) == str(2**96 - 1) == str(-D128(1 - 2**96))
+for _x in (2**96, -(10**6000), decimo.BigInt(2) ** 96):
+    try:
+        D128(_x)
+    except ValueError as _error:
+        assert "too large" in str(_error) and "Traceback" not in str(_error)
+        continue
+    raise AssertionError("an integer that is too large should raise")
+for _function in (operator.floordiv, operator.mod, divmod):
+    for _left, _right in ((D128(1), 0), (D128(1), D128(0)), (1, D128(0))):
+        try:
+            _function(_left, _right)
+        except ZeroDivisionError:
+            continue
+        raise AssertionError("division by zero should raise")
+print("[PASS] Decimal128 with long integers and zero divisors")
+
+# Every public method has a docstring, and its examples are true.
+_parser, _runner = doctest.DocTestParser(), doctest.DocTestRunner()
+for _type in (decimo.Decimal, D128):
+    _names = [_n for _n in dir(_type) if not _n.startswith("_")]
+    for _member in [_type] + [
+        getattr(_type, _n) for _n in _names if _n not in ("MAX", "MIN")
+    ]:
+        _text = inspect.getdoc(_member)
+        assert _text, f"{_member} has no docstring"
+        _runner.run(
+            _parser.get_doctest(_text, dict(vars(decimo)), str(_member), None, 0)
+        )
+assert _runner.summarize().failed == 0
+assert _runner.tries > 80
+assert str(inspect.signature(decimo.Decimal.max)) == "(self, other, /)"
+print("[PASS] docstrings and their examples")
 
 print()
 
