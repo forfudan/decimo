@@ -200,6 +200,10 @@ def test_the_real_part_beside_a_whole_number() raises:
     testing.assert_true(
         (-z).erfc(5, down).real == BigDecimal("2" if above else "1.9999")
     )
+    # Here the exponential is large enough to matter again.
+    var b = BigDecimal("4.7802E+35")
+    z = BigComplex(b.subtract(BigDecimal("7.82E-35")), b)
+    _check(z.erf(5), "1.0002", "-0.000012624", "close to the diagonal")
     # The real part of `erf` is `5.8E-3967`.
     z = BigComplex("1E-390869000+3E+4j")
     testing.assert_true(z.erfc(5, down).real == BigDecimal("0.99999"))

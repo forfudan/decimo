@@ -114,7 +114,8 @@ def erf(
 
     Raises:
         ValueError: If the precision is not positive.
-        OverflowError: If a part is too large or too small to hold.
+        OverflowError: If a part is too large or too small to hold, or both
+            parts of `z` are too large to reduce the angle of `e^(-z^2)`.
         Error: If the rounding of a part could not be decided.
     """
     _check_precision(precision, "BigComplex.erf()")
@@ -154,7 +155,8 @@ def erfc(
 
     Raises:
         ValueError: If the precision is not positive.
-        OverflowError: If a part is too large or too small to hold.
+        OverflowError: If a part is too large or too small to hold, or both
+            parts of `z` are too large to reduce the angle of `e^(-z^2)`.
         Error: If the rounding of a part could not be decided.
     """
     _check_precision(precision, "BigComplex.erfc()")
@@ -197,7 +199,8 @@ def _rounded_parts(
         The real part asked for, and the imaginary part of `erf(|a| + |b|i)`.
 
     Raises:
-        OverflowError: If a part is too large or too small to hold.
+        OverflowError: If a part is too large or too small to hold, or both
+            parts of `z` are too large to reduce the angle of `e^(-z^2)`.
         Error: If the rounding of a part could not be decided.
     """
     var a = abs(z.real)
@@ -245,7 +248,7 @@ def _power(a: BigDecimal, b: BigDecimal, function: String) raises -> BigDecimal:
         function: The caller, for the message.
 
     Returns:
-        The value to a few digits, or zero if it is below one hundredth.
+        The value to a few digits, or zero if both parts are below 0.1.
 
     Raises:
         OverflowError: If `e` to that power is out of range, or the angle of

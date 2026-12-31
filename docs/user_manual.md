@@ -2508,8 +2508,9 @@ leave none:
 print(BigComplex("20+1j").erfc(10))      # (-1.030180008E-175-1.041515507E-175j)
 ```
 
-Both are about as large as `e^(b^2 - a^2)` for `z = a + bi`. A part too large or
-too small to represent raises `OverflowError`.
+A part too large or too small to represent raises `OverflowError`. So does a `z`
+with two extremely large parts, such as `1E+1000000000+1E+1000000000j`, whose
+angle would take too many digits of `π`.
 
 <!-- mdbook: page file="decimal128/index.md" -->
 ## Part VI — Decimal128 (`Dec128`)
