@@ -2534,7 +2534,8 @@ One raises `ValueError`. A part too large or too small to represent raises
 
 The time grows with the imaginary part of `z`. Beyond about `8E+6` it raises
 `OverflowError`, unless the real part is large enough for a few terms of
-`1 + 1/2^z + 1/3^z + ...` to do.
+`1 + 1/2^z + 1/3^z + ...` to do. An extremely large one, from `1E+10000` on, can
+raise even then.
 
 <!-- mdbook: page file="decimal128/index.md" -->
 ## Part VI — Decimal128 (`Dec128`)

@@ -105,6 +105,11 @@ megabytes at this limit.
 """
 
 
+comptime _MOST_PLACES = 10_000
+"""Digits before the point the imaginary part may have when more than one term
+has to be added up. Each prime takes a logarithm with as many digits."""
+
+
 # ===----------------------------------------------------------------------=== #
 # The function
 # ===----------------------------------------------------------------------=== #
@@ -160,10 +165,14 @@ def zeta(
     if not real:
         real = _beside_minus_a_half(a, b, precision, rounding_mode)
     if not real and a > BigDecimal((precision + 4) * 10 // 3 + 3):
-        # The value is `1 + 1/2^z + ...`.
-        var rest = _from_binary(a, b, _START, 4 * widest, True, False, True)
+        # The value is `1 + 1/2^z + ...`, above one for a small `b`.
+        var is_below = False
+        if _size(b) > -20:
+            is_below = _from_binary(
+                a, b, _START, 4 * widest, True, False, True
+            ).real.sign
         real = _rounded_beside(
-            BigDecimal(1), precision, rounding_mode, rest.real.sign
+            BigDecimal(1), precision, rounding_mode, is_below
         )
     var width = precision + _START
     while not (Bool(real) and Bool(imag)):
@@ -507,7 +516,7 @@ def _slope(a: BigDecimal, width: Int, most: Int) raises -> BigDecimal:
         var needed = _envelope(a) + steep - value.adjusted()
         if needed <= short:
             return value^
-        short = needed
+        short = 2 * needed
 
 
 def _curve(a: BigDecimal, width: Int, most: Int) raises -> BigDecimal:
@@ -586,17 +595,15 @@ def _wide_zeta(
                 )
                 if left_real:
                     # Next to a negative even integer the square of `b` counts.
-                    var more = _times(-_curve(a, width + 3, most), _times(b, b))
-                    real = _leading_sum([real.copy(), more^], width + 3)
-                    if not real.is_zero():
-                        # Of the two, the first can be far below the range.
-                        var part = max(tiny - real.adjusted(), -(1 << 61))
-                        left_real = (
-                            part + max(tiny, -(1 << 61)) + envelope
-                            >= -width - 2
-                        )
+                    var sum = _beside_an_even_integer(
+                        a, b, width, most, tiny, envelope
+                    )
+                    if sum:
+                        real = sum.take()
+                        left_real = False
             if want_imag:
-                var slope = _slope(a, width, most)
+                # A product is off by up to ten times as many units as a factor.
+                var slope = _slope(a, width + 2, most)
                 left_imag = (
                     is_left
                     and tiny + envelope + steep - slope.adjusted() >= -width - 2
@@ -608,6 +615,53 @@ def _wide_zeta(
     return BigComplex(
         rest.real if left_real else real, rest.imag if left_imag else imag
     )
+
+
+def _beside_an_even_integer(
+    a: BigDecimal,
+    b: BigDecimal,
+    width: Int,
+    most: Int,
+    tiny: Int,
+    envelope: Int,
+) raises -> Optional[BigDecimal]:
+    """Returns `zeta(a) - b^2 zeta''(a) / 2`, the real part of `zeta(a + bi)`
+    for a tiny `b` and an `a` next to a negative even integer.
+
+    Args:
+        a: The real part of the argument.
+        b: The imaginary part, positive.
+        width: The significant digits.
+        most: The most digits to lose to a cancellation.
+        tiny: The size of the square of `b` times the steepness.
+        envelope: What `_envelope(a)` returns.
+
+    Returns:
+        The value, within `_SLACK` units, or `None` if the next terms matter.
+
+    Raises:
+        Error: Propagated from the arithmetic.
+    """
+    var digits = width + 3
+    while digits <= most:
+        var first = _on_the_axis(a, digits)
+        var second = _times(-_curve(a, digits, most), _times(b, b))
+        var top = second.adjusted()
+        if not first.is_zero():
+            top = max(top, first.adjusted())
+        var sum = _leading_sum([first^, second^], digits)
+        if sum.is_zero():
+            digits *= 2
+            continue
+        # Of the two, the first can be far below the range.
+        var part = max(tiny - sum.adjusted(), -(1 << 61))
+        if part + max(tiny, -(1 << 61)) + envelope >= -width - 2:
+            return None
+        var lost = top - sum.adjusted()
+        if digits - lost >= width + 2:
+            return sum^
+        digits = width + 3 + lost
+    return None
 
 
 def _from_binary(
@@ -824,17 +878,17 @@ def _less_one(a: BigDecimal, b: BigDecimal, working: Int) raises -> _Parts:
         var angle = bigfloat_arithmetics.multiply(
             _to_binary(b, wider), log, wider
         )
+        var turn = _cosine_and_sine(angle, working)
         var top = _leading(size) + 1
         return _Parts(
-            bigfloat_arithmetics.multiply(
-                size, _cos_kernel(angle, working), working
-            ),
-            -bigfloat_arithmetics.multiply(
-                size, _sin_kernel(angle, working), working
-            ),
+            bigfloat_arithmetics.multiply(size, turn[0], working),
+            -bigfloat_arithmetics.multiply(size, turn[1], working),
             top,
             top,
         )
+
+    if _size(b) > _MOST_PLACES:
+        raise _large_angle()
 
     # The formula needs `2 pi` times the count to be well above `|z|`, and more
     # terms spare it Bernoulli numbers.
@@ -904,6 +958,26 @@ def _less_one(a: BigDecimal, b: BigDecimal, working: Int) raises -> _Parts:
         top,
         top,
     )
+
+
+def _cosine_and_sine(
+    angle: BigFloat, working: Int
+) raises -> Tuple[BigFloat, BigFloat]:
+    """Returns the cosine and the sine of an angle that can be extremely small.
+
+    Args:
+        angle: The angle, not negative.
+        working: The bits to work in.
+
+    Returns:
+        The two values.
+
+    Raises:
+        Error: Propagated from the arithmetic.
+    """
+    if _leading(angle) < -working:
+        return (BigFloat.from_int(1, 1), angle.copy())
+    return (_cos_kernel(angle, working), _sin_kernel(angle, working))
 
 
 def _to_float64(x: BigDecimal) raises -> Float64:
@@ -984,17 +1058,15 @@ def _sum_of_powers(
                 size = exp_at_width(
                     -bigfloat_arithmetics.multiply(x, log, wider), wider
                 )
-            var angle = bigfloat_arithmetics.multiply(y, log, wider)
+            var turn = _cosine_and_sine(
+                bigfloat_arithmetics.multiply(y, log, wider), wider
+            )
             real = _signed_fixed(
-                bigfloat_arithmetics.multiply(
-                    size, _cos_kernel(angle, wider), wider
-                ),
+                bigfloat_arithmetics.multiply(size, turn[0], wider),
                 scale,
             )
             imag = -_signed_fixed(
-                bigfloat_arithmetics.multiply(
-                    size, _sin_kernel(angle, wider), wider
-                ),
+                bigfloat_arithmetics.multiply(size, turn[1], wider),
                 scale,
             )
         if k < count:

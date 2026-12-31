@@ -268,8 +268,37 @@ def test_beside_the_points_where_no_width_is_enough() raises:
     )
 
 
+def test_what_cancels_next_to_a_negative_even_integer() raises:
+    """There `zeta(a)` and the term with the square of `b` almost cancel."""
+    var down = RoundingMode.ROUND_DOWN
+    var z = BigComplex(
+        "-1.99999999999999999999999999999999999999710344645+5.179E-20j"
+    )
+    testing.assert_equal(String(z.zeta(5, down).real), "-1.0347E-50")
+    z = BigComplex(
+        "-1.999999999999999999999999999999999999999072270478267030+2.931E-20j"
+    )
+    testing.assert_equal(String(z.zeta(5, down).real), "-1.0666E-56")
+
+
+def test_a_tiny_imaginary_part_with_large_digits() raises:
+    """The slope is about 1.004 and `b` about 9.86, so the rounding of one
+    counts almost ten times in the product."""
+    var down = RoundingMode.ROUND_DOWN
+    var z = BigComplex("0.040043+9.857686321443484914797118368580E-60j")
+    testing.assert_equal(String(z.zeta(5, down).imag), "-9.9007E-60")
+    z = BigComplex("0.040056+9.857397018196432809683374369316E-60j")
+    testing.assert_equal(String(z.zeta(5, down).imag), "-9.9006E-60")
+
+
 def test_at_the_ends_of_the_exponent_range() raises:
     """Squares on the way are out of range there."""
+    _check(
+        BigComplex("100+1E-1400000000000000000j").zeta(5),
+        "1",
+        "-5.4680E-1400000000000000031",
+        "a tiny angle",
+    )
     _check(
         BigComplex("1+1E-2300000000000000000j").zeta(5),
         "0.57722",
@@ -284,6 +313,8 @@ def test_at_the_ends_of_the_exponent_range() raises:
         _ = BigComplex("-5E+17+1j").zeta()
     with testing.assert_raises(contains="angle"):
         _ = BigComplex("2+1E+1000000000j").zeta()
+    with testing.assert_raises(contains="angle"):
+        _ = BigComplex("40+1E+40000j").zeta()
     with testing.assert_raises(contains="too many terms"):
         _ = BigComplex("0.5+1E+7j").zeta()
     # A large real part needs only a few terms.
