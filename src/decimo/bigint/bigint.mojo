@@ -2176,6 +2176,23 @@ struct BigInt(
         """
         return bigint_comparison.compare(self, other)
 
+    def clamp(self, lower: Self, upper: Self) raises -> Self:
+        """Clamps this value into the closed interval `[lower, upper]`.
+        See `clamp()` for more information.
+
+        Args:
+            lower: The inclusive lower bound.
+            upper: The inclusive upper bound.
+
+        Returns:
+            `lower` if `self < lower`, `upper` if `self > upper`, otherwise
+            `self`.
+
+        Raises:
+            ValueError: If `lower > upper`.
+        """
+        return bigint_comparison.clamp(self, lower, upper)
+
     # ===------------------------------------------------------------------=== #
     # Bitwise operations
     # ===------------------------------------------------------------------=== #
@@ -2549,6 +2566,35 @@ struct BigInt(
             `True` if the value is positive, `False` otherwise.
         """
         return not self.sign and not self.is_zero()
+
+    def signum(self) -> Self:
+        """Returns the sign of this value: 1, -1, or 0 for zero.
+
+        Returns:
+            The sign, as a `BigInt`.
+        """
+        if self.is_zero():
+            return Self.zero()
+        return Self.negative_one() if self.sign else Self.one()
+
+    def is_integer(self) -> Bool:
+        """Returns True, as Python's `int.is_integer()` does.
+
+        It lets code that takes any of the number types ask the same question.
+
+        Returns:
+            Always `True`.
+        """
+        return True
+
+    def as_integer_ratio(self) -> Tuple[Self, Self]:
+        """Returns the value as a fraction, as Python's
+        `int.as_integer_ratio()` does.
+
+        Returns:
+            The pair of this value and one.
+        """
+        return (self.copy(), Self.one())
 
     def is_one(self) -> Bool:
         """Returns True if the value is exactly 1.

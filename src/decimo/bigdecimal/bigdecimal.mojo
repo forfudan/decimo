@@ -2353,6 +2353,23 @@ struct BigDecimal(
         """
         return bigdecimal_comparison.min(self, other)
 
+    def clamp(self, lower: Self, upper: Self) raises -> Self:
+        """Clamps this value into the closed interval `[lower, upper]`.
+        See `clamp()` for more information.
+
+        Args:
+            lower: The inclusive lower bound.
+            upper: The inclusive upper bound.
+
+        Returns:
+            `lower` if `self < lower`, `upper` if `self > upper`, otherwise
+            `self`.
+
+        Raises:
+            ValueError: If `lower > upper`.
+        """
+        return bigdecimal_comparison.clamp(self, lower, upper)
+
     # === Constants === #
 
     @always_inline
@@ -3751,6 +3768,44 @@ struct BigDecimal(
             return 0
         return self.coefficient.number_of_digits() - 1 - self.scale
 
+    def exponent(self) -> Int:
+        """Returns the power of ten that `significand()` is multiplied by.
+
+        It is the exponent of `as_tuple()`, and of `decimal`'s in Python. The
+        value is `significand() * 10^exponent()`, with a minus sign if
+        `is_negative()`.
+
+        Examples:
+
+        ```
+        BigDecimal("123.45").exponent()   # -2
+        BigDecimal("1.50").exponent()     # -2
+        BigDecimal("12E+3").exponent()    # 3
+        ```
+
+        Returns:
+            The exponent.
+        """
+        return -self.scale
+
+    def significand(self) -> BigInt:
+        """Returns the digits of this number as an integer, without the sign.
+
+        Trailing zeros count: that of `1.50` is 150. See `exponent()`.
+
+        Examples:
+
+        ```
+        BigDecimal("-123.45").significand()   # 12345
+        BigDecimal("1.50").significand()      # 150
+        BigDecimal("12E+3").significand()     # 12
+        ```
+
+        Returns:
+            The integer, not negative.
+        """
+        return BigInt.from_biguint(self.coefficient)
+
     def as_tuple(self) -> Tuple[Bool, List[UInt8], Int]:
         """Returns a 3-tuple `(sign, digits, exponent)`.
 
@@ -4146,6 +4201,17 @@ struct BigDecimal(
             True if strictly positive, False otherwise.
         """
         return not self.sign and not self.coefficient.is_zero()
+
+    def signum(self) -> Self:
+        """Returns the sign of this value: 1, -1, or 0 for a zero of either
+        sign.
+
+        Returns:
+            The sign, as a `BigDecimal`.
+        """
+        if self.is_zero():
+            return Self(0)
+        return Self(-1) if self.sign else Self(1)
 
     def is_odd(self) raises -> Bool:
         """Returns True if this number represents an odd value.
