@@ -1247,6 +1247,9 @@ print(x.round(0, .half_up))         # 3
 A mode can be matched. The compiler warns when a case is missing.
 
 ```mojo
+from decimo.prelude import *
+
+
 def rounds_to_nearest(mode: RoundingMode) -> Bool:
     match mode:
         case .half_up | .half_down | .half_even:
