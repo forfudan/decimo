@@ -1216,19 +1216,22 @@ print(Decimal("-1.9").__trunc__())  # -1
 
 #### RoundingMode
 
-Every type in decimo that rounds uses the same seven modes. Each mode has two
-spellings that are the same value: the constant `ROUND_DOWN` and the member
-`RoundingMode.ROUND_DOWN`. Both are in the prelude.
+Every type in decimo that rounds uses the same seven modes. `RoundingMode` is
+an `enum`, and each mode also has the name that Python's `decimal` gives it.
 
-| Constant          | Description                             |
-| ----------------- | --------------------------------------- |
-| `ROUND_DOWN`      | Truncate toward zero                    |
-| `ROUND_UP`        | Round away from zero                    |
-| `ROUND_HALF_UP`   | Round half away from zero (traditional) |
-| `ROUND_HALF_DOWN` | Round half toward zero                  |
-| `ROUND_HALF_EVEN` | Banker's rounding (default)             |
-| `ROUND_CEILING`   | Round toward +∞                         |
-| `ROUND_FLOOR`     | Round toward −∞                         |
+| Case         | Constant          | Description                             |
+| ------------ | ----------------- | --------------------------------------- |
+| `.down`      | `ROUND_DOWN`      | Truncate toward zero                    |
+| `.up`        | `ROUND_UP`        | Round away from zero                    |
+| `.half_up`   | `ROUND_HALF_UP`   | Round half away from zero (traditional) |
+| `.half_down` | `ROUND_HALF_DOWN` | Round half toward zero                  |
+| `.half_even` | `ROUND_HALF_EVEN` | Banker's rounding (default)             |
+| `.ceiling`   | `ROUND_CEILING`   | Round toward +∞                         |
+| `.floor`     | `ROUND_FLOOR`     | Round toward −∞                         |
+
+`RoundingMode.down`, `RoundingMode.ROUND_DOWN` and `ROUND_DOWN` are the same
+value. The short form `.down` works where the type is known, as in an argument.
+`RoundingMode` and the constants are in the prelude.
 
 ```mojo
 var x = Decimal("2.5")
@@ -1238,6 +1241,25 @@ print(x.round(0, ROUND_DOWN))       # 2
 print(x.round(0, ROUND_UP))         # 3
 print(x.round(0, ROUND_CEILING))    # 3
 print(x.round(0, ROUND_FLOOR))      # 2
+print(x.round(0, .half_up))         # 3
+```
+
+A mode can be matched. The compiler warns when a case is missing.
+
+```mojo
+from decimo.prelude import *
+
+
+def rounds_to_nearest(mode: RoundingMode) -> Bool:
+    match mode:
+        case .half_up | .half_down | .half_even:
+            return True
+        case .up | .down | .ceiling | .floor:
+            return False
+
+
+def main():
+    print(rounds_to_nearest(.half_even))  # True
 ```
 
 <!-- mdbook: page file="decimal/roots-and-powers.md" -->

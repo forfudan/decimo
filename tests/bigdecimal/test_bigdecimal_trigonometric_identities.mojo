@@ -169,7 +169,7 @@ def test_the_argument_reduction_lands_on_the_right_multiple() raises:
     ]:
         var x = BDec(text)
         var periods = x.true_divide(two_pi, wide).round(
-            0, RoundingMode.half_even()
+            0, RoundingMode.half_even
         )
         var reduced = subtract(x, multiply(two_pi, periods))
         assert_agrees(

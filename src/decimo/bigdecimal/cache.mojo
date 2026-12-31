@@ -242,7 +242,7 @@ def _settled_from(
     if digits > cut_to:
         value.round_to_precision_inplace(
             precision=cut_to,
-            rounding_mode=RoundingMode.down(),
+            rounding_mode=RoundingMode.down,
             remove_extra_digit_due_to_rounding=False,
             fill_zeros_to_precision=False,
         )

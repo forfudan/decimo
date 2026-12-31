@@ -30,7 +30,7 @@ def test_bigdecimal_rounding() raises:
     var count_wrong = 0
     for test_case in test_cases:
         var precision = Int(test_case.b)
-        var result = BDec(test_case.a).round(precision, RoundingMode.down())
+        var result = BDec(test_case.a).round(precision, RoundingMode.down)
         var mojo_str = String(result)
         # Use string construction to preserve exponent for quantize template:
         # Decimal("1E-2") has exponent -2 (0.01), Decimal("1E2") has exponent 2.
@@ -61,7 +61,7 @@ def test_bigdecimal_rounding() raises:
     count_wrong = 0
     for test_case in test_cases:
         var precision = Int(test_case.b)
-        var result = BDec(test_case.a).round(precision, RoundingMode.up())
+        var result = BDec(test_case.a).round(precision, RoundingMode.up)
         var mojo_str = String(result)
         var template = pydecimal.Decimal("1E" + String(-precision))
         var py_str = String(pydecimal.Decimal(test_case.a).quantize(template))
@@ -90,7 +90,7 @@ def test_bigdecimal_rounding() raises:
     count_wrong = 0
     for test_case in test_cases:
         var precision = Int(test_case.b)
-        var result = BDec(test_case.a).round(precision, RoundingMode.half_up())
+        var result = BDec(test_case.a).round(precision, RoundingMode.half_up)
         var mojo_str = String(result)
         var template = pydecimal.Decimal("1E" + String(-precision))
         var py_str = String(pydecimal.Decimal(test_case.a).quantize(template))
@@ -119,9 +119,7 @@ def test_bigdecimal_rounding() raises:
     count_wrong = 0
     for test_case in test_cases:
         var precision = Int(test_case.b)
-        var result = BDec(test_case.a).round(
-            precision, RoundingMode.half_even()
-        )
+        var result = BDec(test_case.a).round(precision, RoundingMode.half_even)
         var mojo_str = String(result)
         var template = pydecimal.Decimal("1E" + String(-precision))
         var py_str = String(pydecimal.Decimal(test_case.a).quantize(template))
@@ -150,9 +148,7 @@ def test_bigdecimal_rounding() raises:
     count_wrong = 0
     for test_case in test_cases:
         var precision = Int(test_case.b)
-        var result = BDec(test_case.a).round(
-            precision, RoundingMode.half_down()
-        )
+        var result = BDec(test_case.a).round(precision, RoundingMode.half_down)
         var mojo_str = String(result)
         var template = pydecimal.Decimal("1E" + String(-precision))
         var py_str = String(pydecimal.Decimal(test_case.a).quantize(template))
@@ -180,9 +176,7 @@ def test_bigdecimal_rounding() raises:
     count_wrong = 0
     for test_case in test_cases:
         var precision = Int(test_case.b)
-        var result = BDec(test_case.a).round(
-            precision, RoundingMode.half_even()
-        )
+        var result = BDec(test_case.a).round(precision, RoundingMode.half_even)
         var mojo_str = String(result)
         var template = pydecimal.Decimal("1E" + String(-precision))
         var py_str = String(pydecimal.Decimal(test_case.a).quantize(template))
@@ -210,9 +204,7 @@ def test_bigdecimal_rounding() raises:
     count_wrong = 0
     for test_case in test_cases:
         var precision = Int(test_case.b)
-        var result = BDec(test_case.a).round(
-            precision, RoundingMode.half_even()
-        )
+        var result = BDec(test_case.a).round(precision, RoundingMode.half_even)
         var mojo_str = String(result)
         var template = pydecimal.Decimal("1E" + String(-precision))
         var py_str = String(pydecimal.Decimal(test_case.a).quantize(template))
@@ -240,9 +232,7 @@ def test_bigdecimal_rounding() raises:
     count_wrong = 0
     for test_case in test_cases:
         var precision = Int(test_case.b)
-        var result = BDec(test_case.a).round(
-            precision, RoundingMode.half_even()
-        )
+        var result = BDec(test_case.a).round(precision, RoundingMode.half_even)
         var mojo_str = String(result)
         var template = pydecimal.Decimal("1E" + String(-precision))
         var py_str = String(pydecimal.Decimal(test_case.a).quantize(template))
@@ -270,9 +260,7 @@ def test_bigdecimal_rounding() raises:
     count_wrong = 0
     for test_case in test_cases:
         var precision = Int(test_case.b)
-        var result = BDec(test_case.a).round(
-            precision, RoundingMode.half_even()
-        )
+        var result = BDec(test_case.a).round(precision, RoundingMode.half_even)
         var mojo_str = String(result)
         var template = pydecimal.Decimal("1E" + String(-precision))
         var py_str = String(pydecimal.Decimal(test_case.a).quantize(template))
@@ -607,10 +595,10 @@ def test_quantize_rounding_modes() raises:
 
     # Set up rounding modes based on test order
     var rounding_modes = List[RoundingMode]()
-    rounding_modes.append(RoundingMode.half_even())
-    rounding_modes.append(RoundingMode.half_up())
-    rounding_modes.append(RoundingMode.down())
-    rounding_modes.append(RoundingMode.up())
+    rounding_modes.append(RoundingMode.half_even)
+    rounding_modes.append(RoundingMode.half_up)
+    rounding_modes.append(RoundingMode.down)
+    rounding_modes.append(RoundingMode.up)
 
     var py_rounding_modes = [
         pydecimal.ROUND_HALF_EVEN,

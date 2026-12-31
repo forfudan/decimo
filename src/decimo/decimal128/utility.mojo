@@ -310,15 +310,11 @@ def round_coefficient[
             if value == 0:
                 return ValueType(0)
             var fast_mode = rounding_mode
-            if rounding_mode == RoundingMode.ceiling():
-                fast_mode = (
-                    RoundingMode.up() if not sign else RoundingMode.down()
-                )
-            elif rounding_mode == RoundingMode.floor():
-                fast_mode = (
-                    RoundingMode.down() if not sign else RoundingMode.up()
-                )
-            if fast_mode == RoundingMode.up():
+            if rounding_mode == RoundingMode.ceiling:
+                fast_mode = RoundingMode.up if not sign else RoundingMode.down
+            elif rounding_mode == RoundingMode.floor:
+                fast_mode = RoundingMode.down if not sign else RoundingMode.up
+            if fast_mode == RoundingMode.up:
                 return ValueType(1)
             return ValueType(0)
 
@@ -351,17 +347,17 @@ def round_coefficient[
 
     # Translate directed modes into sign-independent UP / DOWN.
     var effective_mode = rounding_mode
-    if rounding_mode == RoundingMode.ceiling():
-        effective_mode = RoundingMode.up() if not sign else RoundingMode.down()
-    elif rounding_mode == RoundingMode.floor():
-        effective_mode = RoundingMode.down() if not sign else RoundingMode.up()
+    if rounding_mode == RoundingMode.ceiling:
+        effective_mode = RoundingMode.up if not sign else RoundingMode.down
+    elif rounding_mode == RoundingMode.floor:
+        effective_mode = RoundingMode.down if not sign else RoundingMode.up
 
     # DOWN — just truncate.
-    if effective_mode == RoundingMode.down():
+    if effective_mode == RoundingMode.down:
         pass
 
     # UP — round away from zero when anything was discarded.
-    elif effective_mode == RoundingMode.up():
+    elif effective_mode == RoundingMode.up:
         if remainder > 0:
             truncated += 1
 
@@ -369,20 +365,20 @@ def round_coefficient[
     # Equivalent to the classic `remainder >= 5 * 10^(n-1)` but uses
     # `2 * remainder >= divisor` (.NET trick #2) to avoid an extra
     # power-of-10 lookup and wide multiply.
-    elif effective_mode == RoundingMode.half_up():
+    elif effective_mode == RoundingMode.half_up:
         var double_remainder = remainder << 1  # 2 * remainder
         if double_remainder >= divisor:
             truncated += 1
 
     # HALF_DOWN — round up only when remainder > half the divisor.
-    elif effective_mode == RoundingMode.half_down():
+    elif effective_mode == RoundingMode.half_down:
         var double_remainder = remainder << 1
         if double_remainder > divisor:
             truncated += 1
 
     # HALF_EVEN — banker's rounding: round to nearest; if exactly half,
     # round to even.  `2 * remainder` vs `divisor` decides >, <, or ==.
-    elif effective_mode == RoundingMode.half_even():
+    elif effective_mode == RoundingMode.half_even:
         var double_remainder = remainder << 1
         if double_remainder > divisor:
             truncated += 1
@@ -526,38 +522,34 @@ def round_to_keep_first_n_digits[
         # CEILING (toward +inf): positive -> UP, negative -> DOWN
         # FLOOR (toward -inf): positive -> DOWN, negative -> UP
         var effective_mode = rounding_mode
-        if rounding_mode == RoundingMode.ceiling():
-            effective_mode = (
-                RoundingMode.up() if not sign else RoundingMode.down()
-            )
-        elif rounding_mode == RoundingMode.floor():
-            effective_mode = (
-                RoundingMode.down() if not sign else RoundingMode.up()
-            )
+        if rounding_mode == RoundingMode.ceiling:
+            effective_mode = RoundingMode.up if not sign else RoundingMode.down
+        elif rounding_mode == RoundingMode.floor:
+            effective_mode = RoundingMode.down if not sign else RoundingMode.up
 
-        # If RoundingMode is down(), just truncate the value
-        if effective_mode == RoundingMode.down():
+        # If RoundingMode is down, just truncate the value
+        if effective_mode == RoundingMode.down:
             pass
 
-        # If RoundingMode is up(), round up the value if remainder is greater than 0
-        elif effective_mode == RoundingMode.up():
+        # If RoundingMode is up, round up the value if remainder is greater than 0
+        elif effective_mode == RoundingMode.up:
             if remainder > 0:
                 truncated_value += 1
 
-        # If RoundingMode is half_up(), round up the value if remainder is >= 0.5
-        elif effective_mode == RoundingMode.half_up():
+        # If RoundingMode is half_up, round up the value if remainder is >= 0.5
+        elif effective_mode == RoundingMode.half_up:
             var cutoff_value = 5 * power_of_10[dtype](ndigits_to_remove - 1)
             if remainder >= cutoff_value:
                 truncated_value += 1
 
-        # If RoundingMode is half_down(), round up only if remainder is > 0.5
-        elif effective_mode == RoundingMode.half_down():
+        # If RoundingMode is half_down, round up only if remainder is > 0.5
+        elif effective_mode == RoundingMode.half_down:
             var cutoff_value = 5 * power_of_10[dtype](ndigits_to_remove - 1)
             if remainder > cutoff_value:
                 truncated_value += 1
 
         # If RoundingMode is ROUND_HALF_EVEN, round to nearest even digit if equidistant
-        elif effective_mode == RoundingMode.half_even():
+        elif effective_mode == RoundingMode.half_even:
             var cutoff_value: ValueType = 5 * power_of_10[dtype](
                 ndigits_to_remove - 1
             )

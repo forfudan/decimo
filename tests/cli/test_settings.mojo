@@ -27,7 +27,7 @@ def test_settings_defaults() raises:
     testing.assert_false(s.pad, "pad default")
     testing.assert_equal(s.delimiter, "")
     testing.assert_true(
-        s.rounding_mode == RoundingMode.half_even(), "rounding default"
+        s.rounding_mode == RoundingMode.half_even, "rounding default"
     )
 
 
@@ -210,7 +210,7 @@ def test_parse_rounding_short() raises:
     """`:r down` sets rounding mode."""
     var s = Settings()
     parse_settings("r down", s)
-    testing.assert_true(s.rounding_mode == RoundingMode.down(), "rounding down")
+    testing.assert_true(s.rounding_mode == RoundingMode.down, "rounding down")
 
 
 def test_parse_rounding_long() raises:
@@ -218,7 +218,7 @@ def test_parse_rounding_long() raises:
     var s = Settings()
     parse_settings("rounding-mode half-up", s)
     testing.assert_true(
-        s.rounding_mode == RoundingMode.half_up(), "rounding half-up"
+        s.rounding_mode == RoundingMode.half_up, "rounding half-up"
     )
 
 
@@ -227,7 +227,7 @@ def test_parse_rounding_underscore() raises:
     var s = Settings()
     parse_settings("r half_even", s)
     testing.assert_true(
-        s.rounding_mode == RoundingMode.half_even(), "rounding half-even"
+        s.rounding_mode == RoundingMode.half_even, "rounding half-even"
     )
 
 
@@ -236,7 +236,7 @@ def test_parse_rounding_abbreviation() raises:
     var s = Settings()
     parse_settings("r hu", s)
     testing.assert_true(
-        s.rounding_mode == RoundingMode.half_up(), "rounding half-up"
+        s.rounding_mode == RoundingMode.half_up, "rounding half-up"
     )
 
 
@@ -245,7 +245,7 @@ def test_parse_rounding_ceiling() raises:
     var s = Settings()
     parse_settings("r ceil", s)
     testing.assert_true(
-        s.rounding_mode == RoundingMode.ceiling(), "rounding ceiling"
+        s.rounding_mode == RoundingMode.ceiling, "rounding ceiling"
     )
 
 
@@ -253,9 +253,7 @@ def test_parse_rounding_floor_short() raises:
     """`:r f` alias for floor."""
     var s = Settings()
     parse_settings("r f", s)
-    testing.assert_true(
-        s.rounding_mode == RoundingMode.floor(), "rounding floor"
-    )
+    testing.assert_true(s.rounding_mode == RoundingMode.floor, "rounding floor")
 
 
 def test_parse_rounding_invalid() raises:
@@ -274,7 +272,7 @@ def test_parse_rounding_bankers() raises:
     var s = Settings()
     parse_settings("r bankers", s)
     testing.assert_true(
-        s.rounding_mode == RoundingMode.half_even(), "rounding bankers"
+        s.rounding_mode == RoundingMode.half_even, "rounding bankers"
     )
 
 
@@ -282,9 +280,7 @@ def test_parse_rounding_b() raises:
     """`:r b` alias for half-even (banker's rounding)."""
     var s = Settings()
     parse_settings("r b", s)
-    testing.assert_true(
-        s.rounding_mode == RoundingMode.half_even(), "rounding b"
-    )
+    testing.assert_true(s.rounding_mode == RoundingMode.half_even, "rounding b")
 
 
 # ===----------------------------------------------------------------------=== #
@@ -296,23 +292,23 @@ def test_standalone_d_is_down() raises:
     """`d` directly sets rounding to down."""
     var s = Settings()
     parse_settings("d", s)
-    testing.assert_true(s.rounding_mode == RoundingMode.down(), "d = down")
+    testing.assert_true(s.rounding_mode == RoundingMode.down, "d = down")
 
 
 def test_standalone_u_is_up() raises:
     """`u` directly sets rounding to up."""
     var s = Settings()
     parse_settings("u", s)
-    testing.assert_true(s.rounding_mode == RoundingMode.up(), "u = up")
+    testing.assert_true(s.rounding_mode == RoundingMode.up, "u = up")
 
 
 def test_standalone_he_is_half_even() raises:
     """`he` directly sets rounding to half-even."""
     var s = Settings()
-    s.rounding_mode = RoundingMode.down()  # change first
+    s.rounding_mode = RoundingMode.down  # change first
     parse_settings("he", s)
     testing.assert_true(
-        s.rounding_mode == RoundingMode.half_even(), "he = half-even"
+        s.rounding_mode == RoundingMode.half_even, "he = half-even"
     )
 
 
@@ -320,9 +316,7 @@ def test_standalone_hu_is_half_up() raises:
     """`hu` directly sets rounding to half-up."""
     var s = Settings()
     parse_settings("hu", s)
-    testing.assert_true(
-        s.rounding_mode == RoundingMode.half_up(), "hu = half-up"
-    )
+    testing.assert_true(s.rounding_mode == RoundingMode.half_up, "hu = half-up")
 
 
 def test_standalone_hd_is_half_down() raises:
@@ -330,7 +324,7 @@ def test_standalone_hd_is_half_down() raises:
     var s = Settings()
     parse_settings("hd", s)
     testing.assert_true(
-        s.rounding_mode == RoundingMode.half_down(), "hd = half-down"
+        s.rounding_mode == RoundingMode.half_down, "hd = half-down"
     )
 
 
@@ -338,25 +332,23 @@ def test_standalone_c_is_ceiling() raises:
     """`c` directly sets rounding to ceiling."""
     var s = Settings()
     parse_settings("c", s)
-    testing.assert_true(
-        s.rounding_mode == RoundingMode.ceiling(), "c = ceiling"
-    )
+    testing.assert_true(s.rounding_mode == RoundingMode.ceiling, "c = ceiling")
 
 
 def test_standalone_f_is_floor() raises:
     """`f` directly sets rounding to floor."""
     var s = Settings()
     parse_settings("f", s)
-    testing.assert_true(s.rounding_mode == RoundingMode.floor(), "f = floor")
+    testing.assert_true(s.rounding_mode == RoundingMode.floor, "f = floor")
 
 
 def test_standalone_b_is_bankers() raises:
     """`b` directly sets rounding to half-even (banker's)."""
     var s = Settings()
-    s.rounding_mode = RoundingMode.down()  # change first
+    s.rounding_mode = RoundingMode.down  # change first
     parse_settings("b", s)
     testing.assert_true(
-        s.rounding_mode == RoundingMode.half_even(), "b = bankers"
+        s.rounding_mode == RoundingMode.half_even, "b = bankers"
     )
 
 
@@ -364,7 +356,7 @@ def test_standalone_down_word() raises:
     """`down` directly sets rounding to down."""
     var s = Settings()
     parse_settings("down", s)
-    testing.assert_true(s.rounding_mode == RoundingMode.down(), "down = down")
+    testing.assert_true(s.rounding_mode == RoundingMode.down, "down = down")
 
 
 def test_standalone_in_one_liner() raises:
@@ -373,7 +365,7 @@ def test_standalone_in_one_liner() raises:
     parse_settings("p 100 s d", s)
     testing.assert_equal(s.precision, 100)
     testing.assert_true(s.scientific, "scientific on")
-    testing.assert_true(s.rounding_mode == RoundingMode.down(), "rounding down")
+    testing.assert_true(s.rounding_mode == RoundingMode.down, "rounding down")
 
 
 # ===----------------------------------------------------------------------=== #
@@ -415,7 +407,7 @@ def test_standalone_precision_with_rounding() raises:
     var s = Settings()
     parse_settings("200 d", s)
     testing.assert_equal(s.precision, 200)
-    testing.assert_true(s.rounding_mode == RoundingMode.down(), "rounding down")
+    testing.assert_true(s.rounding_mode == RoundingMode.down, "rounding down")
 
 
 def test_standalone_precision_zero_raises() raises:
@@ -456,7 +448,7 @@ def test_parse_multi_p_s_r() raises:
     parse_settings("p 100 s r down", s)
     testing.assert_equal(s.precision, 100)
     testing.assert_true(s.scientific, "scientific on")
-    testing.assert_true(s.rounding_mode == RoundingMode.down(), "rounding down")
+    testing.assert_true(s.rounding_mode == RoundingMode.down, "rounding down")
 
 
 def test_parse_multi_all() raises:
@@ -469,7 +461,7 @@ def test_parse_multi_all() raises:
     testing.assert_true(s.pad, "pad on")
     testing.assert_equal(s.delimiter, "_")
     testing.assert_true(
-        s.rounding_mode == RoundingMode.ceiling(), "rounding ceiling"
+        s.rounding_mode == RoundingMode.ceiling, "rounding ceiling"
     )
 
 

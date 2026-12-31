@@ -275,7 +275,9 @@ def main() raises:
 
 ### `TOMLValueType`
 
-Constants: `NULL`, `STRING`, `INTEGER`, `FLOAT`, `BOOLEAN`, `ARRAY`, `TABLE`.
+An `enum` with the cases `null`, `string`, `integer`, `float`, `boolean`, `array`
+and `table`. The names in capital letters, such as `TOMLValueType.STRING`, are
+the same values.
 
 ## License
 

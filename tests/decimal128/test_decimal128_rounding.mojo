@@ -49,10 +49,10 @@ def test_decimal128_round() raises:
             count_wrong += 1
 
     var modes = [
-        ("round_down", RoundingMode.down()),
-        ("round_up", RoundingMode.up()),
-        ("round_half_up", RoundingMode.half_up()),
-        ("round_half_even", RoundingMode.half_even()),
+        ("round_down", RoundingMode.down),
+        ("round_up", RoundingMode.up),
+        ("round_half_up", RoundingMode.half_up),
+        ("round_half_even", RoundingMode.half_even),
     ]
     for entry in modes:
         var cases = load_test_cases(doc, String(entry[0]))
@@ -146,26 +146,26 @@ def test_quantize_rounding_modes() raises:
     var py_quantizer = pydecimal.Decimal("1")
 
     testing.assert_equal(
-        String(test_value.quantize(quantizer, RoundingMode.half_even())),
+        String(test_value.quantize(quantizer, RoundingMode.half_even)),
         String(
             py_value.quantize(py_quantizer, rounding=pydecimal.ROUND_HALF_EVEN)
         ),
         "ROUND_HALF_EVEN",
     )
     testing.assert_equal(
-        String(test_value.quantize(quantizer, RoundingMode.half_up())),
+        String(test_value.quantize(quantizer, RoundingMode.half_up)),
         String(
             py_value.quantize(py_quantizer, rounding=pydecimal.ROUND_HALF_UP)
         ),
         "ROUND_HALF_UP",
     )
     testing.assert_equal(
-        String(test_value.quantize(quantizer, RoundingMode.down())),
+        String(test_value.quantize(quantizer, RoundingMode.down)),
         String(py_value.quantize(py_quantizer, rounding=pydecimal.ROUND_DOWN)),
         "ROUND_DOWN",
     )
     testing.assert_equal(
-        String(test_value.quantize(quantizer, RoundingMode.up())),
+        String(test_value.quantize(quantizer, RoundingMode.up)),
         String(py_value.quantize(py_quantizer, rounding=pydecimal.ROUND_UP)),
         "ROUND_UP",
     )
@@ -173,12 +173,12 @@ def test_quantize_rounding_modes() raises:
     var neg = Decimal128("-3.5")
     var py_neg = pydecimal.Decimal("-3.5")
     testing.assert_equal(
-        String(neg.quantize(quantizer, RoundingMode.down())),
+        String(neg.quantize(quantizer, RoundingMode.down)),
         String(py_neg.quantize(py_quantizer, rounding=pydecimal.ROUND_DOWN)),
         "ROUND_DOWN with negative",
     )
     testing.assert_equal(
-        String(neg.quantize(quantizer, RoundingMode.up())),
+        String(neg.quantize(quantizer, RoundingMode.up)),
         String(py_neg.quantize(py_quantizer, rounding=pydecimal.ROUND_UP)),
         "ROUND_UP with negative",
     )
@@ -210,7 +210,7 @@ def test_quantize_edge_cases() raises:
     var v5 = Decimal128("-1.5")
     var q5 = Decimal128("1")
     testing.assert_equal(
-        String(v5.quantize(q5, RoundingMode.half_even())),
+        String(v5.quantize(q5, RoundingMode.half_even)),
         String(
             pydecimal.Decimal("-1.5").quantize(
                 pydecimal.Decimal("1"), rounding=pydecimal.ROUND_HALF_EVEN
@@ -246,7 +246,7 @@ def test_quantize_special_cases() raises:
     var v2 = Decimal128("2.5")
     var q2 = Decimal128("1")
     testing.assert_equal(
-        String(v2.quantize(q2, RoundingMode.half_even())),
+        String(v2.quantize(q2, RoundingMode.half_even)),
         String(
             pydecimal.Decimal("2.5").quantize(
                 pydecimal.Decimal("1"), rounding=pydecimal.ROUND_HALF_EVEN
@@ -339,10 +339,10 @@ def test_quantize_comprehensive() raises:
     var pydecimal = Python.import_module("decimal")
     pydecimal.getcontext().prec = 28
 
-    var mhe = RoundingMode.half_even()
-    var mhu = RoundingMode.half_up()
-    var md = RoundingMode.down()
-    var mu = RoundingMode.up()
+    var mhe = RoundingMode.half_even
+    var mhu = RoundingMode.half_up
+    var md = RoundingMode.down
+    var mu = RoundingMode.up
     var phe = pydecimal.ROUND_HALF_EVEN
     var phu = pydecimal.ROUND_HALF_UP
     var pd = pydecimal.ROUND_DOWN

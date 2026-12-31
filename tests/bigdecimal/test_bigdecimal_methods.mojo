@@ -646,19 +646,19 @@ def test_to_string_with_separators_negative() raises:
 
 def _mode(name: String) raises -> RoundingMode:
     if name == "half_even":
-        return RoundingMode.half_even()
+        return RoundingMode.half_even
     if name == "half_up":
-        return RoundingMode.half_up()
+        return RoundingMode.half_up
     if name == "half_down":
-        return RoundingMode.half_down()
+        return RoundingMode.half_down
     if name == "up":
-        return RoundingMode.up()
+        return RoundingMode.up
     if name == "down":
-        return RoundingMode.down()
+        return RoundingMode.down
     if name == "ceiling":
-        return RoundingMode.ceiling()
+        return RoundingMode.ceiling
     if name == "floor":
-        return RoundingMode.floor()
+        return RoundingMode.floor
     raise Error("unknown rounding mode " + name)
 
 
@@ -791,7 +791,7 @@ def test_to_integral_value_matches_decimal() raises:
         String(long.to_integral_value()), "123456789012345678901234567890"
     )
     testing.assert_equal(
-        String(long.to_integral_value(RoundingMode.up())),
+        String(long.to_integral_value(RoundingMode.up)),
         "123456789012345678901234567891",
     )
 

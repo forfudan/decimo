@@ -803,7 +803,7 @@ struct BigFloat(
                 self.exponent,
                 53,
                 self.sign,
-                RoundingMode.half_even(),
+                RoundingMode.half_even,
             )
             # The rounding can carry into a wider exponent, which moves the
             # leading bit and so the field as well.

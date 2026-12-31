@@ -1994,7 +1994,7 @@ struct BigDecimal(
             return bigdecimal_rounding.round(
                 self,
                 ndigits=ndigits,
-                rounding_mode=RoundingMode.half_even(),
+                rounding_mode=RoundingMode.half_even,
             )
         except e:
             return self.copy()
@@ -2009,7 +2009,7 @@ struct BigDecimal(
         """
         try:
             return bigdecimal_rounding.round(
-                self, ndigits=0, rounding_mode=RoundingMode.half_even()
+                self, ndigits=0, rounding_mode=RoundingMode.half_even
             )
         except e:
             return self.copy()
@@ -2034,7 +2034,7 @@ struct BigDecimal(
             return self.copy()
         # Truncate toward zero first
         var truncated = bigdecimal_rounding.round(
-            self, ndigits=0, rounding_mode=RoundingMode.down()
+            self, ndigits=0, rounding_mode=RoundingMode.down
         )
         # If positive and there was a fractional part, add 1
         if not self.sign and truncated != self:
@@ -2058,7 +2058,7 @@ struct BigDecimal(
             return self.copy()
         # Truncate toward zero first
         var truncated = bigdecimal_rounding.round(
-            self, ndigits=0, rounding_mode=RoundingMode.down()
+            self, ndigits=0, rounding_mode=RoundingMode.down
         )
         # If negative and there was a fractional part, subtract 1
         if self.sign and truncated != self:
@@ -2432,7 +2432,7 @@ struct BigDecimal(
         """
         return bigdecimal_cache.rounded[
             bigdecimal_exponential._e_computed, bigdecimal_exponential.EXP_SLACK
-        ](bigdecimal_cache.E, precision, RoundingMode.half_even())
+        ](bigdecimal_cache.E, precision, RoundingMode.half_even)
 
     # === Exponential operations === #
 
@@ -3703,7 +3703,7 @@ struct BigDecimal(
         if self.scale <= 0:
             return self.copy()
         return bigdecimal_rounding.round(
-            self, ndigits=0, rounding_mode=RoundingMode.down()
+            self, ndigits=0, rounding_mode=RoundingMode.down
         )
 
     def to_integral_value(
@@ -3732,7 +3732,7 @@ struct BigDecimal(
         from decimo import BigDecimal, RoundingMode
 
         print(BigDecimal("2.5").to_integral_value())  # 2
-        print(BigDecimal("-2.5").to_integral_value(RoundingMode.half_up()))
+        print(BigDecimal("-2.5").to_integral_value(RoundingMode.half_up))
         # -3
         ```
         """

@@ -8,9 +8,8 @@ Last updated 2026-12-31.
 
 Work goes down this list. A release follows Mojo's release, not this list: when Mojo releases, decimo releases what is done.
 
-1. Rounding mode as an enum.
-2. One error type with a kind, so that a caller can tell the kinds apart.
-3. A Python user manual, as a book of its own.
+1. One error type with a kind, so that a caller can tell the kinds apart.
+2. A Python user manual, as a book of its own.
 
 ## Before a release
 
@@ -35,7 +34,6 @@ Work goes down this list. A release follows Mojo's release, not this list: when 
 ## API
 
 - **Arithmetic with `Int` without an implicit conversion**, on the arbitrary-precision types.
-- **Rounding mode as an enum**, with today's names kept as aliases.
 
 ## Functions
 

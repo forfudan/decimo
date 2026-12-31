@@ -201,7 +201,7 @@ def test_named_methods_are_exact_or_take_a_precision() raises:
 
         var precision = 1 + rng.below(60)
         var name = modes[rng.below(3)]
-        var mode = RoundingMode.half_even()
+        var mode = RoundingMode.half_even
         if name == "down":
             mode = RoundingMode.ROUND_DOWN
         elif name == "up":
@@ -245,7 +245,7 @@ def test_far_apart_parts() raises:
         var y = BigComplex(BigDecimal(c), BigDecimal(d))
         var precision = 1 + rng.below(60)
         var name = modes[rng.below(3)]
-        var mode = RoundingMode.half_even()
+        var mode = RoundingMode.half_even
         if name == "down":
             mode = RoundingMode.ROUND_DOWN
         elif name == "up":
@@ -269,7 +269,7 @@ def test_far_apart_parts() raises:
     for mode in [
         RoundingMode.ROUND_DOWN,
         RoundingMode.ROUND_UP,
-        RoundingMode.half_even(),
+        RoundingMode.half_even,
     ]:
         var q = x.true_divide(y, 10, mode)
         testing.assert_true(q == BigComplex("2-1j"), String(q))
@@ -300,7 +300,7 @@ def test_far_apart_quotients_on_and_beside_a_boundary() raises:
     for _ in range(120):
         var precision = 1 + rng.below(30)
         var name = modes[rng.below(3)]
-        var mode = RoundingMode.half_even()
+        var mode = RoundingMode.half_even
         if name == "down":
             mode = RoundingMode.ROUND_DOWN
         elif name == "up":
@@ -424,7 +424,7 @@ def test_abs_is_correctly_rounded() raises:
         var z = BigComplex(BigDecimal(a), BigDecimal(b))
         var precision = 1 + rng.below(60)
         var name = modes[rng.below(3)]
-        var mode = RoundingMode.half_even()
+        var mode = RoundingMode.half_even
         if name == "down":
             mode = RoundingMode.ROUND_DOWN
         elif name == "up":

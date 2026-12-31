@@ -252,18 +252,16 @@ def test_from_fraction_rounds_once() raises:
     # the side where it rounds down: toward negative infinity for +1/3 (here
     # with both parts negative), and toward positive infinity for -1/3.
     var floor_third = BigFloat.from_fraction(
-        BigInt(-1), BigInt(-3), 20, RoundingMode.floor()
+        BigInt(-1), BigInt(-3), 20, RoundingMode.floor
     )
     _same(
         floor_third,
-        arithmetics.divide(BigFloat(1), BigFloat(3), 20, RoundingMode.floor()),
+        arithmetics.divide(BigFloat(1), BigFloat(3), 20, RoundingMode.floor),
         "1/3 at 20 bits, toward negative infinity",
     )
     testing.assert_true(floor_third < third, "the mode is applied")
     _same(
-        BigFloat.from_fraction(
-            BigInt(1), BigInt(-3), 20, RoundingMode.ceiling()
-        ),
+        BigFloat.from_fraction(BigInt(1), BigInt(-3), 20, RoundingMode.ceiling),
         -floor_third,
         "-1/3 at 20 bits, toward positive infinity",
     )

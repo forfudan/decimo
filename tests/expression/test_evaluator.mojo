@@ -396,7 +396,7 @@ def test_csc_pi_over_2() raises:
 def test_rounding_half_even_tie() raises:
     """2.5 rounded to 1 significant digit with half_even → 2 (round to even)."""
     var result = String(
-        evaluate("2.5", precision=1, rounding_mode=RoundingMode.half_even())
+        evaluate("2.5", precision=1, rounding_mode=RoundingMode.half_even)
     )
     testing.assert_equal(result, "2", "2.5 half_even p=1")
 
@@ -405,7 +405,7 @@ def test_rounding_half_up_tie() raises:
     """2.5 rounded to 1 significant digit with half_up → 3 (round away from 0).
     """
     var result = String(
-        evaluate("2.5", precision=1, rounding_mode=RoundingMode.half_up())
+        evaluate("2.5", precision=1, rounding_mode=RoundingMode.half_up)
     )
     testing.assert_equal(result, "3", "2.5 half_up p=1")
 
@@ -413,7 +413,7 @@ def test_rounding_half_up_tie() raises:
 def test_rounding_floor() raises:
     """1.9 rounded to 1 significant digit with floor → 1."""
     var result = String(
-        evaluate("1.9", precision=1, rounding_mode=RoundingMode.floor())
+        evaluate("1.9", precision=1, rounding_mode=RoundingMode.floor)
     )
     testing.assert_equal(result, "1", "1.9 floor p=1")
 
@@ -421,7 +421,7 @@ def test_rounding_floor() raises:
 def test_rounding_ceiling() raises:
     """1.1 rounded to 1 significant digit with ceiling → 2."""
     var result = String(
-        evaluate("1.1", precision=1, rounding_mode=RoundingMode.ceiling())
+        evaluate("1.1", precision=1, rounding_mode=RoundingMode.ceiling)
     )
     testing.assert_equal(result, "2", "1.1 ceiling p=1")
 
@@ -429,7 +429,7 @@ def test_rounding_ceiling() raises:
 def test_rounding_half_even_division() raises:
     """1/3 with half_even should produce a correctly rounded trailing digit."""
     var result = String(
-        evaluate("1/3", precision=4, rounding_mode=RoundingMode.half_even())
+        evaluate("1/3", precision=4, rounding_mode=RoundingMode.half_even)
     )
     testing.assert_equal(result, "0.3333", "1/3 half_even p=4")
 
@@ -437,7 +437,7 @@ def test_rounding_half_even_division() raises:
 def test_rounding_half_up_division() raises:
     """2/3 with half_up should round trailing 6… → 7."""
     var result = String(
-        evaluate("2/3", precision=4, rounding_mode=RoundingMode.half_up())
+        evaluate("2/3", precision=4, rounding_mode=RoundingMode.half_up)
     )
     testing.assert_equal(result, "0.6667", "2/3 half_up p=4")
 
@@ -528,17 +528,17 @@ def test_working_values_are_not_rounded_twice() raises:
     the working value had already been rounded up to one.
     """
     var cases: List[Tuple[String, RoundingMode, String]] = [
-        ("1-10^-20", RoundingMode.down(), "0.99999"),
-        ("1+10^-20", RoundingMode.up(), "1.0001"),
-        ("1+10^-20", RoundingMode.ceiling(), "1.0001"),
-        ("-1-10^-30", RoundingMode.ceiling(), "-1.0000"),
-        ("-1-10^-30", RoundingMode.floor(), "-1.0001"),
-        ("1.00005000000000000001+0", RoundingMode.half_even(), "1.0001"),
-        ("1.00004999999999999999*1", RoundingMode.half_up(), "1.0000"),
-        ("0.99999999999999999999*1", RoundingMode.down(), "0.99999"),
-        ("sqrt(1.00000000000000000001)", RoundingMode.up(), "1.0001"),
-        ("10^-20+1", RoundingMode.down(), "1.0000"),
-        ("2/3", RoundingMode.down(), "0.66666"),
+        ("1-10^-20", RoundingMode.down, "0.99999"),
+        ("1+10^-20", RoundingMode.up, "1.0001"),
+        ("1+10^-20", RoundingMode.ceiling, "1.0001"),
+        ("-1-10^-30", RoundingMode.ceiling, "-1.0000"),
+        ("-1-10^-30", RoundingMode.floor, "-1.0001"),
+        ("1.00005000000000000001+0", RoundingMode.half_even, "1.0001"),
+        ("1.00004999999999999999*1", RoundingMode.half_up, "1.0000"),
+        ("0.99999999999999999999*1", RoundingMode.down, "0.99999"),
+        ("sqrt(1.00000000000000000001)", RoundingMode.up, "1.0001"),
+        ("10^-20+1", RoundingMode.down, "1.0000"),
+        ("2/3", RoundingMode.down, "0.66666"),
     ]
     for item in cases:
         testing.assert_equal(

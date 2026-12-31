@@ -56,7 +56,7 @@ struct TOMLValue(Copyable, Deinitable, Movable):
 
     def __init__(out self):
         """Initialize an empty TOML value."""
-        self.type = TOMLValueType.NULL
+        self.type = TOMLValueType.null
         self.string_value = ""
         self.int_value = 0
         self.float_value = 0.0
@@ -70,7 +70,7 @@ struct TOMLValue(Copyable, Deinitable, Movable):
         Args:
             string_value: The string content.
         """
-        self.type = TOMLValueType.STRING
+        self.type = TOMLValueType.string
         self.string_value = string_value
         self.int_value = 0
         self.float_value = 0.0
@@ -84,7 +84,7 @@ struct TOMLValue(Copyable, Deinitable, Movable):
         Args:
             int_value: The integer content.
         """
-        self.type = TOMLValueType.INTEGER
+        self.type = TOMLValueType.integer
         self.string_value = ""
         self.int_value = int_value
         self.float_value = 0.0
@@ -98,7 +98,7 @@ struct TOMLValue(Copyable, Deinitable, Movable):
         Args:
             float_value: The float content.
         """
-        self.type = TOMLValueType.FLOAT
+        self.type = TOMLValueType.float
         self.string_value = ""
         self.int_value = 0
         self.float_value = float_value
@@ -112,7 +112,7 @@ struct TOMLValue(Copyable, Deinitable, Movable):
         Args:
             bool_value: The boolean content.
         """
-        self.type = TOMLValueType.BOOLEAN
+        self.type = TOMLValueType.boolean
         self.string_value = ""
         self.int_value = 0
         self.float_value = 0.0
@@ -145,7 +145,7 @@ struct TOMLValue(Copyable, Deinitable, Movable):
         Returns:
             `True` if this value is a table, `False` otherwise.
         """
-        return self.type == TOMLValueType.TABLE
+        return self.type == TOMLValueType.table
 
     def is_array(self) -> Bool:
         """Checks if this value is an array.
@@ -153,7 +153,7 @@ struct TOMLValue(Copyable, Deinitable, Movable):
         Returns:
             `True` if this value is an array, `False` otherwise.
         """
-        return self.type == TOMLValueType.ARRAY
+        return self.type == TOMLValueType.array
 
     def as_string(self) -> String:
         """Converts the value to a string representation.
@@ -161,13 +161,13 @@ struct TOMLValue(Copyable, Deinitable, Movable):
         Returns:
             The value as a string, or an empty string for unsupported types.
         """
-        if self.type == TOMLValueType.STRING:
+        if self.type == TOMLValueType.string:
             return self.string_value
-        elif self.type == TOMLValueType.INTEGER:
+        elif self.type == TOMLValueType.integer:
             return String(self.int_value)
-        elif self.type == TOMLValueType.FLOAT:
+        elif self.type == TOMLValueType.float:
             return String(self.float_value)
-        elif self.type == TOMLValueType.BOOLEAN:
+        elif self.type == TOMLValueType.boolean:
             return "true" if self.bool_value else "false"
         else:
             return ""
@@ -178,7 +178,7 @@ struct TOMLValue(Copyable, Deinitable, Movable):
         Returns:
             The integer value, or `0` if the type is not `INTEGER`.
         """
-        if self.type == TOMLValueType.INTEGER:
+        if self.type == TOMLValueType.integer:
             return self.int_value
         else:
             return 0
@@ -189,9 +189,9 @@ struct TOMLValue(Copyable, Deinitable, Movable):
         Returns:
             The float value, or `0.0` if the type is not numeric.
         """
-        if self.type == TOMLValueType.FLOAT:
+        if self.type == TOMLValueType.float:
             return self.float_value
-        elif self.type == TOMLValueType.INTEGER:
+        elif self.type == TOMLValueType.integer:
             return Float64(self.int_value)
         else:
             return 0.0
@@ -202,7 +202,7 @@ struct TOMLValue(Copyable, Deinitable, Movable):
         Returns:
             The boolean value, or `False` if the type is not `BOOLEAN`.
         """
-        if self.type == TOMLValueType.BOOLEAN:
+        if self.type == TOMLValueType.boolean:
             return self.bool_value
         else:
             return False
@@ -213,7 +213,7 @@ struct TOMLValue(Copyable, Deinitable, Movable):
         Returns:
             A copy of the table's key-value pairs, or an empty dictionary.
         """
-        if self.type == TOMLValueType.TABLE:
+        if self.type == TOMLValueType.table:
             return self.table_values.copy()
         return Dict[String, TOMLValue]()
 
@@ -223,147 +223,65 @@ struct TOMLValue(Copyable, Deinitable, Movable):
         Returns:
             A copy of the array elements, or an empty list.
         """
-        if self.type == TOMLValueType.ARRAY:
+        if self.type == TOMLValueType.array:
             return self.array_values.copy()
         return List[TOMLValue]()
 
 
-struct TOMLValueType(Copyable, ImplicitlyCopyable, Movable):
+enum TOMLValueType(Copyable, Equatable, ImplicitlyCopyable, Movable):
     """Types of values in TOML."""
 
-    comptime NULL = TOMLValueType.null()
-    """Value type for uninitialized or empty values."""
-    comptime STRING = TOMLValueType.string()
-    """Value type for string values."""
-    comptime INTEGER = TOMLValueType.integer()
-    """Value type for integer values."""
-    comptime FLOAT = TOMLValueType.float()
-    """Value type for floating-point values."""
-    comptime BOOLEAN = TOMLValueType.boolean()
-    """Value type for boolean values."""
-    comptime ARRAY = TOMLValueType.array()
-    """Value type for array values."""
-    comptime TABLE = TOMLValueType.table()
-    """Value type for table values."""
+    case null
+    """Uninitialized or empty values."""
+    case string
+    """String values."""
+    case integer
+    """Integer values."""
+    case float
+    """Floating-point values."""
+    case boolean
+    """Boolean values."""
+    case array
+    """Array values."""
+    case table
+    """Table values."""
 
-    var value: Int
-    """The underlying integer identifier."""
-
-    @staticmethod
-    def null() -> TOMLValueType:
-        """Creates a `TOMLValueType` representing null.
-
-        Returns:
-            A `TOMLValueType` for null values.
-        """
-        return TOMLValueType(0)
-
-    @staticmethod
-    def string() -> TOMLValueType:
-        """Creates a `TOMLValueType` representing a string.
-
-        Returns:
-            A `TOMLValueType` for string values.
-        """
-        return TOMLValueType(1)
-
-    @staticmethod
-    def integer() -> TOMLValueType:
-        """Creates a `TOMLValueType` representing an integer.
-
-        Returns:
-            A `TOMLValueType` for integer values.
-        """
-        return TOMLValueType(2)
-
-    @staticmethod
-    def float() -> TOMLValueType:
-        """Creates a `TOMLValueType` representing a float.
-
-        Returns:
-            A `TOMLValueType` for floating-point values.
-        """
-        return TOMLValueType(3)
-
-    @staticmethod
-    def boolean() -> TOMLValueType:
-        """Creates a `TOMLValueType` representing a boolean.
-
-        Returns:
-            A `TOMLValueType` for boolean values.
-        """
-        return TOMLValueType(4)
-
-    @staticmethod
-    def array() -> TOMLValueType:
-        """Creates a `TOMLValueType` representing an array.
-
-        Returns:
-            A `TOMLValueType` for array values.
-        """
-        return TOMLValueType(5)
-
-    @staticmethod
-    def table() -> TOMLValueType:
-        """Creates a `TOMLValueType` representing a table.
-
-        Returns:
-            A `TOMLValueType` for table values.
-        """
-        return TOMLValueType(6)
-
-    def __init__(out self, value: Int):
-        """Creates a new `TOMLValueType` from an integer identifier.
-
-        Args:
-            value: The integer identifier for this value type.
-        """
-        self.value = value
-
-    def __eq__(self, other: TOMLValueType) -> Bool:
-        """Checks equality between two value types.
-
-        Args:
-            other: The value type to compare against.
-
-        Returns:
-            `True` if the value types are equal, `False` otherwise.
-        """
-        return self.value == other.value
-
-    def __ne__(self, other: TOMLValueType) -> Bool:
-        """Checks inequality between two value types.
-
-        Args:
-            other: The value type to compare against.
-
-        Returns:
-            `True` if the value types differ, `False` otherwise.
-        """
-        return self.value != other.value
+    comptime NULL = Self.null
+    """Uninitialized or empty values."""
+    comptime STRING = Self.string
+    """String values."""
+    comptime INTEGER = Self.integer
+    """Integer values."""
+    comptime FLOAT = Self.float
+    """Floating-point values."""
+    comptime BOOLEAN = Self.boolean
+    """Boolean values."""
+    comptime ARRAY = Self.array
+    """Array values."""
+    comptime TABLE = Self.table
+    """Table values."""
 
     def to_string(self) -> String:
-        """Returns the human-readable name of this value type.
+        """Returns the name of this type in capital letters.
 
         Returns:
-            A string such as `"STRING"`, `"INTEGER"`, or `"UNKNOWN"`.
+            A string such as `"STRING"` or `"INTEGER"`.
         """
-        if self == Self.NULL:
-            return "NULL"
-        elif self == Self.STRING:
-            return "STRING"
-        elif self == Self.INTEGER:
-            return "INTEGER"
-        elif self == Self.FLOAT:
-            return "FLOAT"
-        elif self == Self.BOOLEAN:
-            return "BOOLEAN"
-        elif self == Self.ARRAY:
-            return "ARRAY"
-        elif self == Self.TABLE:
-            return "TABLE"
-        else:
-            return "UNKNOWN"
+        match self:
+            case .null:
+                return "NULL"
+            case .string:
+                return "STRING"
+            case .integer:
+                return "INTEGER"
+            case .float:
+                return "FLOAT"
+            case .boolean:
+                return "BOOLEAN"
+            case .array:
+                return "ARRAY"
+            case .table:
+                return "TABLE"
 
 
 struct TOMLDocument(Copyable, Movable):
@@ -408,7 +326,7 @@ struct TOMLDocument(Copyable, Movable):
         """
         if (
             table_name in self.root
-            and self.root[table_name].type == TOMLValueType.TABLE
+            and self.root[table_name].type == TOMLValueType.table
         ):
             return self.root[table_name].table_values.copy()
         return Dict[String, TOMLValue]()
@@ -426,7 +344,7 @@ struct TOMLDocument(Copyable, Movable):
             Error: Propagated from the underlying dictionary operations.
                 Missing keys are handled gracefully and do not raise.
         """
-        if key in self.root and self.root[key].type == TOMLValueType.ARRAY:
+        if key in self.root and self.root[key].type == TOMLValueType.array:
             return self.root[key].array_values.copy()
         return List[TOMLValue]()
 
@@ -449,9 +367,9 @@ struct TOMLDocument(Copyable, Movable):
 
         if key in self.root:
             var value = self.root[key].copy()
-            if value.type == TOMLValueType.ARRAY:
+            if value.type == TOMLValueType.array:
                 for table_value in value.array_values:
-                    if table_value.type == TOMLValueType.TABLE:
+                    if table_value.type == TOMLValueType.table:
                         result.append(table_value.table_values.copy())
 
         return result^
@@ -462,7 +380,7 @@ struct TOMLDocument(Copyable, Movable):
 # ---------------------------------------------------------------------------
 def _make_table(var d: Dict[String, TOMLValue]) -> TOMLValue:
     var v = TOMLValue()
-    v.type = TOMLValueType.TABLE
+    v.type = TOMLValueType.table
     v.table_values = d^
     return v^
 
@@ -492,8 +410,8 @@ def _set_value(
         if key in root:
             # Both existing and new are tables → merge
             if (
-                root[key].type == TOMLValueType.TABLE
-                and value.type == TOMLValueType.TABLE
+                root[key].type == TOMLValueType.table
+                and value.type == TOMLValueType.table
             ):
                 var existing = root[key].table_values.copy()
                 for entry in value.table_values.items():
@@ -515,9 +433,9 @@ def _set_value(
     var first = path[0]
     if first not in root:
         root[first] = _make_table(Dict[String, TOMLValue]())
-    elif root[first].type != TOMLValueType.TABLE:
+    elif root[first].type != TOMLValueType.table:
         # If it's an array-of-tables, we add to the last element
-        if root[first].type == TOMLValueType.ARRAY:
+        if root[first].type == TOMLValueType.array:
             var arr = root[first].array_values.copy()
             if len(arr) > 0:
                 var last_tbl = arr[len(arr) - 1].table_values.copy()
@@ -559,7 +477,7 @@ def _ensure_table_path(
     var first = path[0]
     if first not in root:
         root[first] = _make_table(Dict[String, TOMLValue]())
-    elif root[first].type == TOMLValueType.ARRAY:
+    elif root[first].type == TOMLValueType.array:
         # For array-of-tables: navigate into the last element
         var arr = root[first].array_values.copy()
         if len(arr) > 0:
@@ -571,7 +489,7 @@ def _ensure_table_path(
             arr[len(arr) - 1] = _make_table(last_tbl^)
             root[first].array_values = arr^
             return
-    elif root[first].type != TOMLValueType.TABLE:
+    elif root[first].type != TOMLValueType.table:
         raise ValueError(
             message="Key exists but is not a table: " + first,
             function="parse()",
@@ -609,11 +527,11 @@ def _append_array_of_tables(
         if key not in root:
             # Create new array with one empty table
             var arr_val = TOMLValue()
-            arr_val.type = TOMLValueType.ARRAY
+            arr_val.type = TOMLValueType.array
             arr_val.array_values = List[TOMLValue]()
             arr_val.array_values.append(_make_table(Dict[String, TOMLValue]()))
             root[key] = arr_val^
-        elif root[key].type == TOMLValueType.ARRAY:
+        elif root[key].type == TOMLValueType.array:
             root[key].array_values.append(
                 _make_table(Dict[String, TOMLValue]())
             )
@@ -629,14 +547,14 @@ def _append_array_of_tables(
     if first not in root:
         root[first] = _make_table(Dict[String, TOMLValue]())
 
-    if root[first].type == TOMLValueType.TABLE:
+    if root[first].type == TOMLValueType.table:
         var table = root[first].table_values.copy()
         var remaining = List[String]()
         for i in range(1, len(path)):
             remaining.append(path[i])
         _append_array_of_tables(table, remaining)
         root[first] = _make_table(table^)
-    elif root[first].type == TOMLValueType.ARRAY:
+    elif root[first].type == TOMLValueType.array:
         # Navigate into last element of the array
         var arr = root[first].array_values.copy()
         if len(arr) > 0:
@@ -687,7 +605,7 @@ struct TOMLParser:
         """Get current token."""
         if self.pos < len(self.tokens):
             return self.tokens[self.pos].copy()
-        return Token(TokenType.EOF, "", 0, 0)
+        return Token(TokenType.eof, "", 0, 0)
 
     def _advance(mut self):
         """Move to next token."""
@@ -695,22 +613,22 @@ struct TOMLParser:
 
     def _skip_newlines(mut self):
         """Skip NEWLINE tokens."""
-        while self._tok().type == TokenType.NEWLINE:
+        while self._tok().type == TokenType.newline:
             self._advance()
 
     def _skip_ws(mut self):
         """Skip NEWLINE and COMMA tokens (for arrays)."""
         while (
-            self._tok().type == TokenType.NEWLINE
-            or self._tok().type == TokenType.COMMA
+            self._tok().type == TokenType.newline
+            or self._tok().type == TokenType.comma
         ):
             self._advance()
 
     def _is_key_token(self) -> Bool:
         """Check if current token can be a key (KEY or STRING)."""
         return (
-            self._tok().type == TokenType.KEY
-            or self._tok().type == TokenType.STRING
+            self._tok().type == TokenType.key
+            or self._tok().type == TokenType.string
         )
 
     # ---- key parsing (supports dotted and quoted keys) -------------------
@@ -733,7 +651,7 @@ struct TOMLParser:
         self._advance()
 
         # Continue while we see DOT followed by another key
-        while self._tok().type == TokenType.DOT:
+        while self._tok().type == TokenType.dot:
             self._advance()  # skip dot
             if not self._is_key_token():
                 raise ValueError(
@@ -796,16 +714,16 @@ struct TOMLParser:
         var token = self._tok()
         self._advance()
 
-        if token.type == TokenType.STRING:
+        if token.type == TokenType.string:
             return TOMLValue(token.value)
 
-        elif token.type == TokenType.INTEGER:
+        elif token.type == TokenType.integer:
             return self._parse_integer(token.value)
 
-        elif token.type == TokenType.FLOAT:
+        elif token.type == TokenType.float:
             return self._parse_float(token.value)
 
-        elif token.type == TokenType.KEY:
+        elif token.type == TokenType.key:
             if token.value == "true":
                 return TOMLValue(True)
             elif token.value == "false":
@@ -817,15 +735,15 @@ struct TOMLParser:
             # Bare key used as a value — treat as string
             return TOMLValue(token.value)
 
-        elif token.type == TokenType.ARRAY_START:
+        elif token.type == TokenType.array_start:
             return self._parse_array()
 
-        elif token.type == TokenType.TABLE_START:
+        elif token.type == TokenType.table_start:
             # In value context, [ is an array start (tokenizer emits
             # TABLE_START for all [ tokens; the parser provides context)
             return self._parse_array()
 
-        elif token.type == TokenType.INLINE_TABLE_START:
+        elif token.type == TokenType.inline_table_start:
             return self._parse_inline_table()
 
         # Default
@@ -840,23 +758,23 @@ struct TOMLParser:
         self._skip_newlines()
 
         while (
-            self._tok().type != TokenType.ARRAY_END
-            and self._tok().type != TokenType.EOF
+            self._tok().type != TokenType.array_end
+            and self._tok().type != TokenType.eof
         ):
             elements.append(self._parse_value())
             self._skip_newlines()
 
             # Skip comma (optional trailing comma allowed)
-            if self._tok().type == TokenType.COMMA:
+            if self._tok().type == TokenType.comma:
                 self._advance()
                 self._skip_newlines()
 
         # Skip closing ]
-        if self._tok().type == TokenType.ARRAY_END:
+        if self._tok().type == TokenType.array_end:
             self._advance()
 
         var result = TOMLValue()
-        result.type = TOMLValueType.ARRAY
+        result.type = TOMLValueType.array
         result.array_values = elements^
         return result^
 
@@ -870,7 +788,7 @@ struct TOMLParser:
         """
         var table = Dict[String, TOMLValue]()
 
-        if self._tok().type == TokenType.INLINE_TABLE_END:
+        if self._tok().type == TokenType.inline_table_end:
             self._advance()
             return _make_table(table^)
 
@@ -879,7 +797,7 @@ struct TOMLParser:
             var key_parts = self._parse_key_path()
 
             # Expect equals
-            if self._tok().type != TokenType.EQUAL:
+            if self._tok().type != TokenType.equal:
                 raise ValueError(
                     message="Expected '=' in inline table",
                     function="parse()",
@@ -907,9 +825,9 @@ struct TOMLParser:
                 _set_value(table, path, last_key, value^)
 
             # Check what's next
-            if self._tok().type == TokenType.COMMA:
+            if self._tok().type == TokenType.comma:
                 self._advance()
-            elif self._tok().type == TokenType.INLINE_TABLE_END:
+            elif self._tok().type == TokenType.inline_table_end:
                 self._advance()
                 break
             else:
@@ -931,7 +849,7 @@ struct TOMLParser:
         var path = self._parse_key_path()
 
         # Expect closing ]
-        if self._tok().type == TokenType.ARRAY_END:
+        if self._tok().type == TokenType.array_end:
             self._advance()
         else:
             raise ValueError(
@@ -950,14 +868,14 @@ struct TOMLParser:
         var path = self._parse_key_path()
 
         # Expect closing ]]
-        if self._tok().type == TokenType.ARRAY_END:
+        if self._tok().type == TokenType.array_end:
             self._advance()
         else:
             raise ValueError(
                 message="Expected ']]' after array of tables header",
                 function="parse()",
             )
-        if self._tok().type == TokenType.ARRAY_END:
+        if self._tok().type == TokenType.array_end:
             self._advance()
         else:
             raise ValueError(
@@ -981,7 +899,7 @@ struct TOMLParser:
                 error, such as an unterminated string.
         """
         var count = len(self.tokens)
-        if count > 0 and self.tokens[count - 1].type == TokenType.ERROR:
+        if count > 0 and self.tokens[count - 1].type == TokenType.error:
             ref error = self.tokens[count - 1]
             raise ValueError(
                 message=String(
@@ -1000,14 +918,14 @@ struct TOMLParser:
         while self.pos < len(self.tokens):
             var token = self._tok()
 
-            if token.type == TokenType.NEWLINE:
+            if token.type == TokenType.newline:
                 self._advance()
                 continue
 
-            elif token.type == TokenType.EOF:
+            elif token.type == TokenType.eof:
                 break
 
-            elif token.type == TokenType.TABLE_START:
+            elif token.type == TokenType.table_start:
                 # [table.path]
                 self._advance()  # skip [
                 current_path = self._parse_table_header()
@@ -1015,7 +933,7 @@ struct TOMLParser:
                 _ensure_table_path(document.root, current_path)
                 self._skip_newlines()
 
-            elif token.type == TokenType.ARRAY_OF_TABLES_START:
+            elif token.type == TokenType.array_of_tables_start:
                 # [[array.of.tables]]
                 self._advance()  # skip [[
                 current_path = self._parse_array_of_tables_header()
@@ -1028,7 +946,7 @@ struct TOMLParser:
                 var key_parts = self._parse_key_path()
 
                 # Expect =
-                if self._tok().type != TokenType.EQUAL:
+                if self._tok().type != TokenType.equal:
                     self._advance()
                     continue
                 self._advance()  # skip =

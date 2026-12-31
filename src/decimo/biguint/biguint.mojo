@@ -3215,32 +3215,28 @@ struct BigUInt(
         # Resolve the rounding decision against the *pre-truncation*
         # digits of `self`, mirroring the out-of-place variant.
         var effective_mode = rounding_mode
-        if rounding_mode == RoundingMode.ceiling():
-            effective_mode = (
-                RoundingMode.up() if not sign else RoundingMode.down()
-            )
-        elif rounding_mode == RoundingMode.floor():
-            effective_mode = (
-                RoundingMode.down() if not sign else RoundingMode.up()
-            )
+        if rounding_mode == RoundingMode.ceiling:
+            effective_mode = RoundingMode.up if not sign else RoundingMode.down
+        elif rounding_mode == RoundingMode.floor:
+            effective_mode = RoundingMode.down if not sign else RoundingMode.up
 
         var round_up: Bool = False
-        if effective_mode == RoundingMode.down():
+        if effective_mode == RoundingMode.down:
             pass
-        elif effective_mode == RoundingMode.up():
+        elif effective_mode == RoundingMode.up:
             if self.number_of_trailing_zeros() < ndigits_to_remove:
                 round_up = True
-        elif effective_mode == RoundingMode.half_up():
+        elif effective_mode == RoundingMode.half_up:
             if self.ith_digit(ndigits_to_remove - 1) >= 5:
                 round_up = True
-        elif effective_mode == RoundingMode.half_down():
+        elif effective_mode == RoundingMode.half_down:
             var cut_off_digit = self.ith_digit(ndigits_to_remove - 1)
             if cut_off_digit > 5:
                 round_up = True
             elif cut_off_digit == 5:
                 if self.number_of_trailing_zeros() < ndigits_to_remove - 1:
                     round_up = True
-        elif effective_mode == RoundingMode.half_even():
+        elif effective_mode == RoundingMode.half_even:
             var cut_off_digit = self.ith_digit(ndigits_to_remove - 1)
             if cut_off_digit > 5:
                 round_up = True

@@ -130,258 +130,47 @@ struct SourcePosition:
         self.index += char.byte_length()
 
 
-struct TokenType(Copyable, ImplicitlyCopyable, Movable):
-    """
-    TokenType mimics an enum for token types in TOML.
-    """
+enum TokenType(Copyable, Equatable, ImplicitlyCopyable, Movable):
+    """The kinds of token in a TOML text."""
 
-    # Aliases for TokenType static methods to mimic enum constants
-    comptime KEY = TokenType.key()
-    """Token type for TOML keys."""
-    comptime STRING = TokenType.string()
-    """Token type for string values."""
-    comptime INTEGER = TokenType.integer()
-    """Token type for integer values."""
-    comptime FLOAT = TokenType.float()
-    """Token type for floating-point values."""
-    comptime BOOLEAN = TokenType.boolean()
-    """Token type for boolean values."""
-    comptime DATETIME = TokenType.datetime()
-    """Token type for datetime values."""
-    comptime ARRAY_START = TokenType.array_start()
-    """Token type for array opening bracket `[`."""
-    comptime ARRAY_END = TokenType.array_end()
-    """Token type for array closing bracket `]`."""
-    comptime TABLE_START = TokenType.table_start()
-    """Token type for table header opening bracket `[`."""
-    comptime TABLE_END = TokenType.table_end()
-    """Token type for table header closing bracket `]`."""
-    comptime ARRAY_OF_TABLES_START = TokenType.array_of_tables_start()
-    """Token type for array-of-tables opening `[[`."""
-    comptime EQUAL = TokenType.equal()
-    """Token type for the `=` separator."""
-    comptime COMMA = TokenType.comma()
-    """Token type for the `,` separator."""
-    comptime NEWLINE = TokenType.newline()
-    """Token type for newline characters."""
-    comptime DOT = TokenType.dot()
-    """Token type for the `.` separator in dotted keys."""
-    comptime EOF = TokenType.eof()
-    """Token type for end of file."""
-    comptime ERROR = TokenType.error()
-    """Token type for lexer errors."""
-    comptime INLINE_TABLE_START = TokenType.inline_table_start()
-    """Token type for inline table opening brace `{`."""
-    comptime INLINE_TABLE_END = TokenType.inline_table_end()
-    """Token type for inline table closing brace `}`."""
-
-    # Attributes
-    var value: Int
-    """The underlying integer identifier."""
-
-    # Token type constants (lowercase method names)
-    @staticmethod
-    def key() -> TokenType:
-        """Creates a `TokenType` representing a TOML key.
-
-        Returns:
-            A `TokenType` for keys.
-        """
-        return TokenType(0)
-
-    @staticmethod
-    def string() -> TokenType:
-        """Creates a `TokenType` representing a string value.
-
-        Returns:
-            A `TokenType` for strings.
-        """
-        return TokenType(1)
-
-    @staticmethod
-    def integer() -> TokenType:
-        """Creates a `TokenType` representing an integer value.
-
-        Returns:
-            A `TokenType` for integers.
-        """
-        return TokenType(2)
-
-    @staticmethod
-    def float() -> TokenType:
-        """Creates a `TokenType` representing a floating-point value.
-
-        Returns:
-            A `TokenType` for floats.
-        """
-        return TokenType(3)
-
-    @staticmethod
-    def boolean() -> TokenType:
-        """Creates a `TokenType` representing a boolean value.
-
-        Returns:
-            A `TokenType` for booleans.
-        """
-        return TokenType(4)
-
-    @staticmethod
-    def datetime() -> TokenType:
-        """Creates a `TokenType` representing a datetime value.
-
-        Returns:
-            A `TokenType` for datetimes.
-        """
-        return TokenType(5)
-
-    @staticmethod
-    def array_start() -> TokenType:
-        """Creates a `TokenType` representing an array opening bracket `[`.
-
-        Returns:
-            A `TokenType` for array starts.
-        """
-        return TokenType(6)
-
-    @staticmethod
-    def array_end() -> TokenType:
-        """Creates a `TokenType` representing an array closing bracket `]`.
-
-        Returns:
-            A `TokenType` for array ends.
-        """
-        return TokenType(7)
-
-    @staticmethod
-    def table_start() -> TokenType:
-        """Creates a `TokenType` representing a table header opening `[`.
-
-        Returns:
-            A `TokenType` for table starts.
-        """
-        return TokenType(8)
-
-    @staticmethod
-    def table_end() -> TokenType:
-        """Creates a `TokenType` representing a table header closing `]`.
-
-        Returns:
-            A `TokenType` for table ends.
-        """
-        return TokenType(9)
-
-    @staticmethod
-    def array_of_tables_start() -> TokenType:
-        """Creates a `TokenType` representing an array-of-tables opening `[[`.
-
-        Returns:
-            A `TokenType` for array-of-tables starts.
-        """
-        return TokenType(16)
-
-    @staticmethod
-    def equal() -> TokenType:
-        """Creates a `TokenType` representing the `=` separator.
-
-        Returns:
-            A `TokenType` for equals signs.
-        """
-        return TokenType(10)
-
-    @staticmethod
-    def comma() -> TokenType:
-        """Creates a `TokenType` representing the `,` separator.
-
-        Returns:
-            A `TokenType` for commas.
-        """
-        return TokenType(11)
-
-    @staticmethod
-    def newline() -> TokenType:
-        """Creates a `TokenType` representing a newline character.
-
-        Returns:
-            A `TokenType` for newlines.
-        """
-        return TokenType(12)
-
-    @staticmethod
-    def dot() -> TokenType:
-        """Creates a `TokenType` representing the `.` separator in dotted keys.
-
-        Returns:
-            A `TokenType` for dots.
-        """
-        return TokenType(13)
-
-    @staticmethod
-    def eof() -> TokenType:
-        """Creates a `TokenType` representing end of file.
-
-        Returns:
-            A `TokenType` for end of file.
-        """
-        return TokenType(14)
-
-    @staticmethod
-    def error() -> TokenType:
-        """Creates a `TokenType` representing a lexer error.
-
-        Returns:
-            A `TokenType` for errors.
-        """
-        return TokenType(15)
-
-    @staticmethod
-    def inline_table_start() -> TokenType:
-        """Creates a `TokenType` representing an inline table opening brace `{`.
-
-        Returns:
-            A `TokenType` for inline table starts.
-        """
-        return TokenType(17)
-
-    @staticmethod
-    def inline_table_end() -> TokenType:
-        """Creates a `TokenType` representing an inline table closing brace `}`.
-
-        Returns:
-            A `TokenType` for inline table ends.
-        """
-        return TokenType(18)
-
-    # Constructor
-    def __init__(out self, value: Int):
-        """Creates a new `TokenType` from an integer identifier.
-
-        Args:
-            value: The integer identifier for this token type.
-        """
-        self.value = value
-
-    # Comparison operators
-    def __eq__(self, other: TokenType) -> Bool:
-        """Checks equality between two token types.
-
-        Args:
-            other: The token type to compare against.
-
-        Returns:
-            `True` if the token types are equal, `False` otherwise.
-        """
-        return self.value == other.value
-
-    def __ne__(self, other: TokenType) -> Bool:
-        """Checks inequality between two token types.
-
-        Args:
-            other: The token type to compare against.
-
-        Returns:
-            `True` if the token types differ, `False` otherwise.
-        """
-        return self.value != other.value
+    case key
+    """TOML keys."""
+    case string
+    """String values."""
+    case integer
+    """Integer values."""
+    case float
+    """Floating-point values."""
+    case boolean
+    """Boolean values."""
+    case datetime
+    """Datetime values."""
+    case array_start
+    """Array opening bracket `[`."""
+    case array_end
+    """Array closing bracket `]`."""
+    case table_start
+    """Table header opening bracket `[`."""
+    case table_end
+    """Table header closing bracket `]`."""
+    case array_of_tables_start
+    """Array-of-tables opening `[[`."""
+    case equal
+    """The `=` separator."""
+    case comma
+    """The `,` separator."""
+    case newline
+    """Newline characters."""
+    case dot
+    """The `.` separator in dotted keys."""
+    case eof
+    """End of file."""
+    case error
+    """Lexer errors."""
+    case inline_table_start
+    """Inline table opening brace `{`."""
+    case inline_table_end
+    """Inline table closing brace `}`."""
 
 
 struct Tokenizer:
@@ -495,7 +284,7 @@ struct Tokenizer:
                             chars.append(quote_char)
                             self._advance()
                     return Token(
-                        TokenType.STRING,
+                        TokenType.string,
                         String.join("", chars),
                         start_line,
                         start_column,
@@ -518,7 +307,7 @@ struct Tokenizer:
                     var escaped = self._read_escape_sequence()
                     if not escaped:
                         return Token(
-                            TokenType.ERROR,
+                            TokenType.error,
                             "Escape is not a Unicode scalar value",
                             start_line,
                             start_column,
@@ -533,7 +322,7 @@ struct Tokenizer:
                     # Closing quote
                     self._advance()
                     return Token(
-                        TokenType.STRING,
+                        TokenType.string,
                         String.join("", chars),
                         start_line,
                         start_column,
@@ -541,7 +330,7 @@ struct Tokenizer:
                 if self.current_char == "\n" or self.current_char == "\r":
                     # Newlines not allowed in single-line strings
                     return Token(
-                        TokenType.ERROR,
+                        TokenType.error,
                         "Newline in single-line string",
                         start_line,
                         start_column,
@@ -551,7 +340,7 @@ struct Tokenizer:
                     var escaped = self._read_escape_sequence()
                     if not escaped:
                         return Token(
-                            TokenType.ERROR,
+                            TokenType.error,
                             "Escape is not a Unicode scalar value",
                             start_line,
                             start_column,
@@ -562,7 +351,7 @@ struct Tokenizer:
                     self._advance()
 
         return Token(
-            TokenType.ERROR, "Unterminated string", start_line, start_column
+            TokenType.error, "Unterminated string", start_line, start_column
         )
 
     def _read_escape_sequence(mut self) -> Optional[String]:
@@ -696,12 +485,12 @@ struct Tokenizer:
 
             if not digits_found:
                 return Token(
-                    TokenType.ERROR,
+                    TokenType.error,
                     "No digits after " + result,
                     start_line,
                     start_column,
                 )
-            return Token(TokenType.INTEGER, result, start_line, start_column)
+            return Token(TokenType.integer, result, start_line, start_column)
 
         # Read digits, dots, underscores, and exponents
         while self.current_char and (
@@ -731,9 +520,9 @@ struct Tokenizer:
                 self._advance()
 
         if is_float:
-            return Token(TokenType.FLOAT, result, start_line, start_column)
+            return Token(TokenType.float, result, start_line, start_column)
         else:
-            return Token(TokenType.INTEGER, result, start_line, start_column)
+            return Token(TokenType.integer, result, start_line, start_column)
 
     def _read_key(mut self) -> Token:
         """Read a key identifier."""
@@ -751,7 +540,7 @@ struct Tokenizer:
             result += self.current_char
             self._advance()
 
-        return Token(TokenType.KEY, result, start_line, start_column)
+        return Token(TokenType.key, result, start_line, start_column)
 
     def next_token(mut self) -> Token:
         """Returns the next token from the source.
@@ -763,7 +552,7 @@ struct Tokenizer:
 
         if not self.current_char:
             return Token(
-                TokenType.EOF, "", self.position.line, self.position.column
+                TokenType.eof, "", self.position.line, self.position.column
             )
 
         if self.current_char == COMMENT_START:
@@ -775,7 +564,7 @@ struct Tokenizer:
             # Check for CRLF
             if self._get_char(self.position.index + 1) == "\n":
                 var token = Token(
-                    TokenType.NEWLINE,
+                    TokenType.newline,
                     "\r\n",
                     self.position.line,
                     self.position.column,
@@ -785,7 +574,7 @@ struct Tokenizer:
                 return token^
             else:
                 var token = Token(
-                    TokenType.NEWLINE,
+                    TokenType.newline,
                     "\r",
                     self.position.line,
                     self.position.column,
@@ -794,7 +583,7 @@ struct Tokenizer:
                 return token^
         elif self.current_char == "\n":
             var token = Token(
-                TokenType.NEWLINE,
+                TokenType.newline,
                 "\n",
                 self.position.line,
                 self.position.column,
@@ -804,21 +593,21 @@ struct Tokenizer:
 
         if self.current_char == "=":
             var token = Token(
-                TokenType.EQUAL, "=", self.position.line, self.position.column
+                TokenType.equal, "=", self.position.line, self.position.column
             )
             self._advance()
             return token^
 
         if self.current_char == ",":
             var token = Token(
-                TokenType.COMMA, ",", self.position.line, self.position.column
+                TokenType.comma, ",", self.position.line, self.position.column
             )
             self._advance()
             return token^
 
         if self.current_char == ".":
             var token = Token(
-                TokenType.DOT, ".", self.position.line, self.position.column
+                TokenType.dot, ".", self.position.line, self.position.column
             )
             self._advance()
             return token^
@@ -828,7 +617,7 @@ struct Tokenizer:
             if self._get_char(self.position.index + 1) == "[":
                 # This is an array of tables start
                 var token = Token(
-                    TokenType.ARRAY_OF_TABLES_START,
+                    TokenType.array_of_tables_start,
                     "[[",
                     self.position.line,
                     self.position.column,
@@ -839,7 +628,7 @@ struct Tokenizer:
             else:
                 # Regular table start
                 var token = Token(
-                    TokenType.TABLE_START,
+                    TokenType.table_start,
                     "[",
                     self.position.line,
                     self.position.column,
@@ -849,7 +638,7 @@ struct Tokenizer:
 
         if self.current_char == "]":
             var token = Token(
-                TokenType.ARRAY_END,
+                TokenType.array_end,
                 "]",
                 self.position.line,
                 self.position.column,
@@ -859,7 +648,7 @@ struct Tokenizer:
 
         if self.current_char == "{":
             var token = Token(
-                TokenType.INLINE_TABLE_START,
+                TokenType.inline_table_start,
                 "{",
                 self.position.line,
                 self.position.column,
@@ -869,7 +658,7 @@ struct Tokenizer:
 
         if self.current_char == "}":
             var token = Token(
-                TokenType.INLINE_TABLE_END,
+                TokenType.inline_table_end,
                 "}",
                 self.position.line,
                 self.position.column,
@@ -903,12 +692,12 @@ struct Tokenizer:
                 self._advance()  # skip f
                 if sign_char == "-":
                     return Token(
-                        TokenType.FLOAT,
+                        TokenType.float,
                         "-inf",
                         start_line,
                         start_col,
                     )
-                return Token(TokenType.FLOAT, "inf", start_line, start_col)
+                return Token(TokenType.float, "inf", start_line, start_col)
             if (
                 next_ch == "n"
                 and self._get_char(self.position.index + 2) == "a"
@@ -920,7 +709,7 @@ struct Tokenizer:
                 self._advance()  # skip n
                 self._advance()  # skip a
                 self._advance()  # skip n
-                return Token(TokenType.FLOAT, "nan", start_line, start_col)
+                return Token(TokenType.float, "nan", start_line, start_col)
 
         if self.current_char.is_ascii_digit():
             return self._read_number()
@@ -935,7 +724,7 @@ struct Tokenizer:
 
         # Unrecognized character
         var token = Token(
-            TokenType.ERROR,
+            TokenType.error,
             "Unexpected character: " + self.current_char,
             self.position.line,
             self.position.column,
@@ -952,7 +741,7 @@ struct Tokenizer:
         var tokens = List[Token]()
         var token = self.next_token()
 
-        while token.type != TokenType.EOF and token.type != TokenType.ERROR:
+        while token.type != TokenType.eof and token.type != TokenType.error:
             tokens.append(token^)
             token = self.next_token()
 
