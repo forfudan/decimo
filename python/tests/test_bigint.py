@@ -234,6 +234,7 @@ def test_methods():
         assert y.as_integer_ratio() == x.as_integer_ratio()
         assert y.is_integer() is True
         assert y.conjugate() == y.real == x and y.imag == 0
+        assert type(y.real) is type(y.imag) is BigInt
         assert (y.numerator, y.denominator) == (x, 1)
         assert type(y.numerator) is int
         for places in (3, 0, -1, -2, -30):
@@ -341,6 +342,7 @@ def test_subclasses_of_int():
         assert x + Own(5) == "radd" and x ** Own(5) == "rpow"
         assert (x == Own(5)) == "eq" and (x < Own(5)) == "gt"
         assert type(x + True) is type(x)
+        assert [type(part) for part in divmod(x, True)] == [type(x)] * 2
     assert BigInt(Own(5)) == 99
 
 
@@ -357,7 +359,7 @@ def test_text_that_is_not_plain():
     assert BigInt(digits.encode()) == BigInt(bytearray(digits.encode())) == value
     assert BigInt(digits, BigInt(10)) == BigInt(digits, base=BigInt(10)) == value
     assert BigInt(digits, 0) == value
-    assert BigInt("7" * 5000, base=8) == BigInt(8) ** 5000 - 1
+    assert BigInt("8" * 5000, base=9) == BigInt(9) ** 5000 - 1
     limit = sys.get_int_max_str_digits()
     sys.set_int_max_str_digits(640)
     try:
