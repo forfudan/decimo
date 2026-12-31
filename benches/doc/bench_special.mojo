@@ -73,6 +73,10 @@ def complex(
         return z.digamma(digits)
     if name == "beta":
         return z.beta(digits, other=w)
+    if name == "erf":
+        return z.erf(digits)
+    if name == "erfc":
+        return z.erfc(digits)
     raise Error("unknown function: " + name)
 
 

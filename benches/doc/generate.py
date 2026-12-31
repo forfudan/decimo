@@ -59,7 +59,7 @@ SPECIAL_PRECISIONS = [28, 100, 1000, 10000]
 SPECIAL_LIBRARIES = [("mpmath", "mpmath + GMP"), ("mpfr", "MPFR"), ("arb", "Arb")]
 SPECIAL_FUNCTIONS = [
     ("real", ["gamma", "lgamma", "digamma", "beta", "erf", "erfc", "zeta"]),
-    ("complex", ["gamma", "lgamma", "digamma", "beta"]),
+    ("complex", ["gamma", "lgamma", "digamma", "beta", "erf", "erfc"]),
 ]
 # Seconds after which a measurement of a special function is given up.
 SPECIAL_LIMIT = 120

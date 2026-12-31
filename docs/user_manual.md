@@ -2487,6 +2487,31 @@ is zero. A part too large or too small
 to represent raises `OverflowError`. When it is `gamma()` that is too large,
 `lgamma()` can still be used, up to about the largest exponent a `Decimal` has.
 
+<!-- mdbook: page file="bigcomplex/error-function.md" -->
+### Error Function (BigComplex)
+
+*To be in v0.18.0:* <!-- [forthcoming] --> `erf()` and `erfc()`.
+
+```mojo
+var z = BigComplex("1+2j")
+print(z.erf(10))                         # (-0.5366435658-5.049143703j)
+print(z.erfc(10))                        # (1.536643566+5.049143703j)
+```
+
+Each takes a precision, 28 digits by default, and a rounding mode. The real and
+the imaginary part are each correctly rounded.
+
+`erfc(z)` is `1 - erf(z)`, with every digit right where the subtraction would
+leave none:
+
+```mojo
+print(BigComplex("20+1j").erfc(10))      # (-1.030180008E-175-1.041515507E-175j)
+```
+
+A part too large or too small to represent raises `OverflowError`. So does a `z`
+with two extremely large parts, such as `1E+1000000000+1E+1000000000j`, whose
+angle would take too many digits of `π`.
+
 <!-- mdbook: page file="decimal128/index.md" -->
 ## Part VI — Decimal128 (`Dec128`)
 
@@ -3515,6 +3540,7 @@ take a `rounding_mode`, half to even by default.
 | `a.gamma(precision)`, `a.lgamma(precision)`  | The gamma function and its logarithm           |
 | `a.digamma(precision)`                       | The derivative of `lgamma()`                   |
 | `a.beta(precision, other=b)`                 | The beta function of two values                |
+| `a.erf(precision)`, `a.erfc(precision)`      | The error function and one minus it            |
 | `a.real`, `a.imag`                           | The two parts                                  |
 | `a.is_zero()`                                | Both parts zero                                |
 | `BigComplex.from_string(text)`               | Python's `complex()` syntax, `i` or `j`        |
