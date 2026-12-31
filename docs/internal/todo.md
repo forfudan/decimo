@@ -2,17 +2,16 @@
 
 Decided work only, one item each with the reason. Measurements and settled questions are in `notes.md`; designs for larger work are in `plans/`; finished plans are in `archived/`. Updated at each release.
 
-Last updated 2026-12-30.
+Last updated 2026-12-31.
 
 ## Order of work
 
 Work goes down this list. A release follows Mojo's release, not this list: when Mojo releases, decimo releases what is done.
 
-1. The special functions over `BigComplex`.
-2. `BigInt.to_bytes()` and `from_bytes()`.
-3. Random big numbers.
-4. The small API items: `signum()` and `clamp()`, `is_integer()`, `exponent()` and `significand()`, `is_close()`.
-5. Bind `BigInt` in Python.
+1. `BigInt.to_bytes()` and `from_bytes()`.
+2. Random big numbers.
+3. The small API items: `signum()` and `clamp()`, `is_integer()`, `exponent()` and `significand()`, `is_close()`.
+4. Bind `BigInt` in Python.
 
 ## Before a release
 
@@ -50,8 +49,7 @@ Work goes down this list. A release follows Mojo's release, not this list: when 
 
 The order and the reasons are in `plans/math_functions.md`.
 
-- **`BigComplex`** over two `BigDecimal`s. Gamma and zeta matter mostly off the real line, so it comes first. The type and the elementary functions are done. Design in `plans/big_complex.md`.
-- **The special functions over `BigComplex`:** `zeta`. `gamma`, `lgamma`, `digamma`, `beta`, `erf` and `erfc` are done, and so are all of them for real arguments.
+- **`BigComplex.zeta()` for a large imaginary part.** It raises beyond about `8E+6`, and the time grows with the imaginary part before that. The Riemann-Siegel formula needs only about its square root in terms.
 - **Numerics:** `findroot`, tanh-sinh quadrature.
 
 ## Rational

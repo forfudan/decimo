@@ -26,6 +26,7 @@ import decimo.bigcomplex.gamma as bigcomplex_gamma
 import decimo.bigcomplex.inverse_trigonometric as bigcomplex_inverse_trigonometric
 import decimo.bigcomplex.power as bigcomplex_power
 import decimo.bigcomplex.trigonometric as bigcomplex_trigonometric
+import decimo.bigcomplex.zeta as bigcomplex_zeta
 from decimo.bigdecimal.arithmetics import checked_scale, true_divide_general
 from decimo.bigdecimal.bigdecimal import PRECISION, BigDecimal
 from decimo.biguint.biguint import BigUInt
@@ -1258,6 +1259,31 @@ struct BigComplex(
             Error: Propagated from the `BigDecimal` functions.
         """
         return bigcomplex_erf.erfc(self, precision, rounding_mode)
+
+    def zeta(
+        self,
+        precision: Int = PRECISION,
+        rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
+    ) raises -> Self:
+        """Returns the Riemann zeta function, each part correctly rounded.
+
+        The time grows with the imaginary part, unless the real part is large.
+        Beyond about `8E+6` the function raises.
+
+        Args:
+            precision: The significant digits of each part.
+            rounding_mode: How to round.
+
+        Returns:
+            The value.
+
+        Raises:
+            ValueError: If the value is one, or the precision is below 1.
+            OverflowError: If a part is too large or too small to hold, or the
+                imaginary part of the value is too large.
+            Error: Propagated from the `BigDecimal` functions.
+        """
+        return bigcomplex_zeta.zeta(self, precision, rounding_mode)
 
 
 comptime BComplex = BigComplex

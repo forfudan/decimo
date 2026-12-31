@@ -77,6 +77,8 @@ def complex(
         return z.erf(digits)
     if name == "erfc":
         return z.erfc(digits)
+    if name == "zeta":
+        return z.zeta(digits)
     raise Error("unknown function: " + name)
 
 
