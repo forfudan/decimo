@@ -786,10 +786,11 @@ After cloning the repo onto your local disk, you can:
   the standard library's `decimal`.
 - Use `pixi run bench` to run benchmarks.
 - Use `pixi run benchdoc` to regenerate [docs/benchmarks.md](docs/benchmarks.md)
-  against libmpdec, GMP, CPython and MPFR. Needs `mpdecimal` and `gmp`
-  installed for the C comparisons; the reference libraries for the `pi()` table
-  live in the optional
-  `benchdoc` environment (`pixi install -e benchdoc`).
+  against libmpdec, GMP, CPython, mpmath, MPFR and Arb. This is done once for
+  each release. Needs `mpdecimal` and `gmp` installed for the C comparisons; the
+  other libraries live in the optional `benchdoc` environment
+  (`pixi install -e benchdoc`). `pixi run benchdoc --quick` is a short trial that
+  writes to `temp/benchmarks.md`.
 - Use `pixi run buildcli` to compile the CLI calculator to a `./decimo` binary.
 - Use `pixi run organize_imports` to group, sort and de-duplicate the imports
   in every `.mojo` file: four blocks separated by a blank line — the Mojo
