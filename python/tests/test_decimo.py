@@ -7,6 +7,7 @@ modes and the error types.
 
 import copy
 import decimal
+import doctest
 import inspect
 import math
 import operator
@@ -1434,6 +1435,23 @@ except ZeroDivisionError:
     pass
 print("[PASS] Decimal128 refuses what it cannot hold")
 
+
+# Every public method has a docstring, and its examples are true.
+_parser, _runner = doctest.DocTestParser(), doctest.DocTestRunner()
+for _type in (decimo.Decimal, D128):
+    _names = [_n for _n in dir(_type) if not _n.startswith("_")]
+    for _member in [_type] + [
+        getattr(_type, _n) for _n in _names if _n not in ("MAX", "MIN")
+    ]:
+        _text = inspect.getdoc(_member)
+        assert _text, f"{_member} has no docstring"
+        _runner.run(
+            _parser.get_doctest(_text, dict(vars(decimo)), str(_member), None, 0)
+        )
+assert _runner.summarize().failed == 0
+assert _runner.tries > 80
+assert str(inspect.signature(decimo.Decimal.max)) == "(self, other, /)"
+print("[PASS] docstrings and their examples")
 
 print()
 

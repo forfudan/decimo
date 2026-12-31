@@ -8,7 +8,9 @@ Last updated 2026-12-31.
 
 Work goes down this list. A release follows Mojo's release, not this list: when Mojo releases, decimo releases what is done.
 
-1. Bind `BigInt` in Python.
+1. Rounding mode as an enum.
+2. One error type with a kind, so that a caller can tell the kinds apart.
+3. A Python user manual, as a book of its own.
 
 ## Before a release
 
@@ -29,12 +31,11 @@ Work goes down this list. A release follows Mojo's release, not this list: when 
 - **`Decimal(x)` where `x` is already a `Decimal`** costs 71 ns against `decimal`'s 35. The widest single gap in the package.
 - **`.pyi` stub for `Decimal128`.** Only `Decimal` has one.
 - **Register `Decimal` with `numbers.Number`**, so it joins Python's numeric tower.
-- **Bind `BigInt`.** Only the decimal types are exposed.
 
 ## API
 
 - **Arithmetic with `Int` without an implicit conversion**, on the arbitrary-precision types.
-- **Rounding mode as an enum**, once Mojo has enums.
+- **Rounding mode as an enum**, with today's names kept as aliases.
 
 ## Functions
 

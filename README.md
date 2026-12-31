@@ -4,7 +4,7 @@ An arbitrary-precision arithmetic library for [Mojo](https://www.modular.com/moj
 
 Comes with an interactive arbitrary-precision calculator (REPL + one-shot mode) powered by [ArgMojo](https://github.com/forfudan/argmojo). Install it with `brew install forfudan/tap/decimo`.
 
-The same library is packaged for Python as a near drop-in for the standard library's `decimal`, and a superset of it: the whole of its method surface, plus `pi()`, `e()` and a 128-bit decimal type. Install it with `pip install decimo`.
+The same library is packaged for Python as a near drop-in for the standard library's `decimal`, and a superset of it: the whole of its method surface, plus `pi()`, `e()`, a 128-bit decimal type and a `BigInt` that works as `int` does. Install it with `pip install decimo`.
 
 [![Version](https://img.shields.io/badge/version-v0.17.0-blue)](https://github.com/forfudan/decimo/releases/tag/v0.17.0)
 [![Mojo](https://img.shields.io/badge/mojo-1.3.0-orange)](https://docs.modular.com/mojo/manual/)
@@ -749,8 +749,10 @@ decimo/
 │       └── calculator/           #   Presentation layer (display, io, repl, settings)
 ├── python/                       # The library packaged for Python (PyPI: decimo)
 │   ├── decimo_module.mojo        #   The Python extension, written in Mojo
+│   ├── bigint_binding.mojo       #   Its `BigInt` type
+│   ├── decimal_docstrings.mojo   #   The docstrings of its decimal types
 │   ├── src/decimo/               #   The `decimo` Python package around it
-│   └── tests/                    #   Checked against the standard library's `decimal`
+│   └── tests/                    #   Checked against `decimal` and `int`
 ├── tests/                        # Unit tests (one subfolder per module)
 │   ├── bigdecimal/
 │   ├── bigint/

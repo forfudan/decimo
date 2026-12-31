@@ -515,7 +515,8 @@ run_cli() {
 }
 
 run_python() {
-    pixi run python python/tests/test_decimo.py
+    pixi run python python/tests/test_decimo.py &&
+        pixi run python python/tests/test_bigint.py
 }
 
 # Composite suites

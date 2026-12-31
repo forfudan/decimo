@@ -158,6 +158,32 @@ and can print it as `123E+3`. `Decimal128(0.1)` is `0.1` rather than the whole
 binary expansion, since 55 digits do not fit 28; what is promised is that
 `float(Decimal128(x)) == x`.
 
+### An integer type for large numbers
+
+`BigInt` works as Python's `int` does: the same operators, methods, format
+codes and exceptions. It is faster for large numbers. For small ones, up to
+about a hundred digits, `int` is faster for most operations.
+
+```python
+from decimo import BigInt  # BInt is the same type
+import decimo
+
+x = BigInt(3) ** 20000
+len(str(x))  # 9543; int stops at 4300 digits
+x % 1000 + 1  # 2; mixes with int, float and Decimal
+decimo.is_prime(2**127 - 1)  # True
+decimo.factor(360)  # {2: 3, 3: 2, 5: 1}, with BigInt keys
+```
+
+The number theory functions are `isqrt`, `gcd`, `lcm`, `factorial`,
+`is_prime`, `next_prime`, `prev_prime`, `factor`, `divisors`, `euler_phi`,
+`jacobi`, `mod_inverse` and `sqrt_mod`, and there are `random_bits` and
+`random_below`. They take an `int` or a `BigInt`.
+
+`BigInt` is not a subclass of `int`: `isinstance(x, int)` is `False`, and
+`isinstance(x, numbers.Integral)` is `True`. `int(x)` gives the `int`. It
+cannot be subclassed itself.
+
 ## What does not
 
 decimo refuses these rather than answering differently:

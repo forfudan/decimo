@@ -23,12 +23,14 @@ This is a list of changes for the Decimo package (formerly DeciMojo).
 1. `BigInt` and `BigDecimal` have `signum()` and `clamp()`, as `Decimal128` does. `BigInt` also has `is_integer()` and `as_integer_ratio()`, as Python's `int` does, and `BigDecimal` has `exponent()` and `significand()` (PR #441).
 1. `BigInt` has random numbers: `BigInt.random_bits(n)` and `BigInt.random_below(n)`. `RandomState(seed=42)` has both too, and gives the same numbers each time. They are not for keys or passwords (PR #442).
 1. `BigDecimal` and `BigFloat` have `is_close()`, with the rule and the defaults of Python's `math.isclose()` (PR #442).
+1. The Python package has `BigInt`, with the operators, methods and exceptions of Python's `int`. It is faster than `int` for large numbers, and has no limit on the digits of its text. The number theory functions come with it, such as `is_prime()` and `factor()` (PR #443).
 
 ### 🦋 Changed in v0.18.0
 
 1. `BigDecimal.arctan2()` works in binary inside, as `arctan()` does. At 1000 digits it is thousands of times faster (PR #418).
 1. The user manual has a page on limits: how large and how small each type can be, and what happens past that (PR #424).
 1. Decimo is on [Mojo Forge](https://forge.mojolang.org), a new package channel for Mojo, starting with v0.17.0. The installation instructions use it (PR #427).
+1. Every method of `Decimal` and `Decimal128` in the Python package has a docstring, most of them with an example (PR #443).
 
 ### 🩹 Fixed in v0.18.0
 
@@ -61,6 +63,7 @@ This is a list of changes for the Decimo package (formerly DeciMojo).
 
 1. `log`, `power`, `hypot` and `arctan2` no longer take the other value by position, in `BigDecimal` and `BigFloat`. Write `x.log(base=b)`, `x.power(exponent=e)`, `x.hypot(other=y)` and `y.arctan2(other=x)`. The positional form was deprecated in v0.17.0 (PR #416).
 1. `BigDecimal.scaleb()` can raise, so a function that calls it needs `raises` or a `try` (PR #424).
+1. In the Python package, `Decimal(n)` no longer aborts the process for an `int` of more than 4300 digits, and `int()` and `round()` of such a `Decimal` no longer raise (PR #443).
 
 ## 20261218 (v0.17.0)
 
