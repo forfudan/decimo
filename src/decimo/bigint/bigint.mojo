@@ -33,6 +33,7 @@ from std.sys import size_of
 
 import decimo.bigint.arithmetics as bigint_arithmetics
 import decimo.bigint.bitwise as bigint_bitwise
+import decimo.bigint.bytes as bigint_bytes
 import decimo.bigint.comparison as bigint_comparison
 import decimo.bigint.exponential as bigint_exponential
 import decimo.bigint.number_theory as bigint_number_theory
@@ -715,6 +716,41 @@ struct BigInt(
         return bigint_radix.parse(value, base)
 
     @staticmethod
+    def from_bytes[
+        origin: Origin, //
+    ](
+        bytes: Span[UInt8, origin],
+        *,
+        little_endian: Bool = False,
+        signed: Bool = False,
+    ) -> Self:
+        """Creates a BigInt from its bytes, as Python's `int.from_bytes()` does.
+
+        Examples:
+
+        ```console
+        [0x03, 0xE8]                       -> 1000
+        [0x03, 0xE8], little_endian=True   -> 59395
+        [0xFF, 0x38], signed=True          -> -200
+        ```
+        End of examples.
+
+        Parameters:
+            origin: The origin of the bytes.
+
+        Args:
+            bytes: The bytes. None at all give zero.
+            little_endian: Whether the least significant byte comes first. It
+                comes last by default.
+            signed: Whether the bytes are in two's complement, where the
+                highest bit makes the number negative.
+
+        Returns:
+            The BigInt.
+        """
+        return bigint_bytes.from_bytes(bytes, little_endian, signed)
+
+    @staticmethod
     def from_biguint(magnitude: BigUInt, sign: Bool = False) -> Self:
         """Converts a base-10^18 magnitude and a sign to a base-2^64 BigInt.
 
@@ -1122,6 +1158,46 @@ struct BigInt(
         if self.sign and not self.is_zero():
             return "-0o" + digits
         return "0o" + digits
+
+    def to_bytes(
+        self,
+        length: Optional[Int] = None,
+        *,
+        little_endian: Bool = False,
+        signed: Bool = False,
+    ) raises -> List[UInt8]:
+        """Returns the bytes of the BigInt, as Python's `int.to_bytes()` does.
+
+        Without a length it returns as few bytes as hold the number, but at
+        least one. Python returns one byte then, and raises if that is not
+        enough.
+
+        Examples:
+
+        ```console
+        BigInt(1000).to_bytes()                      -> [3, 232]
+        BigInt(1000).to_bytes(4)                     -> [0, 0, 3, 232]
+        BigInt(1000).to_bytes(4, little_endian=True) -> [232, 3, 0, 0]
+        BigInt(-200).to_bytes(signed=True)           -> [255, 56]
+        ```
+        End of examples.
+
+        Args:
+            length: The number of bytes.
+            little_endian: Whether the least significant byte comes first. It
+                comes last by default.
+            signed: Whether to write two's complement. A negative number needs
+                it.
+
+        Returns:
+            The bytes.
+
+        Raises:
+            ValueError: If the length is negative.
+            OverflowError: If the number does not fit in the length, or is
+                negative and `signed` is `False`.
+        """
+        return bigint_bytes.to_bytes(self, length, little_endian, signed)
 
     def to_string_in_base(self, base: Int) raises -> String:
         """Returns the BigInt written in a base from 2 to 36.
@@ -2100,6 +2176,23 @@ struct BigInt(
         """
         return bigint_comparison.compare(self, other)
 
+    def clamp(self, lower: Self, upper: Self) raises -> Self:
+        """Clamps this value into the closed interval `[lower, upper]`.
+        See `clamp()` for more information.
+
+        Args:
+            lower: The inclusive lower bound.
+            upper: The inclusive upper bound.
+
+        Returns:
+            `lower` if `self < lower`, `upper` if `self > upper`, otherwise
+            `self`.
+
+        Raises:
+            ValueError: If `lower > upper`.
+        """
+        return bigint_comparison.clamp(self, lower, upper)
+
     # ===------------------------------------------------------------------=== #
     # Bitwise operations
     # ===------------------------------------------------------------------=== #
@@ -2473,6 +2566,35 @@ struct BigInt(
             `True` if the value is positive, `False` otherwise.
         """
         return not self.sign and not self.is_zero()
+
+    def signum(self) -> Self:
+        """Returns the sign of this value: 1, -1, or 0 for zero.
+
+        Returns:
+            The sign, as a `BigInt`.
+        """
+        if self.is_zero():
+            return Self.zero()
+        return Self.negative_one() if self.sign else Self.one()
+
+    def is_integer(self) -> Bool:
+        """Returns True, as Python's `int.is_integer()` does.
+
+        It lets code that takes any of the number types ask the same question.
+
+        Returns:
+            Always `True`.
+        """
+        return True
+
+    def as_integer_ratio(self) -> Tuple[Self, Self]:
+        """Returns the value as a fraction, as Python's
+        `int.as_integer_ratio()` does.
+
+        Returns:
+            The pair of this value and one.
+        """
+        return (self.copy(), Self.one())
 
     def is_one(self) -> Bool:
         """Returns True if the value is exactly 1.

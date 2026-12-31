@@ -19,6 +19,7 @@ Implements functions for comparison operations on BigDecimal objects.
 """
 
 from decimo.bigdecimal.bigdecimal import BigDecimal
+from decimo.errors import ValueError
 
 
 def compare_absolute(x1: BigDecimal, x2: BigDecimal) -> Int8:
@@ -271,3 +272,31 @@ def compare_total_absolute(x1: BigDecimal, x2: BigDecimal) -> Int8:
         `compare_total()` of the two absolute values.
     """
     return compare_total(abs(x1), abs(x2))
+
+
+def clamp(
+    x: BigDecimal, lower: BigDecimal, upper: BigDecimal
+) raises -> BigDecimal:
+    """Clamps `x` into the closed interval `[lower, upper]`.
+
+    Args:
+        x: The value to clamp.
+        lower: The inclusive lower bound.
+        upper: The inclusive upper bound.
+
+    Returns:
+        `lower` if `x < lower`, `upper` if `x > upper`, otherwise `x`.
+
+    Raises:
+        ValueError: If `lower > upper`.
+    """
+    if compare(lower, upper) > 0:
+        raise ValueError(
+            message="`lower` must be less than or equal to `upper`.",
+            function="BigDecimal.clamp()",
+        )
+    if compare(x, lower) < 0:
+        return lower.copy()
+    if compare(x, upper) > 0:
+        return upper.copy()
+    return x.copy()

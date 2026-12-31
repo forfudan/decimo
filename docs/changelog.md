@@ -19,6 +19,8 @@ This is a list of changes for the Decimo package (formerly DeciMojo).
 1. `BigComplex` has `beta()`, the beta function of two values: `a.beta(other=b)`. Each part is correctly rounded, in any rounding mode. The values can be extremely large or small, but in some of those cases it raises an error (PRs #435, #437).
 1. `BigComplex` has the error functions `erf()` and `erfc()`. Each part is correctly rounded, in any rounding mode (PR #439).
 1. `BigComplex` has `zeta()`, the Riemann zeta function. Each part is correctly rounded, in any rounding mode. It raises for an imaginary part beyond about `8E+6`, unless the real part is large (PR #440).
+1. `BigInt` has `to_bytes()` and `from_bytes()`, with the byte order and two's complement of Python's `int`. Without a length, `to_bytes()` returns as few bytes as hold the number (PR #441).
+1. `BigInt` and `BigDecimal` have `signum()` and `clamp()`, as `Decimal128` does. `BigInt` also has `is_integer()` and `as_integer_ratio()`, as Python's `int` does, and `BigDecimal` has `exponent()` and `significand()` (PR #441).
 
 ### 🦋 Changed in v0.18.0
 

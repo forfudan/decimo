@@ -845,5 +845,58 @@ def test_is_integer() raises:
         testing.assert_false(BigDecimal(text).is_integer(), text)
 
 
+def test_exponent_and_significand() raises:
+    """They are the parts of Python's `as_tuple()`, trailing zeros included."""
+    var cases: List[Tuple[String, String, Int]] = [
+        ("123.45", "12345", -2),
+        ("-1.50", "150", -2),
+        ("12E+3", "12", 3),
+        ("0", "0", 0),
+        ("-0.000", "0", -3),
+        ("0E+5", "0", 5),
+        ("1E-2000000000000000000", "1", -2000000000000000000),
+        (
+            "98765432109876543210987654321.5",
+            "987654321098765432109876543215",
+            -1,
+        ),
+    ]
+    for row in cases:
+        var x = BigDecimal(row[0])
+        testing.assert_equal(String(x.significand()), row[1], row[0])
+        testing.assert_equal(x.exponent(), row[2], row[0])
+
+
+def test_signum() raises:
+    """One, minus one, or a plain zero."""
+    var cases: List[Tuple[String, String]] = [
+        ("3.7", "1"),
+        ("-3.7", "-1"),
+        ("1E-1000000000", "1"),
+        ("-1E+1000000000", "-1"),
+        ("0", "0"),
+        ("-0.00", "0"),
+    ]
+    for row in cases:
+        testing.assert_equal(String(BigDecimal(row[0]).signum()), row[1])
+
+
+def test_clamp() raises:
+    """The nearer bound outside of the interval, and the value inside it, as it
+    was written."""
+    var lower = BigDecimal("-1.50")
+    var upper = BigDecimal("1E+1")
+    testing.assert_equal(String(BigDecimal("-2").clamp(lower, upper)), "-1.50")
+    testing.assert_equal(String(BigDecimal("10.1").clamp(lower, upper)), "1E+1")
+    for text in ["-1.5", "-0", "3.140", "10.00"]:
+        testing.assert_equal(
+            String(BigDecimal(String(text)).clamp(lower, upper)), String(text)
+        )
+    var one = BigDecimal("1.0")
+    testing.assert_equal(String(BigDecimal(5).clamp(1, one)), "1.0")
+    with testing.assert_raises(contains="`lower` must be"):
+        _ = BigDecimal(5).clamp(upper, lower)
+
+
 def main() raises:
     testing.TestSuite.discover_tests[__functions_in_module()]().run()

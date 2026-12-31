@@ -29,6 +29,7 @@ Modules:
 - bigint: Core struct with constructors, conversions, dunders
 - arithmetics: add, subtract, multiply, divide, modulo, power, shifts
 - bitwise: AND, OR, XOR, NOT (Python two's complement semantics)
+- bytes: to_bytes, from_bytes
 - comparison: compare, greater, less, equal
 - exponential: sqrt, isqrt
 - number_theory: gcd, extended_gcd, lcm, mod_pow, mod_inverse, jacobi,

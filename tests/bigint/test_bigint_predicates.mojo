@@ -280,5 +280,38 @@ def test_the_methods_answer_as_the_functions_do() raises:
     assert_true(BigInt(17).congruent(BigInt(5), BigInt(12)), "and is congruent")
 
 
+def test_signum() raises:
+    """One, minus one, or zero, which has no sign."""
+    var large = BigInt(1) << 200
+    assert_equal(String(large.signum()), "1")
+    assert_equal(String((-large).signum()), "-1")
+    assert_equal(String(BigInt(0).signum()), "0")
+    var minus_zero = BigInt(raw_words=[UInt64(0)], sign=True)
+    assert_equal(String(minus_zero.signum()), "0")
+    assert_false(minus_zero.signum().sign)
+
+
+def test_clamp() raises:
+    """The nearer bound outside of the interval, and the value inside it."""
+    var lower = -(BigInt(1) << 100)
+    var upper = BigInt(1) << 100
+    assert_true((lower - 1).clamp(lower, upper) == lower)
+    assert_true((upper + 1).clamp(lower, upper) == upper)
+    for value in [lower.copy(), BigInt(-7), BigInt(0), upper.copy()]:
+        assert_true(value.clamp(lower, upper) == value)
+    assert_true(BigInt(5).clamp(3, 3) == BigInt(3))
+    with testing.assert_raises(contains="`lower` must be"):
+        _ = BigInt(5).clamp(3, 2)
+
+
+def test_what_python_asks_every_number() raises:
+    """`is_integer()` and `as_integer_ratio()`, as on Python's `int`."""
+    for value in [BigInt(0), BigInt(-7), BigInt(1) << 100]:
+        assert_true(value.is_integer())
+        var ratio = value.as_integer_ratio()
+        assert_true(ratio[0] == value)
+        assert_true(ratio[1].is_one())
+
+
 def main() raises:
     testing.TestSuite.discover_tests[__functions_in_module()]().run()

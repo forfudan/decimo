@@ -8,10 +8,9 @@ Last updated 2026-12-31.
 
 Work goes down this list. A release follows Mojo's release, not this list: when Mojo releases, decimo releases what is done.
 
-1. `BigInt.to_bytes()` and `from_bytes()`.
-2. Random big numbers.
-3. The small API items: `signum()` and `clamp()`, `is_integer()`, `exponent()` and `significand()`, `is_close()`.
-4. Bind `BigInt` in Python.
+1. Random big numbers.
+2. `is_close()`.
+3. Bind `BigInt` in Python.
 
 ## Before a release
 
@@ -36,11 +35,7 @@ Work goes down this list. A release follows Mojo's release, not this list: when 
 
 ## API
 
-- **`BigInt.to_bytes()` and `from_bytes()`**, as in Python's `int`: a length, big or little endian, signed or not. Hashing, cryptography and file formats need them.
 - **Random big numbers:** `random_bits(n)` and `random_below(n)` on `BigInt`. For tests, Monte Carlo and Miller-Rabin bases. The generator and its seeding need a decision first.
-- **`BigDecimal.exponent()` and `significand()`**, so the public fields can change without breaking callers.
-- **`signum()` and `clamp()` on `BigDecimal` and `BigInt`.** `Decimal128` has both.
-- **`is_integer()` and `as_integer_ratio()` on `BigInt`.** Only the Python layer has them.
 - **`is_close(other, rel_tol, abs_tol)`.** No `decimal` counterpart, so the signature needs a decision first.
 - **Arithmetic with `Int` without an implicit conversion**, on the arbitrary-precision types.
 - **Rounding mode as an enum**, once Mojo has enums.

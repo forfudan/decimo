@@ -695,6 +695,36 @@ print(x.to_hex_string())              # 0x...
 
 `to_string_in_base(base)` writes any base from 2 to 36, lower case, with a `-` for a negative number and no prefix, so `BInt.from_string(text, base=base)` reads it back. `to_hex_string()`, `to_octal_string()` and `to_binary_string()` add the prefix, as Python's `hex()`, `oct()` and `bin()` do.
 
+##### Bytes <!-- omit from toc -->
+
+*To be in v0.18.0:* <!-- [forthcoming] --> `to_bytes()` and `from_bytes()`.
+
+`to_bytes()` gives the bytes of a number as a `List[UInt8]`, and
+`BInt.from_bytes()` reads them back. They work as the methods of Python's `int`
+do:
+
+```mojo
+var x = BInt(1000)
+print(x.to_bytes(4))                        # [0, 0, 3, 232]
+print(x.to_bytes(4, little_endian=True))    # [232, 3, 0, 0]
+print(BInt.from_bytes(x.to_bytes(4)))       # 1000
+```
+
+The most significant byte comes first unless `little_endian=True`. Without a
+length, `to_bytes()` returns as few bytes as hold the number, but at least one.
+A number that does not fit in the length raises `OverflowError`.
+
+A negative number needs `signed=True` in both directions, for two's complement:
+
+```mojo
+var bytes = BInt(-200).to_bytes(2, signed=True)
+print(bytes)                                # [255, 56]
+print(BInt.from_bytes(bytes, signed=True))  # -200
+print(BInt.from_bytes(bytes))               # 65336
+```
+
+##### Chinese numerals <!-- omit from toc -->
+
 `to_chinese()` writes the number in Chinese numerals; see
 [Chinese Numerals](#chinese-numerals) for the reading rules and the available
 styles.
@@ -714,6 +744,8 @@ These methods answer questions about a `BInt` without changing it.
 | `x.is_negative()`      | `Bool` | `True` if value < 0                   |
 | `x.is_positive()`      | `Bool` | `True` if value > 0                   |
 | `x.is_one()`           | `Bool` | `True` if value is 1                  |
+| `x.is_integer()`       | `Bool` | Always `True`, as in Python           |
+| `x.signum()`           | `BInt` | 1, -1, or 0 for zero                  |
 | `x.bit_length()`       | `Int`  | Number of bits in the magnitude       |
 | `x.bit_count()`        | `Int`  | Population count (number of set bits) |
 | `x.number_of_words()`  | `Int`  | Number of `UInt64` words              |
@@ -725,6 +757,16 @@ print(x.bit_length())       # 4  (13 = 0b1101)
 print(x.bit_count())        # 3  (three 1-bits)
 print(x.number_of_digits()) # 2
 print(x.is_positive())      # True
+```
+
+*To be in v0.18.0:* <!-- [forthcoming] --> `is_integer()`, `signum()`, `as_integer_ratio()`
+and `clamp()`. `x.as_integer_ratio()` is the pair of `x` and one, as in Python.
+`x.clamp(lower, upper)` is `x` limited to an interval, and raises `ValueError`
+if `lower` is above `upper`:
+
+```mojo
+print(BInt(13).clamp(0, 10))   # 10
+print(BInt(-13).signum())      # -1
 ```
 
 #### Constants and Factory Methods
@@ -1060,7 +1102,10 @@ a.compare(b)           # Returns Int8: 1, 0, or -1
 a.compare_absolute(b)  # Compares |a| vs |b|
 a.max(b)               # Returns the larger value
 a.min(b)               # Returns the smaller value
+a.clamp(lower, upper)  # Returns a limited to [lower, upper]
 ```
+
+*To be in v0.18.0:* <!-- [forthcoming] --> `clamp()`.
 
 <!-- mdbook: page file="decimal/rounding.md" -->
 ### Rounding and Formatting (Decimal)
@@ -1554,7 +1599,20 @@ var f = Float64(Decimal("3.14"))   # 3.14 (may lose precision)
 | `x.is_odd()`           | `Bool` | `True` if odd integer                     |
 | `x.number_of_digits()` | `Int`  | Total digits in coefficient               |
 | `x.adjusted()`         | `Int`  | Adjusted exponent (≈ floor(log10(\|x\|))) |
+| `x.exponent()`         | `Int`  | The power of ten of the last digit        |
+| `x.significand()`      | `BInt` | The digits as an integer, without a sign  |
+| `x.signum()`           | `Decimal` | 1, -1, or 0 for zero                   |
 | `x.same_quantum(y)`    | `Bool` | `True` if both have same scale            |
+
+*To be in v0.18.0:* <!-- [forthcoming] --> `exponent()`, `significand()` and `signum()`.
+
+A `Decimal` is `significand() * 10^exponent()`, with a minus sign if it is
+negative. Trailing zeros count:
+
+```mojo
+var x = Decimal("-1.50")
+print(x.significand(), x.exponent(), x.signum())  # 150 -2 -1
+```
 
 #### `as_tuple()` — Python-compatible decomposition <!-- omit from toc -->
 
@@ -3493,6 +3551,7 @@ Free functions: see [Number Theory](#number-theory).
 | `a.fibonacci()`, `a.lucas()`                      | —                    | Yes     | The `n`th number             |
 | `a.test_bit(i)`                                   | `Int`                | Yes     | Whether bit `i` is set       |
 | `a.set_bit(i)`, `a.clear_bit(i)`, `a.flip_bit(i)` | `Int`                | Yes     | A copy with bit `i` changed  |
+| `a.to_bytes(length)`                              | `Int`                | Yes     | Bytes, as Python's `int`     |
 | `a.bit_count()`                                   | —                    | No      | Number of set bits           |
 | `a.trailing_zeros()`                              | —                    | No      | Zero bits at the low end     |
 
