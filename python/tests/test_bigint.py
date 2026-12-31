@@ -7,6 +7,7 @@ same value or raise the same exception.
 import copy
 import decimal
 import doctest
+import enum
 import fractions
 import inspect
 import math
@@ -243,7 +244,8 @@ def test_methods():
         for spec in ("", "d", ",", "_", "+", "010", ">40", "x", "#X", "b", ".2f", "e"):
             assert outcome(format, y, spec) == outcome(format, x, spec)
         assert eval(repr(y)) == y and type(eval(repr(y))) is BigInt
-        assert pickle.loads(pickle.dumps(y)) == y
+        for protocol in range(pickle.HIGHEST_PROTOCOL + 1):
+            assert pickle.loads(pickle.dumps(y, protocol)) == y
         assert copy.copy(y) == copy.deepcopy(y) == y
 
 
@@ -288,6 +290,65 @@ def test_more_than_4300_digits():
     assert kind is ValueError
 
 
+def test_formats_of_more_than_4300_digits():
+    limit = sys.get_int_max_str_digits()
+    codes = ["", "d", "n", ",", "_", ",d", "_d", "+", " ", "#", "x", "_x"]
+    codes += ["_>6100", "*^+6100,", "06100", "09000_", "0=9000,d", "006100_", "x<6100_"]
+    codes += [".2d", ".3", ",n", "s", "z", "%", ".2f", "e", "é^7000_"]
+    for x in (10**6000 + 7, -(10**6000)):
+        for code in codes:
+            sys.set_int_max_str_digits(0)
+            expected = outcome(format, x, code)
+            sys.set_int_max_str_digits(limit)
+            assert outcome(format, BigInt(x), code) == expected, code
+
+
+def test_subclasses_of_int():
+    class Flag(enum.IntFlag):
+        A = 1
+        B = 2
+
+    class Own(int):
+        def __radd__(self, other):
+            return "radd"
+
+        def __rpow__(self, other, modulus=None):
+            return "rpow"
+
+        def __eq__(self, other):
+            return "eq"
+
+        def __gt__(self, other):
+            return "gt"
+
+        def __int__(self):
+            return 99
+
+    for x in (1, BigInt(1)):
+        for result in (x | Flag.B, Flag.B | x):
+            assert result == 3 and type(result) is Flag
+        assert x + Own(5) == "radd" and x ** Own(5) == "rpow"
+        assert (x == Own(5)) == "eq" and (x < Own(5)) == "gt"
+        assert type(x + True) is type(x)
+    assert BigInt(Own(5)) == 99
+
+
+def test_text_that_is_not_plain():
+    for text in ("\ud800", "1\ud800"):
+        assert outcome(BigInt, text) == outcome(int, text)
+        assert outcome(BigInt, text, 16) == outcome(int, text, 16)
+        assert issubclass(outcome(Decimal, text)[0], ValueError)
+    for name in ("x", "bAse"):
+        got = outcome(lambda: BigInt("7", **{name: 1}))
+        assert got == outcome(lambda: int("7", **{name: 1}))
+    digits = "7" * 5000
+    value = BigInt(digits)
+    assert BigInt(digits.encode()) == BigInt(bytearray(digits.encode())) == value
+    assert BigInt(digits, BigInt(10)) == BigInt(digits, base=BigInt(10)) == value
+    assert BigInt(digits, 0) == value
+    assert outcome(BigInt, digits + "x")[0] is ValueError
+
+
 def test_number_theory():
     def is_prime(n):
         return n > 1 and all(n % d for d in range(2, math.isqrt(n) + 1))
@@ -307,12 +368,14 @@ def test_number_theory():
             factors = decimo.factor(n)
             assert math.prod(p**k for p, k in factors.items()) == n
             assert all(int(p) in primes for p in factors)
-    for p in primes[1:60]:
+    for p in primes[:60]:
         squares = {x * x % p for x in range(p)}
         for a in range(-p, p):
             root = decimo.sqrt_mod(a, p)
             assert (root is None) == (a % p not in squares)
             assert root is None or root * root % p == a % p
+            if p == 2:
+                continue
             symbol = 0 if a % p == 0 else 1 if a % p in squares else -1
             assert decimo.jacobi(a, p) == symbol
             if a % p:
@@ -348,6 +411,9 @@ def test_what_the_functions_refuse():
         (decimo.mod_inverse, (2, 4)),
         (decimo.mod_inverse, (2, 0)),
         (decimo.sqrt_mod, (2, 0)),
+        (decimo.sqrt_mod, (2, 9)),
+        (decimo.sqrt_mod, (3, 8)),
+        (decimo.sqrt_mod, (2, 561)),
         (decimo.random_bits, (-1,)),
         (decimo.random_below, (0,)),
     ]:
@@ -356,6 +422,9 @@ def test_what_the_functions_refuse():
     for function in (decimo.is_prime, decimo.isqrt, decimo.factor):
         assert outcome(function, 2.0)[0] is TypeError
         assert outcome(function, "2")[0] is TypeError
+    assert outcome(decimo.factorial, 10**6 + 1)[0] is OverflowError
+    assert outcome(decimo.random_bits, 2**64)[0] is OverflowError
+    assert decimo.factor(12, 2**64) == {2: 2, 3: 1}
 
 
 def test_every_public_name_has_a_docstring():

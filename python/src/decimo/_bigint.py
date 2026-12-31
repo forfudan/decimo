@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import numbers as _numbers
 import operator as _operator
+import re as _re
 
 from . import _decimo
 from ._decimo import BigInt, Decimal, Decimal128
@@ -73,14 +74,23 @@ def _compare(operation, left, right):
 def _construct(*args, **kwargs):
     """The `int` for `BigInt(*args, **kwargs)`, when it is not simply a number
     or decimal digits."""
-    if args and type(args[0]) is str:
+    args = tuple(map(_as_int, args))
+    if "base" in kwargs:
+        kwargs["base"] = _as_int(kwargs["base"])
+    try:
+        return int(*args, **kwargs)
+    except ValueError:
         # `int` reads no more than 4300 decimal digits; this does.
-        base = args[1] if len(args) == 2 else kwargs.get("base", 10)
-        if len(args) + len(kwargs) <= 2 and type(base) is int:
-            value = _decimo._bigint_from_text(args[0], base)
-            if value is not None:
-                return value
-    return int(*map(_as_int, args), **kwargs)
+        text = args[0] if args else None
+        if isinstance(text, (bytes, bytearray)):
+            text = text.decode("latin-1")
+        if not isinstance(text, str) or len(text) <= _MOST_INT_DIGITS:
+            raise
+        base = _operator.index(args[1] if len(args) == 2 else kwargs.get("base", 10))
+        value = _decimo._bigint_from_text(text, base)
+        if value is None:
+            raise
+        return value
 
 
 _decimo._set_bigint_hooks(_operate, _compare, _construct, "%x".__mod__)
@@ -200,6 +210,41 @@ def _reduce(self):
     return (BigInt, (hex(self), 16))
 
 
+# The format codes for decimal digits. The others do not write them.
+_DECIMAL_FORMAT = _re.compile(
+    r"(?:(?P<fill>.)?(?P<align>[<>=^]))?(?P<sign>[-+ ])?#?(?P<zero>0)?"
+    r"(?P<width>\d+)?(?P<comma>[,_])?(?P<code>[dn])?",
+    _re.DOTALL | _re.ASCII,
+)
+
+
+def _format_long(text, fill, align, sign, zero, width, comma, code):
+    """Format digits that `int` refuses to write, because there are too many.
+
+    `decimal` has no limit and nearly the same codes. It does not have the
+    underscore everywhere, so a comma stands in for it.
+    """
+    import decimal
+
+    stand_in = "\ue000"
+    fill = fill or ("0" if zero else " ")
+    align = align or ("=" if zero else ">")
+    # Zeros between the sign and the digits are grouped as the digits are.
+    is_padded = fill == "0" and align == "="
+    specification = (
+        ("" if is_padded else ("0" if fill == "0" else stand_in) + align)
+        + (sign or "")
+        + ("0" if is_padded else "")
+        + (width or "").lstrip("0")
+        + ("," if comma else "")
+        + ("n" if code == "n" else "f")
+    )
+    result = format(decimal.Decimal(text), specification)
+    if comma == "_":
+        result = result.replace(",", "_")
+    return result.replace(stand_in, fill)
+
+
 def _format(self, specification=""):
     """Format the number, with the format codes of `int`.
 
@@ -210,14 +255,11 @@ def _format(self, specification=""):
     """
     if specification == "":
         return str(self)
-    decimal_code = not specification[-1].isalpha() or specification[-1] == "d"
-    if decimal_code and self.bit_length() > 3 * _MOST_INT_DIGITS:
-        text = str(self)
-        if len(text) > _MOST_INT_DIGITS:
-            # `int` refuses to write this many digits, `decimal` does not.
-            import decimal
-
-            return format(decimal.Decimal(text), specification.removesuffix("d") + "f")
+    if self.bit_length() > 3 * _MOST_INT_DIGITS:
+        parts = _DECIMAL_FORMAT.fullmatch(specification)
+        if parts:
+            format(1, specification)  # Raises if the codes do not go together.
+            return _format_long(str(self), **parts.groupdict())
     return format(int(self), specification)
 
 
@@ -230,7 +272,8 @@ It takes what `int()` takes, and has the operators and methods of `int`. An
 expression with an `int` gives a `BigInt`, one with a `float` gives a `float`,
 and one with a `Decimal` gives a `Decimal`.
 
-It is faster than `int` for large numbers. For small ones `int` is faster.
+Multiplication and division are faster than those of `int` from a few hundred
+digits on, addition from a few thousand. For small numbers `int` is faster.
 There is no limit on the number of digits in `str()` or `BigInt(text)`, where
 `int` stops at 4300.
 
@@ -319,7 +362,8 @@ def isqrt(n: int | BigInt) -> BigInt:
 def factorial(n: int | BigInt) -> BigInt:
     """Return `n!`, the product of the integers from 1 to `n`.
 
-    Raises `ValueError` if `n` is negative.
+    Raises `ValueError` if `n` is negative, and `OverflowError` if it is above
+    1,000,000.
 
     >>> factorial(20)
     BigInt(2432902008176640000)
@@ -327,6 +371,8 @@ def factorial(n: int | BigInt) -> BigInt:
     n = _integer(n)
     if n < 0:
         raise ValueError("factorial() needs a number that is not negative")
+    if n > 10**6:
+        raise OverflowError("factorial() goes up to 1000000")
     return _decimo._bigint_factorial(n)
 
 
@@ -395,8 +441,9 @@ def factor(n: int | BigInt, budget: int = 2**20) -> dict[BigInt, int]:
     Args:
         n: The number, above zero.
         budget: How many steps to spend. `ValueError` is raised if that is
-            not enough. The default finds prime factors up to about `10**12`;
-            four times the budget reaches twice as far.
+            not enough. The default is enough when at most one prime factor
+            is above `10**11`. Four times the budget reaches a factor about
+            16 times as large.
 
     >>> factor(360)
     {BigInt(2): 3, BigInt(3): 2, BigInt(5): 1}
@@ -405,7 +452,7 @@ def factor(n: int | BigInt, budget: int = 2**20) -> dict[BigInt, int]:
     budget = _operator.index(budget)
     if budget < 0:
         raise ValueError("the budget cannot be negative")
-    primes, powers, left = _decimo._bigint_factor(n, budget)
+    primes, powers, left = _decimo._bigint_factor(n, min(budget, 2**62))
     if left != 1:
         raise ValueError("the budget was spent before the number was factored")
     return dict(zip(primes, powers))
@@ -472,16 +519,19 @@ def mod_inverse(a: int | BigInt, m: int | BigInt) -> BigInt:
 def sqrt_mod(a: int | BigInt, p: int | BigInt) -> BigInt | None:
     """Return an `x` with `x * x % p == a % p`, or `None` if there is none.
 
-    `p` has to be a prime, which is not checked.
+    Raises `ValueError` if `p` is not a prime.
 
     >>> sqrt_mod(2, 7)
     BigInt(3)
     """
-    return _decimo._bigint_sqrt_mod(_integer(a), _positive(p, "p"))
+    p = _integer(p)
+    if not is_prime(p):
+        raise ValueError("p must be a prime")
+    return _decimo._bigint_sqrt_mod(_integer(a), p)
 
 
 def random_bits(k: int) -> BigInt:
-    """Return a random number from 0 to `2**k - 1`.
+    """Return a random number from 0 to `2**k - 1`, for `k` up to `2**38`.
 
     It starts from the random source of the system. Do not use it for keys or
     passwords; use the `secrets` module.
@@ -492,6 +542,8 @@ def random_bits(k: int) -> BigInt:
     k = _operator.index(k)
     if k < 0:
         raise ValueError("the number of bits cannot be negative")
+    if k > 2**38:
+        raise OverflowError("the number of bits is too large")
     return _decimo._bigint_random_bits(k)
 
 

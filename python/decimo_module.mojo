@@ -1566,14 +1566,20 @@ def text_of(object: PythonObject) raises -> String:
     """`str(object)`, which raises where `String(object)` ends the process.
 
     That happens when `__str__` itself raises, as that of an `int` of more than
-    4300 digits does.
+    4300 digits does, and when the text has half of a surrogate pair, which
+    UTF-8 cannot write.
     """
     ref cpython = Python().cpython()
     var text = cpython.PyObject_Str(object._obj_ptr)
     if not text:
         cpython.PyErr_Clear()
         raise Error("the argument has no text form")
-    return String(PythonObject(from_owned=text))
+    var owned = PythonObject(from_owned=text)
+    var borrowed = cpython.PyUnicode_AsUTF8AndSize(owned._obj_ptr)
+    if not borrowed:
+        cpython.PyErr_Clear()
+        raise Error("the argument has characters that cannot be read")
+    return String(borrowed.value())
 
 
 def integer_of(truncated: BigDecimal) raises -> PythonObject:

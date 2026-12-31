@@ -171,16 +171,23 @@ def is_bigint(object: PyObjectPtr) raises -> Bool:
 
 
 def _operand(object: PyObjectPtr) raises -> Optional[BigInt]:
-    """The value of a `BigInt` or an `int`, or `None` for anything else."""
+    """The value of a `BigInt` or an `int`, or `None` for anything else.
+
+    An instance of a subclass of `int`, such as an `IntFlag`, is something
+    else: it may have operators of its own, and Python's `int` asks them.
+    """
     if is_bigint(object):
         return bigint_of(object)[].copy()
-    if Python().cpython().PyLong_Check(object):
+    var int_type = _state()[].int._obj_ptr.bitcast[PyTypeObject]()
+    if Python().cpython().Py_TYPE(object) == int_type:
         return int_to_bigint(object)
     return None
 
 
 def _argument(object: PythonObject) raises -> BigInt:
     """The argument of a function, which `_bigint.py` has made a `BigInt`."""
+    if not is_bigint(object._obj_ptr):
+        raise Error("the argument is not a BigInt")
     return bigint_of(object._obj_ptr)[].copy()
 
 
@@ -627,8 +634,16 @@ def bigint_from_text(
     text: PythonObject, base: PythonObject
 ) raises -> PythonObject:
     """The number written in a base, or `None` if it does not read."""
+    ref cpython = Python().cpython()
+    var borrowed = cpython.PyUnicode_AsUTF8AndSize(text._obj_ptr)
+    if not borrowed:
+        # Half of a surrogate pair, which UTF-8 cannot write.
+        cpython.PyErr_Clear()
+        return PythonObject(None)
     try:
-        return new_bigint(BigInt.from_string(String(text), base=Int(py=base)))
+        return new_bigint(
+            BigInt.from_string(borrowed.value(), base=Int(py=base))
+        )
     except:
         return PythonObject(None)
 
