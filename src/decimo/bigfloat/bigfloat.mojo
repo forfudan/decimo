@@ -2585,6 +2585,8 @@ struct BigFloat(
 
         Raises:
             ValueError: If a tolerance is negative.
+            OverflowError: If the exponents are so near the ends of `Int` that
+                the difference or the tolerance has none.
             Error: If the underlying arithmetic fails.
         """
         return bigfloat_comparison.is_close(self, other, rel_tol, abs_tol)

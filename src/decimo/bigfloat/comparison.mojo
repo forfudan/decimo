@@ -468,6 +468,8 @@ def is_close(
 
     Raises:
         ValueError: If a tolerance is negative.
+        OverflowError: If the exponents are so near the ends of `Int` that the
+            difference or the tolerance has none.
         Error: If the underlying arithmetic fails.
     """
     var zero = BigFloat()
@@ -510,8 +512,8 @@ def _differ_by_at_most(
         return False
     # The difference is rounded away from zero to the bits of the tolerance.
     # The tolerance is itself a number of that many bits, so the rounded
-    # difference is above it exactly if the difference is. This way far
-    # exponents cost nothing.
+    # difference is above it exactly if the difference is. This way
+    # exponents far apart cost nothing.
     var difference = bigfloat_arithmetics.subtract(
         x1, x2, tolerance.precision, RoundingMode.ROUND_UP
     )

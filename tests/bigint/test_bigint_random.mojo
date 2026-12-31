@@ -24,6 +24,24 @@ def test_the_words_are_those_of_xoshiro() raises:
     )
 
 
+def test_random_below_with_a_seed() raises:
+    """The numbers are from the same separate version. A bound that is a power
+    of two needs no second draw."""
+    var rng = RandomState(seed=42)
+    var one = BigInt(1)
+    testing.assert_equal(
+        String(rng.random_below(one << 64)), "1546998764402558742"
+    )
+    testing.assert_equal(
+        String(rng.random_below(BigInt(10) ** 30)),
+        "862057438166658548636660611710",
+    )
+    testing.assert_equal(
+        String(rng.random_below(one << 70)), "1179202450752883876001"
+    )
+    testing.assert_equal(String(rng.random_below(1000)), "788")
+
+
 def test_a_seed_and_a_copy_give_the_same_numbers() raises:
     """And two generators without a seed do not."""
     var a = RandomState(seed=7)

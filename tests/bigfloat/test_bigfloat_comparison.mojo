@@ -405,6 +405,10 @@ def test_is_close() raises:
     testing.assert_true(default_rel_tol() == BigFloat(1e-9))
     testing.assert_true(BigFloat(4).is_close(3, rel_tol=0.25))
     testing.assert_true(BigFloat(3).is_close(4, rel_tol=0.25))
+    testing.assert_true(BigFloat(-4).is_close(-3, rel_tol=0.25))
+    testing.assert_true(BigFloat(-3).is_close(-4, rel_tol=0.25))
+    # The double next to 1/3 is below it, and three times it is not quite 1.
+    testing.assert_false(BigFloat(3).is_close(2, rel_tol=1.0 / 3.0))
     testing.assert_false(BigFloat(4).is_close(3, rel_tol=0.2499999999999999))
     testing.assert_true(BigFloat(5).is_close(5.25, abs_tol=0.25))
     testing.assert_false(BigFloat(5).is_close(5.250000000000001, abs_tol=0.25))
