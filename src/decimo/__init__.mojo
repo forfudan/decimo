@@ -72,6 +72,7 @@ from .bigint.number_theory import (
     mod_pow,
     sqrt_mod,
 )
+from .bigint.random import RandomState
 from .bigint.primality import is_prime, next_prime, prev_prime, primes_below
 
 from .bigint.factorization import (

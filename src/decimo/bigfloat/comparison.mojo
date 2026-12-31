@@ -34,8 +34,11 @@ For sorting, where an unordered answer is of no use, `compare_total()` gives
 a total order over every value, NaNs and both zeros included.
 """
 
+import decimo.bigfloat.arithmetics as bigfloat_arithmetics
 from decimo.bigfloat.bigfloat import BigFloat
+from decimo.bigint.bigint import BigInt
 from decimo.errors import ValueError
+from decimo.rounding_mode import RoundingMode
 
 
 def _compare_leading_bit(
@@ -427,3 +430,89 @@ def compare_total_absolute(x1: BigFloat, x2: BigFloat) -> Int8:
 
     """
     return compare_total(abs(x1), abs(x2))
+
+
+def default_rel_tol() -> BigFloat:
+    """Returns the relative tolerance of `is_close()` when none is given.
+
+    Returns:
+        The `Float64` nearest to `1E-9`, as in Python's `math.isclose()`.
+    """
+    # A default argument cannot raise, and the constructors can.
+    var result = BigFloat()
+    result.significand = BigInt(
+        raw_words=[UInt64(4835703278458517)], sign=False
+    )
+    result.exponent = -82
+    return result^
+
+
+def is_close(
+    x1: BigFloat,
+    x2: BigFloat,
+    rel_tol: BigFloat,
+    abs_tol: BigFloat,
+) raises -> Bool:
+    """Returns whether two values are close, by the rule of Python's
+    `math.isclose()`: `|x1 - x2| <= max(rel_tol * max(|x1|, |x2|), abs_tol)`.
+
+    Args:
+        x1: The first operand.
+        x2: The second operand.
+        rel_tol: The tolerance relative to the larger magnitude.
+        abs_tol: The least tolerance, for values that may be zero.
+
+    Returns:
+        True if they are close. The answer is that of exact arithmetic. An
+        infinity is close only to itself, and a NaN to nothing.
+
+    Raises:
+        ValueError: If a tolerance is negative.
+        Error: If the underlying arithmetic fails.
+    """
+    var zero = BigFloat()
+    if less(rel_tol, zero) or less(abs_tol, zero):
+        raise ValueError(
+            message="The tolerances cannot be negative.",
+            function="BigFloat.is_close()",
+        )
+    if equal(x1, x2):
+        return True
+    if not (x1.is_finite() and x2.is_finite()):
+        return False
+    ref larger = x1 if _compare_absolute_ordered(x1, x2) >= 0 else x2
+    # At the sum of the two precisions the product is exact.
+    var scaled = bigfloat_arithmetics.multiply(
+        rel_tol, abs(larger), rel_tol.precision + larger.precision
+    )
+    return _differ_by_at_most(x1, x2, scaled) or _differ_by_at_most(
+        x1, x2, abs_tol
+    )
+
+
+def _differ_by_at_most(
+    x1: BigFloat, x2: BigFloat, tolerance: BigFloat
+) raises -> Bool:
+    """Returns whether `|x1 - x2| <= tolerance`, for two different values.
+
+    Args:
+        x1: The first operand, finite.
+        x2: The second operand, finite and not equal to the first.
+        tolerance: The tolerance, not negative. A NaN is no tolerance.
+
+    Returns:
+        True if the difference is no larger than the tolerance.
+
+    Raises:
+        Error: If the subtraction fails.
+    """
+    if tolerance.is_nan() or tolerance.is_zero():
+        return False
+    # The difference is rounded away from zero to the bits of the tolerance.
+    # The tolerance is itself a number of that many bits, so the rounded
+    # difference is above it exactly if the difference is. This way far
+    # exponents cost nothing.
+    var difference = bigfloat_arithmetics.subtract(
+        x1, x2, tolerance.precision, RoundingMode.ROUND_UP
+    )
+    return _compare_absolute_ordered(difference, tolerance) <= 0

@@ -2561,6 +2561,34 @@ struct BigFloat(
         """
         return bigfloat_comparison.greater_equal(self, other)
 
+    def is_close(
+        self,
+        other: Self,
+        *,
+        rel_tol: Self = bigfloat_comparison.default_rel_tol(),
+        abs_tol: Self = Self(),
+    ) raises -> Bool:
+        """Returns whether two values are close, as Python's `math.isclose()`
+        does: `|a - b| <= max(rel_tol * max(|a|, |b|), abs_tol)`.
+
+        Args:
+            other: The value to compare against.
+            rel_tol: The tolerance relative to the larger magnitude. The
+                default is
+                the `Float64` nearest to `1E-9`.
+            abs_tol: The least tolerance. The default is zero, so give one if
+                a value may be zero.
+
+        Returns:
+            True if they are close. The answer is that of exact arithmetic. An
+            infinity is close only to itself, and a NaN to nothing.
+
+        Raises:
+            ValueError: If a tolerance is negative.
+            Error: If the underlying arithmetic fails.
+        """
+        return bigfloat_comparison.is_close(self, other, rel_tol, abs_tol)
+
     def __hash__[H: Hasher](self, mut hasher: H):
         """Hashes this number, so that it can be the key of a dictionary.
 

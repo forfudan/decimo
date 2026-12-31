@@ -656,6 +656,32 @@ When the budget runs out, `factor` returns what it found: `f.is_complete()` is
 `False` and the `cofactor` holds the unfactored part. The other functions
 raise `ValueError` instead.
 
+##### Random numbers <!-- omit from toc -->
+
+*To be in v0.18.0:* <!-- [forthcoming] --> `random_bits()`, `random_below()` and `RandomState`.
+
+```mojo
+print(BInt.random_bits(100))              # 0 to 2**100 - 1
+print(BInt.random_below(BInt(10) ** 30))  # 0 to 10**30 - 1
+```
+
+Each number in the range is as likely as the others. These two start from the
+random source of the system each time. For many numbers, or for the same
+numbers each time, make a `RandomState`:
+
+```mojo
+from decimo import RandomState
+
+var rng = RandomState(seed=42)
+print(rng.random_bits(100))               # 480414542213658163576161879830
+print(rng.random_below(BInt(10) ** 30))   # the next one
+```
+
+Without a seed, `RandomState()` starts from the random source of the system.
+
+Do not use any of them for keys or passwords. The generator is xoshiro256**,
+which is good for tests and simulations, but its numbers can be predicted.
+
 <!-- mdbook: page file="bigint/conversion.md" -->
 ### Conversion and Queries (BigInt)
 
@@ -1105,7 +1131,23 @@ a.min(b)               # Returns the smaller value
 a.clamp(lower, upper)  # Returns a limited to [lower, upper]
 ```
 
-*To be in v0.18.0:* <!-- [forthcoming] --> `clamp()`.
+*To be in v0.18.0:* <!-- [forthcoming] --> `clamp()` and `is_close()`.
+
+`a.is_close(b)` tells whether two values are nearly equal, by the rule of
+Python's `math.isclose()`. The difference may be up to `rel_tol` times the
+larger magnitude, or up to `abs_tol` if that is more:
+
+```mojo
+var third = Decimal(1) / 3
+print((third * 3) == 1)                                       # False
+print((third * 3).is_close(1))                                # True
+print(Decimal("1.01").is_close(1, rel_tol=Decimal("0.001")))  # False
+print(Decimal("1E-20").is_close(0))                           # False
+print(Decimal("1E-20").is_close(0, abs_tol=Decimal("1E-9")))  # True
+```
+
+The defaults are `rel_tol=1E-9` and `abs_tol=0`, also as in Python. Give an
+`abs_tol` if one of the values may be zero, as in the last two lines.
 
 <!-- mdbook: page file="decimal/rounding.md" -->
 ### Rounding and Formatting (Decimal)
@@ -2023,6 +2065,11 @@ A NaN is unordered, so every comparison with it is False except `!=`, even
 against itself. The two zeros compare equal. For sorting, use
 `compare_total(x, y)` from `decimo.bigfloat.comparison`. It orders every value
 from `-Infinity` up to NaN, and orders equal values by their precision.
+
+*To be in v0.18.0:* <!-- [forthcoming] --> `is_close()`. `x.is_close(y)` tells
+whether two values are nearly equal, by the rule and the defaults of Python's
+`math.isclose()`: `rel_tol=1E-9` and `abs_tol=0`. An infinity is close only to
+itself, and a NaN to nothing.
 
 A finite argument never gives infinity by overflow. The exponent is as wide
 as an `Int`, and a result beyond that raises an error. For example, `exp(x)` raises
