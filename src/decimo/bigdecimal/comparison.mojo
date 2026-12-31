@@ -19,7 +19,9 @@ Implements functions for comparison operations on BigDecimal objects.
 """
 
 from decimo.bigdecimal.bigdecimal import BigDecimal
+from decimo.biguint.biguint import BigUInt
 from decimo.errors import ValueError
+from decimo.rounding_mode import RoundingMode
 
 
 def compare_absolute(x1: BigDecimal, x2: BigDecimal) -> Int8:
@@ -300,3 +302,86 @@ def clamp(
     if compare(x, upper) > 0:
         return upper.copy()
     return x.copy()
+
+
+def default_rel_tol() -> BigDecimal:
+    """Returns the relative tolerance of `is_close()` when none is given.
+
+    Returns:
+        `1E-9`, as in Python's `math.isclose()`.
+    """
+    return BigDecimal(coefficient=BigUInt(1), scale=9, sign=False)
+
+
+def is_close(
+    x1: BigDecimal,
+    x2: BigDecimal,
+    rel_tol: BigDecimal,
+    abs_tol: BigDecimal,
+) raises -> Bool:
+    """Returns whether two values are close, by the rule of Python's
+    `math.isclose()`: `|x1 - x2| <= max(rel_tol * max(|x1|, |x2|), abs_tol)`.
+
+    Args:
+        x1: The first operand.
+        x2: The second operand.
+        rel_tol: The tolerance relative to the larger magnitude.
+        abs_tol: The least tolerance, for values that may be zero.
+
+    Returns:
+        True if they are close. The answer is that of exact arithmetic.
+
+    Raises:
+        ValueError: If a tolerance is negative.
+        Error: If the underlying arithmetic fails.
+    """
+    if (rel_tol.sign and not rel_tol.is_zero()) or (
+        abs_tol.sign and not abs_tol.is_zero()
+    ):
+        raise ValueError(
+            message="The tolerances cannot be negative.",
+            function="BigDecimal.is_close()",
+        )
+    if compare(x1, x2) == 0:
+        return True
+    ref larger = x1 if compare_absolute(x1, x2) >= 0 else x2
+    # Built from its parts, because the scale may be past what a result can
+    # have.
+    var scaled = BigDecimal(
+        coefficient=rel_tol.coefficient * larger.coefficient,
+        scale=rel_tol.scale + larger.scale,
+        sign=False,
+    )
+    return _differ_by_at_most(x1, x2, scaled) or _differ_by_at_most(
+        x1, x2, abs_tol
+    )
+
+
+def _differ_by_at_most(
+    x1: BigDecimal, x2: BigDecimal, tolerance: BigDecimal
+) raises -> Bool:
+    """Returns whether `|x1 - x2| <= tolerance`, for two different values.
+
+    Args:
+        x1: The first operand.
+        x2: The second operand, not equal to the first.
+        tolerance: The tolerance, not negative.
+
+    Returns:
+        True if the difference is no larger than the tolerance.
+
+    Raises:
+        Error: If the subtraction fails.
+    """
+    if tolerance.is_zero():
+        return False
+    # The difference is rounded away from zero to the digits of the tolerance.
+    # The tolerance is itself a number of that many digits, so the rounded
+    # difference is above it exactly if the difference is. This way far
+    # exponents cost nothing.
+    var difference = x1.subtract(
+        x2,
+        precision=tolerance.number_of_digits(),
+        rounding_mode=RoundingMode.ROUND_UP,
+    )
+    return compare_absolute(difference, tolerance) <= 0

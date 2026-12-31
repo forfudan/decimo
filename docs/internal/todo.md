@@ -8,9 +8,7 @@ Last updated 2026-12-31.
 
 Work goes down this list. A release follows Mojo's release, not this list: when Mojo releases, decimo releases what is done.
 
-1. Random big numbers.
-2. `is_close()`.
-3. Bind `BigInt` in Python.
+1. Bind `BigInt` in Python.
 
 ## Before a release
 
@@ -35,8 +33,6 @@ Work goes down this list. A release follows Mojo's release, not this list: when 
 
 ## API
 
-- **Random big numbers:** `random_bits(n)` and `random_below(n)` on `BigInt`. For tests, Monte Carlo and Miller-Rabin bases. The generator and its seeding need a decision first.
-- **`is_close(other, rel_tol, abs_tol)`.** No `decimal` counterpart, so the signature needs a decision first.
 - **Arithmetic with `Int` without an implicit conversion**, on the arbitrary-precision types.
 - **Rounding mode as an enum**, once Mojo has enums.
 

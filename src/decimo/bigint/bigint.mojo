@@ -38,6 +38,7 @@ import decimo.bigint.comparison as bigint_comparison
 import decimo.bigint.exponential as bigint_exponential
 import decimo.bigint.number_theory as bigint_number_theory
 import decimo.bigint.radix as bigint_radix
+import decimo.bigint.random as bigint_random
 import decimo.bigint.special as bigint_special
 from decimo.biguint.biguint import BigUInt
 from decimo.errors import (
@@ -714,6 +715,46 @@ struct BigInt(
             ConversionError: If the text is not an integer in that base.
         """
         return bigint_radix.parse(value, base)
+
+    @staticmethod
+    def random_bits(bits: Int) raises -> Self:
+        """Returns a random number of at most this many bits.
+
+        It starts from the random source of the system each time. For many
+        numbers, or for the same numbers each time, use a `RandomState`. Do not
+        use it for keys or passwords.
+
+        Args:
+            bits: The number of bits, zero or more.
+
+        Returns:
+            A number from 0 to `2^bits - 1`, each as likely as the others.
+
+        Raises:
+            ValueError: If `bits` is negative.
+            Error: If the system's random source cannot be read.
+        """
+        var rng = bigint_random.RandomState()
+        return rng.random_bits(bits)
+
+    @staticmethod
+    def random_below(bound: Self) raises -> Self:
+        """Returns a random number below a bound.
+
+        See `random_bits()` for where the numbers come from.
+
+        Args:
+            bound: The bound, above zero.
+
+        Returns:
+            A number from 0 to `bound - 1`, each as likely as the others.
+
+        Raises:
+            ValueError: If `bound` is not above zero.
+            Error: If the system's random source cannot be read.
+        """
+        var rng = bigint_random.RandomState()
+        return rng.random_below(bound)
 
     @staticmethod
     def from_bytes[

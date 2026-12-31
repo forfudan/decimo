@@ -898,5 +898,59 @@ def test_clamp() raises:
         _ = BigDecimal(5).clamp(upper, lower)
 
 
+def test_is_close() raises:
+    """The rule of `math.isclose()`, decided exactly, at and next to the edge
+    of each tolerance."""
+    var cases: List[Tuple[String, String, String, String, Bool]] = [
+        ("1", "1.000000001", "1E-9", "0", True),
+        ("1", "1.0000000011", "1E-9", "0", False),
+        ("1000000000", "999999999", "1E-9", "0", True),
+        ("1000000000", "999999998.9999999999999999999999", "1E-9", "0", False),
+        ("-3", "3", "1E-9", "0", False),
+        ("-3", "3", "2", "0", True),
+        ("-3", "3", "1.99999", "0", False),
+        ("-3", "-4", "0.25", "0", True),
+        ("-3", "-4", "0.2499", "0", False),
+        ("0", "-0.00", "0", "0", True),
+        ("0", "1E-1000000000000", "1E-9", "0", False),
+        ("0", "1E-1000000000000", "0", "1E-1000000000000", True),
+        ("1E+1000000000000", "1", "1E-9", "0", False),
+        ("1E+1000000000000", "-1", "1", "0", False),
+        ("1E+1000000000000", "1", "1", "0", True),
+        ("5", "5.25", "0", "0.25", True),
+        ("5", "5.250000000000000000001", "0", "0.25", False),
+        ("-5", "-5.25", "0", "0.250", True),
+        ("1E+2305843009213693951", "2E+2305843009213693951", "0.5", "0", True),
+        ("1E-2305843009213693951", "2E-2305843009213693951", "0.4", "0", False),
+        ("1.5E-5", "1.5000E-5", "0", "0", True),
+    ]
+    for row in cases:
+        var a = BigDecimal(row[0])
+        var b = BigDecimal(row[1])
+        for sides in [(a.copy(), b.copy()), (b.copy(), a.copy())]:
+            var got = sides[0].is_close(
+                sides[1],
+                rel_tol=BigDecimal(row[2]),
+                abs_tol=BigDecimal(row[3]),
+            )
+            testing.assert_equal(got, row[4], row[0] + " and " + row[1])
+
+
+def test_the_defaults_of_is_close() raises:
+    """`1E-9` of the larger one, and nothing next to zero."""
+    var one = BigDecimal(1)
+    testing.assert_true(one.is_close(BigDecimal("1.000000001")))
+    testing.assert_false(one.is_close(BigDecimal("1.000000002")))
+    testing.assert_false(BigDecimal(0).is_close(BigDecimal("1E-50")))
+    testing.assert_true(one.is_close(2, abs_tol=1))
+    for negative in ["-1", "-1E-1000"]:
+        var tolerance = BigDecimal(String(negative))
+        with testing.assert_raises(contains="cannot be negative"):
+            _ = one.is_close(one, rel_tol=tolerance.copy())
+        with testing.assert_raises(contains="cannot be negative"):
+            _ = one.is_close(one, abs_tol=tolerance.copy())
+    testing.assert_true(one.is_close(one, abs_tol=BigDecimal("-0")))
+
+
 def main() raises:
     testing.TestSuite.discover_tests[__functions_in_module()]().run()

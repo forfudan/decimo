@@ -41,6 +41,7 @@ from decimo.bigfloat.comparison import (
     compare_absolute,
     compare_total,
     compare_total_absolute,
+    default_rel_tol,
     is_unordered,
     max,
     min,
@@ -392,6 +393,52 @@ def test_max_and_min_pass_over_a_nan() raises:
     # An infinity is a number, so it wins or loses like one.
     assert_true(max(BigFloat.infinity(), two).is_infinite(), "infinity wins")
     assert_true(min(-BigFloat.infinity(), two).is_infinite(), "and loses")
+
+
+def test_is_close() raises:
+    """The rule of `math.isclose()`, decided exactly, at and next to the edge
+    of each tolerance."""
+    var one = BigFloat(1)
+    var tiny = BigFloat(1).scaleb(-1000000)
+    testing.assert_true(one.is_close(1.0000000005))
+    testing.assert_false(one.is_close(1.0000000015))
+    testing.assert_true(default_rel_tol() == BigFloat(1e-9))
+    testing.assert_true(BigFloat(4).is_close(3, rel_tol=0.25))
+    testing.assert_true(BigFloat(3).is_close(4, rel_tol=0.25))
+    testing.assert_true(BigFloat(-4).is_close(-3, rel_tol=0.25))
+    testing.assert_true(BigFloat(-3).is_close(-4, rel_tol=0.25))
+    # The double next to 1/3 is below it, and three times it is not quite 1.
+    testing.assert_false(BigFloat(3).is_close(2, rel_tol=1.0 / 3.0))
+    testing.assert_false(BigFloat(4).is_close(3, rel_tol=0.2499999999999999))
+    testing.assert_true(BigFloat(5).is_close(5.25, abs_tol=0.25))
+    testing.assert_false(BigFloat(5).is_close(5.250000000000001, abs_tol=0.25))
+    testing.assert_false(BigFloat(-3).is_close(3))
+    testing.assert_true(BigFloat(-3).is_close(3, rel_tol=2))
+    testing.assert_true(one.is_close(tiny, rel_tol=1))
+    testing.assert_false(one.is_close(-tiny, rel_tol=1))
+    testing.assert_false(BigFloat(0).is_close(tiny))
+    testing.assert_true(BigFloat(0).is_close(tiny, abs_tol=tiny.copy()))
+    testing.assert_true(BigFloat(0).is_close(-0.0, rel_tol=0))
+
+
+def test_is_close_with_special_values() raises:
+    """As `math.isclose()`: an infinity is close only to itself, and a NaN to
+    nothing."""
+    var infinity = BigFloat.infinity(53)
+    var nan = BigFloat.nan(53)
+    testing.assert_true(infinity.is_close(infinity))
+    testing.assert_false(infinity.is_close(-infinity, rel_tol=infinity.copy()))
+    testing.assert_false(infinity.is_close(1, abs_tol=infinity.copy()))
+    testing.assert_false(nan.is_close(nan))
+    testing.assert_false(nan.is_close(1, abs_tol=infinity.copy()))
+    testing.assert_true(BigFloat(1).is_close(2, rel_tol=infinity.copy()))
+    testing.assert_false(BigFloat(1).is_close(2, rel_tol=nan.copy()))
+    testing.assert_true(BigFloat(1).is_close(2, rel_tol=nan.copy(), abs_tol=1))
+    for negative in [-1e-300, -1.0]:
+        with testing.assert_raises(contains="cannot be negative"):
+            _ = BigFloat(1).is_close(1, rel_tol=negative)
+        with testing.assert_raises(contains="cannot be negative"):
+            _ = BigFloat(1).is_close(1, abs_tol=negative)
 
 
 def main() raises:
