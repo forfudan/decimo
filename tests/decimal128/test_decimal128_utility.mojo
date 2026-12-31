@@ -241,7 +241,7 @@ def test_round_coefficient() raises:
     # Rounding mode: UP (non-negative)
     assert_equal(
         round_coefficient(
-            UInt128(12301), ndigits_to_remove=2, rounding_mode=RoundingMode.up()
+            UInt128(12301), ndigits_to_remove=2, rounding_mode=RoundingMode.up
         ),
         UInt128(124),
     )
@@ -251,7 +251,7 @@ def test_round_coefficient() raises:
         round_coefficient(
             UInt128(12399),
             ndigits_to_remove=2,
-            rounding_mode=RoundingMode.down(),
+            rounding_mode=RoundingMode.down,
         ),
         UInt128(123),
     )
@@ -261,7 +261,7 @@ def test_round_coefficient() raises:
         round_coefficient(
             UInt128(12350),
             ndigits_to_remove=2,
-            rounding_mode=RoundingMode.half_up(),
+            rounding_mode=RoundingMode.half_up,
         ),
         UInt128(124),
     )
@@ -271,7 +271,7 @@ def test_round_coefficient() raises:
         round_coefficient(
             UInt128(12350),
             ndigits_to_remove=2,
-            rounding_mode=RoundingMode.half_down(),
+            rounding_mode=RoundingMode.half_down,
         ),
         UInt128(123),
     )
@@ -299,7 +299,7 @@ def test_round_coefficient() raises:
             UInt128(12301),
             ndigits_to_remove=2,
             sign=False,
-            rounding_mode=RoundingMode.ceiling(),
+            rounding_mode=RoundingMode.ceiling,
         ),
         UInt128(124),
     )
@@ -310,7 +310,7 @@ def test_round_coefficient() raises:
             UInt128(12399),
             ndigits_to_remove=2,
             sign=True,
-            rounding_mode=RoundingMode.ceiling(),
+            rounding_mode=RoundingMode.ceiling,
         ),
         UInt128(123),
     )
@@ -321,7 +321,7 @@ def test_round_coefficient() raises:
             UInt128(12399),
             ndigits_to_remove=2,
             sign=False,
-            rounding_mode=RoundingMode.floor(),
+            rounding_mode=RoundingMode.floor,
         ),
         UInt128(123),
     )
@@ -332,7 +332,7 @@ def test_round_coefficient() raises:
             UInt128(12301),
             ndigits_to_remove=2,
             sign=True,
-            rounding_mode=RoundingMode.floor(),
+            rounding_mode=RoundingMode.floor,
         ),
         UInt128(124),
     )

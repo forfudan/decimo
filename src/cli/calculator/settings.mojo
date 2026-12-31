@@ -89,7 +89,7 @@ struct Settings(Copyable, Movable, Writable):
         engineering: Bool = False,
         pad: Bool = False,
         delimiter: String = "",
-        rounding_mode: RoundingMode = RoundingMode.half_even(),
+        rounding_mode: RoundingMode = RoundingMode.half_even,
     ):
         """Creates a new Settings with the given options.
 
@@ -426,19 +426,19 @@ def _parse_rounding_mode(s: String) raises -> RoundingMode:
         or s == "b"
         or s == "bankers"
     ):
-        return RoundingMode.half_even()
+        return RoundingMode.half_even
     elif s == "half-up" or s == "half_up" or s == "hu":
-        return RoundingMode.half_up()
+        return RoundingMode.half_up
     elif s == "half-down" or s == "half_down" or s == "hd":
-        return RoundingMode.half_down()
+        return RoundingMode.half_down
     elif s == "up" or s == "u":
-        return RoundingMode.up()
+        return RoundingMode.up
     elif s == "down" or s == "d":
-        return RoundingMode.down()
+        return RoundingMode.down
     elif s == "ceiling" or s == "ceil" or s == "c":
-        return RoundingMode.ceiling()
+        return RoundingMode.ceiling
     elif s == "floor" or s == "f":
-        return RoundingMode.floor()
+        return RoundingMode.floor
     else:
         raise Error(
             "unknown rounding mode: '"

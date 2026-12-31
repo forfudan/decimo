@@ -193,14 +193,14 @@ def test_remove_trailing_digits_with_rounding_across_the_boundary() raises:
 
             var down = value.remove_trailing_digits_with_rounding(
                 n,
-                rounding_mode=RoundingMode.down(),
+                rounding_mode=RoundingMode.down,
                 remove_extra_digit_due_to_rounding=False,
             )
             assert_equal(String(down), kept, "round down " + operand)
 
             var up = value.remove_trailing_digits_with_rounding(
                 n,
-                rounding_mode=RoundingMode.up(),
+                rounding_mode=RoundingMode.up,
                 remove_extra_digit_due_to_rounding=False,
             )
             var expected_up = kept

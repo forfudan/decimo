@@ -1287,7 +1287,7 @@ def true_divide_inexact(
         var digits_to_remove = result_digits - number_of_significant_digits
         quotient.remove_trailing_digits_with_rounding_inplace(
             digits_to_remove,
-            RoundingMode.down(),
+            RoundingMode.down,
             remove_extra_digit_due_to_rounding=False,
             ndigits_before_removal=result_digits,
         )
@@ -1352,7 +1352,7 @@ def _true_divide_inexact_truncated(
         var digits_to_remove = result_digits - number_of_significant_digits
         quotient.remove_trailing_digits_with_rounding_inplace(
             digits_to_remove,
-            RoundingMode.down(),
+            RoundingMode.down,
             remove_extra_digit_due_to_rounding=False,
             ndigits_before_removal=result_digits,
         )
@@ -1429,7 +1429,7 @@ def true_divide_inexact_by_word(
         var digits_to_remove = result_digits - number_of_significant_digits
         quotient.remove_trailing_digits_with_rounding_inplace(
             digits_to_remove,
-            RoundingMode.down(),
+            RoundingMode.down,
             remove_extra_digit_due_to_rounding=False,
             ndigits_before_removal=result_digits,
         )

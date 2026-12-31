@@ -411,7 +411,7 @@ def evaluate_rpn(
 def final_round(
     value: Decimal,
     precision: Int,
-    rounding_mode: RoundingMode = RoundingMode.half_even(),
+    rounding_mode: RoundingMode = RoundingMode.half_even,
 ) raises -> Decimal:
     """Round a BigDecimal to `precision` significant digits.
 
@@ -444,7 +444,7 @@ def eval(
     expr: String,
     precision: Int = 50,
     variables: Dict[String, Decimal] = Dict[String, Decimal](),
-    rounding_mode: RoundingMode = RoundingMode.half_even(),
+    rounding_mode: RoundingMode = RoundingMode.half_even,
 ) raises -> Decimal:
     """Evaluate a math expression string and return a BigDecimal result.
 
@@ -500,7 +500,7 @@ def evaluate(
     expr: String,
     precision: Int = 50,
     variables: Dict[String, Decimal] = Dict[String, Decimal](),
-    rounding_mode: RoundingMode = RoundingMode.half_even(),
+    rounding_mode: RoundingMode = RoundingMode.half_even,
 ) raises -> Decimal:
     """Alias of `eval` kept for backwards compatibility.
 

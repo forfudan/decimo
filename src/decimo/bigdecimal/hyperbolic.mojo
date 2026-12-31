@@ -161,7 +161,7 @@ def sinh(x: BigDecimal, precision: Int) raises -> BigDecimal:
 
     result.round_to_precision_inplace(
         precision,
-        RoundingMode.half_even(),
+        RoundingMode.half_even,
         remove_extra_digit_due_to_rounding=True,
         fill_zeros_to_precision=False,
     )
@@ -210,7 +210,7 @@ def cosh(x: BigDecimal, precision: Int) raises -> BigDecimal:
 
     result.round_to_precision_inplace(
         precision,
-        RoundingMode.half_even(),
+        RoundingMode.half_even,
         remove_extra_digit_due_to_rounding=True,
         fill_zeros_to_precision=False,
     )
@@ -266,7 +266,7 @@ def tanh(x: BigDecimal, precision: Int) raises -> BigDecimal:
 
     result.round_to_precision_inplace(
         precision,
-        RoundingMode.half_even(),
+        RoundingMode.half_even,
         remove_extra_digit_due_to_rounding=True,
         fill_zeros_to_precision=False,
     )
@@ -355,7 +355,7 @@ def arcsinh(x: BigDecimal, precision: Int) raises -> BigDecimal:
 
     result.round_to_precision_inplace(
         precision,
-        RoundingMode.half_even(),
+        RoundingMode.half_even,
         remove_extra_digit_due_to_rounding=True,
         fill_zeros_to_precision=False,
     )
@@ -423,7 +423,7 @@ def arccosh(x: BigDecimal, precision: Int) raises -> BigDecimal:
 
     result.round_to_precision_inplace(
         precision,
-        RoundingMode.half_even(),
+        RoundingMode.half_even,
         remove_extra_digit_due_to_rounding=True,
         fill_zeros_to_precision=False,
     )
@@ -502,7 +502,7 @@ def arctanh(x: BigDecimal, precision: Int) raises -> BigDecimal:
 
     result.round_to_precision_inplace(
         precision,
-        RoundingMode.half_even(),
+        RoundingMode.half_even,
         remove_extra_digit_due_to_rounding=True,
         fill_zeros_to_precision=False,
     )

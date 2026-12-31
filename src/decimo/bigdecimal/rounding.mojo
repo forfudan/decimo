@@ -88,9 +88,9 @@ def round(
             # For CEILING: round up if positive and non-zero.
             # For FLOOR: round up if negative and non-zero.
             var rounds_away = (
-                rounding_mode == RoundingMode.up()
-                or (rounding_mode == RoundingMode.ceiling() and not number.sign)
-                or (rounding_mode == RoundingMode.floor() and number.sign)
+                rounding_mode == RoundingMode.up
+                or (rounding_mode == RoundingMode.ceiling and not number.sign)
+                or (rounding_mode == RoundingMode.floor and number.sign)
             )
             if rounds_away and number.coefficient != BigUInt.zero():
                 return BigDecimal(
@@ -198,7 +198,7 @@ def round_to_precision_inplace(
     ):
         number.coefficient.remove_trailing_digits_with_rounding_inplace(
             ndigits_to_remove=1,
-            rounding_mode=RoundingMode.down(),
+            rounding_mode=RoundingMode.down,
             remove_extra_digit_due_to_rounding=False,
             ndigits_before_removal=precision + 1,
         )

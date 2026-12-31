@@ -16,177 +16,90 @@
 
 """Implements `RoundingMode`, the rounding modes the decimal types accept."""
 
-comptime ROUND_DOWN = RoundingMode.ROUND_DOWN
-"""Rounding mode: Truncate (toward zero)."""
-comptime ROUND_HALF_UP = RoundingMode.ROUND_HALF_UP
-"""Rounding mode: Round away from zero if >= 0.5."""
-comptime ROUND_HALF_DOWN = RoundingMode.ROUND_HALF_DOWN
-"""Rounding mode: Round toward zero if <= 0.5."""
-comptime ROUND_HALF_EVEN = RoundingMode.ROUND_HALF_EVEN
-"""Rounding mode: Round to nearest even digit if equidistant (banker's rounding)."""
-comptime ROUND_UP = RoundingMode.ROUND_UP
-"""Rounding mode: Round away from zero."""
-comptime ROUND_CEILING = RoundingMode.ROUND_CEILING
-"""Rounding mode: Round toward positive infinity."""
-comptime ROUND_FLOOR = RoundingMode.ROUND_FLOOR
-"""Rounding mode: Round toward negative infinity."""
+comptime ROUND_DOWN = RoundingMode.down
+"""Truncate, that is, round toward zero."""
+comptime ROUND_HALF_UP = RoundingMode.half_up
+"""Round to the nearest, and a tie away from zero."""
+comptime ROUND_HALF_DOWN = RoundingMode.half_down
+"""Round to the nearest, and a tie toward zero."""
+comptime ROUND_HALF_EVEN = RoundingMode.half_even
+"""Round to the nearest, and a tie to the even digit (banker's rounding)."""
+comptime ROUND_UP = RoundingMode.up
+"""Round away from zero."""
+comptime ROUND_CEILING = RoundingMode.ceiling
+"""Round toward positive infinity."""
+comptime ROUND_FLOOR = RoundingMode.floor
+"""Round toward negative infinity."""
 
 
-struct RoundingMode(Copyable, ImplicitlyCopyable, Movable, Writable):
-    """
-    Represents different rounding modes for decimal operations.
+enum RoundingMode(Copyable, Equatable, ImplicitlyCopyable, Movable, Writable):
+    """How to round a result that does not fit.
 
-    Available modes:
-    - DOWN: Truncate (toward zero)
-    - HALF_UP: Round away from zero if >= 0.5
-    - HALF_DOWN: Round toward zero if <= 0.5
-    - HALF_EVEN: Round to nearest even digit if equidistant (banker's rounding)
-    - UP: Round away from zero
-    - CEILING: Round toward positive infinity
-    - FLOOR: Round toward negative infinity
-
-    Notes:
-
-    Currently, enum is not available in Mojo. This module provides a workaround
-    to define a custom enum-like class for rounding modes.
+    Where the type is known, as in an argument, the short form is enough:
+    `x.sqrt(rounding_mode=.floor)`. The names of Python's `decimal` are here
+    too: `RoundingMode.ROUND_FLOOR` and `ROUND_FLOOR` are `RoundingMode.floor`.
     """
 
-    # alias
-    comptime ROUND_DOWN = Self.down()
-    """Truncate (toward zero)."""
-    comptime ROUND_HALF_UP = Self.half_up()
-    """Round away from zero if >= 0.5."""
-    comptime ROUND_HALF_DOWN = Self.half_down()
-    """Round toward zero if <= 0.5."""
-    comptime ROUND_HALF_EVEN = Self.half_even()
-    """Round to nearest even digit if equidistant (banker's rounding)."""
-    comptime ROUND_UP = Self.up()
+    case down
+    """Truncate, that is, round toward zero."""
+    case half_up
+    """Round to the nearest, and a tie away from zero."""
+    case half_even
+    """Round to the nearest, and a tie to the even digit (banker's rounding)."""
+    case up
     """Round away from zero."""
-    comptime ROUND_CEILING = Self.ceiling()
+    case ceiling
     """Round toward positive infinity."""
-    comptime ROUND_FLOOR = Self.floor()
+    case floor
     """Round toward negative infinity."""
+    case half_down
+    """Round to the nearest, and a tie toward zero."""
 
-    # Internal value
-    var value: Int
-    """Internal value representing the rounding mode."""
+    comptime ROUND_DOWN = Self.down
+    """Truncate, that is, round toward zero."""
+    comptime ROUND_HALF_UP = Self.half_up
+    """Round to the nearest, and a tie away from zero."""
+    comptime ROUND_HALF_EVEN = Self.half_even
+    """Round to the nearest, and a tie to the even digit (banker's rounding)."""
+    comptime ROUND_UP = Self.up
+    """Round away from zero."""
+    comptime ROUND_CEILING = Self.ceiling
+    """Round toward positive infinity."""
+    comptime ROUND_FLOOR = Self.floor
+    """Round toward negative infinity."""
+    comptime ROUND_HALF_DOWN = Self.half_down
+    """Round to the nearest, and a tie toward zero."""
 
-    # Static constants for each rounding mode
-    @staticmethod
-    def down() -> Self:
-        """Creates a `RoundingMode` that truncates toward zero.
-
-        Returns:
-            A `RoundingMode` representing truncation toward zero.
-        """
-        return Self(0)
-
-    @staticmethod
-    def half_up() -> Self:
-        """Creates a `RoundingMode` that rounds away from zero if >= 0.5.
-
-        Returns:
-            A `RoundingMode` representing half-up rounding.
-        """
-        return Self(1)
-
-    @staticmethod
-    def half_down() -> Self:
-        """Creates a `RoundingMode` that rounds toward zero if <= 0.5.
+    @deprecated("Write it without the parentheses, as in `RoundingMode.up`.")
+    def __call__(self) -> Self:
+        """The mode itself, so that the old `RoundingMode.up()` still works.
 
         Returns:
-            A `RoundingMode` representing half-down rounding.
+            The same mode.
         """
-        return Self(6)
-
-    @staticmethod
-    def half_even() -> Self:
-        """Creates a `RoundingMode` that rounds to nearest even digit if equidistant.
-
-        Returns:
-            A `RoundingMode` representing banker's rounding.
-        """
-        return Self(2)
-
-    @staticmethod
-    def up() -> Self:
-        """Creates a `RoundingMode` that rounds away from zero.
-
-        Returns:
-            A `RoundingMode` representing round-up.
-        """
-        return Self(3)
-
-    @staticmethod
-    def ceiling() -> Self:
-        """Creates a `RoundingMode` that rounds toward positive infinity.
-
-        Returns:
-            A `RoundingMode` representing ceiling rounding.
-        """
-        return Self(4)
-
-    @staticmethod
-    def floor() -> Self:
-        """Creates a `RoundingMode` that rounds toward negative infinity.
-
-        Returns:
-            A `RoundingMode` representing floor rounding.
-        """
-        return Self(5)
-
-    def __init__(out self, value: Int):
-        """Creates a `RoundingMode` from its internal integer representation.
-
-        Args:
-            value: The integer code identifying the rounding mode.
-        """
-        self.value = value
-
-    def __eq__(self, other: Self) -> Bool:
-        """Checks whether two `RoundingMode` values are equal.
-
-        Args:
-            other: The `RoundingMode` to compare against.
-
-        Returns:
-            `True` if both rounding modes have the same internal value.
-        """
-        return self.value == other.value
-
-    def __eq__(self, other: String) -> Bool:
-        """Checks whether this rounding mode matches a string name.
-
-        Args:
-            other: The rounding mode name to compare against (e.g. "ROUND_DOWN").
-
-        Returns:
-            `True` if the string representation of this mode equals `other`.
-        """
-        return String(self) == other
+        return self
 
     def write_to[W: Writer](self, mut writer: W):
-        """Writes the rounding mode name to a writer.
+        """Writes the name of the mode, as Python's `decimal` has it.
 
         Parameters:
-            W: A type conforming to the `Writer` interface.
+            W: The type of the writer.
 
         Args:
-            writer: The writer instance.
+            writer: The writer to write to.
         """
-        if self == Self.down():
-            writer.write("ROUND_DOWN")
-        elif self == Self.half_up():
-            writer.write("ROUND_HALF_UP")
-        elif self == Self.half_even():
-            writer.write("ROUND_HALF_EVEN")
-        elif self == Self.up():
-            writer.write("ROUND_UP")
-        elif self == Self.ceiling():
-            writer.write("ROUND_CEILING")
-        elif self == Self.half_down():
-            writer.write("ROUND_HALF_DOWN")
-        elif self == Self.floor():
-            writer.write("ROUND_FLOOR")
-        else:
-            writer.write("UNKNOWN_ROUNDING_MODE")
+        match self:
+            case .down:
+                writer.write("ROUND_DOWN")
+            case .half_up:
+                writer.write("ROUND_HALF_UP")
+            case .half_even:
+                writer.write("ROUND_HALF_EVEN")
+            case .up:
+                writer.write("ROUND_UP")
+            case .ceiling:
+                writer.write("ROUND_CEILING")
+            case .floor:
+                writer.write("ROUND_FLOOR")
+            case .half_down:
+                writer.write("ROUND_HALF_DOWN")

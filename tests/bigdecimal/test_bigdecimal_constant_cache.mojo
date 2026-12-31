@@ -39,7 +39,7 @@ def truncated(value: BDec, precision: Int) raises -> BDec:
     var out = value.copy()
     out.round_to_precision_inplace(
         precision=precision,
-        rounding_mode=RoundingMode.down(),
+        rounding_mode=RoundingMode.down,
         remove_extra_digit_due_to_rounding=False,
         fill_zeros_to_precision=False,
     )
@@ -222,7 +222,7 @@ def test_a_kept_value_that_straddles_a_boundary_does_not_settle() raises:
     """
     var straddles = BDec("1.4999999999999999")
     var undecided = bigdecimal_cache._settled_from(
-        straddles.copy(), 17, 1, 1, RoundingMode.half_even()
+        straddles.copy(), 17, 1, 1, RoundingMode.half_even
     )
     assert_true(
         not Bool(undecided),
@@ -231,7 +231,7 @@ def test_a_kept_value_that_straddles_a_boundary_does_not_settle() raises:
 
     var clear = BDec("1.2345678901234567")
     var decided = bigdecimal_cache._settled_from(
-        clear.copy(), 17, 1, 1, RoundingMode.half_even()
+        clear.copy(), 17, 1, 1, RoundingMode.half_even
     )
     assert_true(Bool(decided), "a value nowhere near a boundary decides")
     assert_equal(String(decided.value()), "1", "1.2345... to one digit")
@@ -247,7 +247,7 @@ def test_a_kept_value_is_cut_before_it_is_tested() raises:
     var wide = decimo_constants.pi_chudnovsky_binary_split(2000)
     for precision in [100, 500, 1200]:
         var settled = bigdecimal_cache._settled_from(
-            wide.copy(), 2000, 1, precision, RoundingMode.half_even()
+            wide.copy(), 2000, 1, precision, RoundingMode.half_even
         )
         assert_true(
             Bool(settled),

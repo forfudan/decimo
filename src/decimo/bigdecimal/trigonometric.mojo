@@ -454,7 +454,7 @@ def _sin_at(
 
     result.round_to_precision_inplace(
         precision,
-        RoundingMode.half_even(),
+        RoundingMode.half_even,
         remove_extra_digit_due_to_rounding=True,
         fill_zeros_to_precision=False,
     )
@@ -518,7 +518,7 @@ def sin_taylor_series(
         # Ensure that the result will not explode in size
         result.round_to_precision_inplace(
             working_precision,
-            rounding_mode=RoundingMode.down(),
+            rounding_mode=RoundingMode.down,
             remove_extra_digit_due_to_rounding=False,
             fill_zeros_to_precision=False,
         )
@@ -627,7 +627,7 @@ def cos_taylor_series(
         # Prevent size explosion
         result.round_to_precision_inplace(
             working_precision,
-            rounding_mode=RoundingMode.down(),
+            rounding_mode=RoundingMode.down,
             remove_extra_digit_due_to_rounding=False,
             fill_zeros_to_precision=False,
         )
@@ -797,7 +797,7 @@ def _tan_cot_at(
 
     result.round_to_precision_inplace(
         precision,
-        RoundingMode.half_even(),
+        RoundingMode.half_even,
         remove_extra_digit_due_to_rounding=True,
         fill_zeros_to_precision=False,
     )
@@ -1574,7 +1574,7 @@ def arctan(x: BigDecimal, precision: Int) raises -> BigDecimal:
 
     result.round_to_precision_inplace(
         precision,
-        RoundingMode.half_even(),
+        RoundingMode.half_even,
         remove_extra_digit_due_to_rounding=True,
         fill_zeros_to_precision=False,
     )
@@ -1638,7 +1638,7 @@ def arctan_taylor_series(
         # Ensure that the result will not explode in size
         result.round_to_precision_inplace(
             working_precision,
-            rounding_mode=RoundingMode.down(),
+            rounding_mode=RoundingMode.down,
             remove_extra_digit_due_to_rounding=False,
             fill_zeros_to_precision=False,
         )
@@ -1722,7 +1722,7 @@ def arcsin(x: BigDecimal, precision: Int) raises -> BigDecimal:
 
     result.round_to_precision_inplace(
         precision,
-        RoundingMode.half_even(),
+        RoundingMode.half_even,
         remove_extra_digit_due_to_rounding=True,
         fill_zeros_to_precision=False,
     )
@@ -1789,7 +1789,7 @@ def arccos(x: BigDecimal, precision: Int) raises -> BigDecimal:
 
     result.round_to_precision_inplace(
         precision,
-        RoundingMode.half_even(),
+        RoundingMode.half_even,
         remove_extra_digit_due_to_rounding=True,
         fill_zeros_to_precision=False,
     )
@@ -1868,7 +1868,7 @@ def arctan2(y: BigDecimal, x: BigDecimal, precision: Int) raises -> BigDecimal:
 
     result.round_to_precision_inplace(
         precision,
-        RoundingMode.half_even(),
+        RoundingMode.half_even,
         remove_extra_digit_due_to_rounding=True,
         fill_zeros_to_precision=False,
     )

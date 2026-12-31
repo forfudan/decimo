@@ -219,7 +219,7 @@ struct MathCache:
             var result = self._ln2.copy()
             result.round_to_precision_inplace(
                 precision=precision,
-                rounding_mode=RoundingMode.down(),
+                rounding_mode=RoundingMode.down,
                 remove_extra_digit_due_to_rounding=False,
                 fill_zeros_to_precision=False,
             )
@@ -230,7 +230,7 @@ struct MathCache:
         var computed = self._ln2.copy()
         computed.round_to_precision_inplace(
             precision=precision,
-            rounding_mode=RoundingMode.down(),
+            rounding_mode=RoundingMode.down,
             remove_extra_digit_due_to_rounding=False,
             fill_zeros_to_precision=False,
         )
@@ -256,7 +256,7 @@ struct MathCache:
             var result = self._ln1d25.copy()
             result.round_to_precision_inplace(
                 precision=precision,
-                rounding_mode=RoundingMode.down(),
+                rounding_mode=RoundingMode.down,
                 remove_extra_digit_due_to_rounding=False,
                 fill_zeros_to_precision=False,
             )
@@ -267,7 +267,7 @@ struct MathCache:
         var computed = self._ln1d25.copy()
         computed.round_to_precision_inplace(
             precision=precision,
-            rounding_mode=RoundingMode.down(),
+            rounding_mode=RoundingMode.down,
             remove_extra_digit_due_to_rounding=False,
             fill_zeros_to_precision=False,
         )
@@ -296,7 +296,7 @@ struct MathCache:
             var result = self._ln10.copy()
             result.round_to_precision_inplace(
                 precision=precision,
-                rounding_mode=RoundingMode.down(),
+                rounding_mode=RoundingMode.down,
                 remove_extra_digit_due_to_rounding=False,
                 fill_zeros_to_precision=False,
             )
@@ -310,7 +310,7 @@ struct MathCache:
         self._ln10 = ln2.multiply(BigDecimal(3)).add(ln1d25)
         self._ln10.round_to_precision_inplace(
             precision=precision,
-            rounding_mode=RoundingMode.down(),
+            rounding_mode=RoundingMode.down,
             remove_extra_digit_due_to_rounding=False,
             fill_zeros_to_precision=False,
         )
@@ -503,7 +503,7 @@ def power(
         var result = base.copy()
         result.round_to_precision_inplace(
             precision,
-            rounding_mode=RoundingMode.half_even(),
+            rounding_mode=RoundingMode.half_even,
             remove_extra_digit_due_to_rounding=True,
             fill_zeros_to_precision=False,
         )
@@ -548,7 +548,7 @@ def power(
 
     exp_result.round_to_precision_inplace(
         precision,
-        rounding_mode=RoundingMode.half_even(),
+        rounding_mode=RoundingMode.half_even,
         remove_extra_digit_due_to_rounding=True,
         fill_zeros_to_precision=False,
     )
@@ -613,7 +613,7 @@ def integer_power(
             # Round to avoid coefficient explosion
             result.round_to_precision_inplace(
                 working_precision,
-                rounding_mode=RoundingMode.down(),
+                rounding_mode=RoundingMode.down,
                 remove_extra_digit_due_to_rounding=False,
                 fill_zeros_to_precision=False,
             )
@@ -624,7 +624,7 @@ def integer_power(
         # Round to avoid coefficient explosion
         current_power.round_to_precision_inplace(
             working_precision,
-            rounding_mode=RoundingMode.down(),
+            rounding_mode=RoundingMode.down,
             remove_extra_digit_due_to_rounding=False,
             fill_zeros_to_precision=False,
         )
@@ -640,7 +640,7 @@ def integer_power(
 
     result.round_to_precision_inplace(
         precision,
-        rounding_mode=RoundingMode.half_even(),
+        rounding_mode=RoundingMode.half_even,
         remove_extra_digit_due_to_rounding=True,
         fill_zeros_to_precision=False,
     )
@@ -798,7 +798,7 @@ def root(x: BigDecimal, n: BigDecimal, precision: Int) raises -> BigDecimal:
 
     result.round_to_precision_inplace(
         precision=precision,
-        rounding_mode=RoundingMode.half_even(),
+        rounding_mode=RoundingMode.half_even,
         remove_extra_digit_due_to_rounding=True,
         fill_zeros_to_precision=True,
     )
@@ -856,7 +856,7 @@ def integer_root(
         var result = x.copy()
         result.round_to_precision_inplace(
             precision,
-            rounding_mode=RoundingMode.half_even(),
+            rounding_mode=RoundingMode.half_even,
             remove_extra_digit_due_to_rounding=True,
             fill_zeros_to_precision=False,
         )
@@ -996,7 +996,7 @@ def integer_root(
         if r.coefficient.number_of_digits() > iter_precision + BUFFER_DIGITS:
             r.round_to_precision_inplace(
                 precision=iter_precision + BUFFER_DIGITS,
-                rounding_mode=RoundingMode.half_even(),
+                rounding_mode=RoundingMode.half_even,
                 remove_extra_digit_due_to_rounding=True,
                 fill_zeros_to_precision=False,
             )
@@ -1025,14 +1025,14 @@ def integer_root(
                 var r_rounded = r.copy()
                 r_rounded.round_to_precision_inplace(
                     precision=precision,
-                    rounding_mode=RoundingMode.half_even(),
+                    rounding_mode=RoundingMode.half_even,
                     remove_extra_digit_due_to_rounding=True,
                     fill_zeros_to_precision=False,
                 )
                 var r_new_rounded = r_new.copy()
                 r_new_rounded.round_to_precision_inplace(
                     precision=precision,
-                    rounding_mode=RoundingMode.half_even(),
+                    rounding_mode=RoundingMode.half_even,
                     remove_extra_digit_due_to_rounding=True,
                     fill_zeros_to_precision=False,
                 )
@@ -1045,14 +1045,14 @@ def integer_root(
                 var r_rounded = r.copy()
                 r_rounded.round_to_precision_inplace(
                     precision=iter_precision,
-                    rounding_mode=RoundingMode.half_even(),
+                    rounding_mode=RoundingMode.half_even,
                     remove_extra_digit_due_to_rounding=True,
                     fill_zeros_to_precision=False,
                 )
                 var r_new_rounded = r_new.copy()
                 r_new_rounded.round_to_precision_inplace(
                     precision=iter_precision,
-                    rounding_mode=RoundingMode.half_even(),
+                    rounding_mode=RoundingMode.half_even,
                     remove_extra_digit_due_to_rounding=True,
                     fill_zeros_to_precision=False,
                 )
@@ -1064,7 +1064,7 @@ def integer_root(
     r.sign = result_sign
     r.round_to_precision_inplace(
         precision=precision,
-        rounding_mode=RoundingMode.half_even(),
+        rounding_mode=RoundingMode.half_even,
         remove_extra_digit_due_to_rounding=True,
         fill_zeros_to_precision=False,
     )
@@ -1099,7 +1099,7 @@ def _integer_root_via_exp_ln(
 
     result.round_to_precision_inplace(
         precision=precision,
-        rounding_mode=RoundingMode.half_even(),
+        rounding_mode=RoundingMode.half_even,
         remove_extra_digit_due_to_rounding=True,
         fill_zeros_to_precision=False,
     )
@@ -1453,7 +1453,7 @@ def isqrt_via_reciprocal_seed(
         var r_sq = r.multiply(r)
         r_sq.round_to_precision_inplace(
             precision=ip,
-            rounding_mode=RoundingMode.half_up(),
+            rounding_mode=RoundingMode.half_up,
             remove_extra_digit_due_to_rounding=True,
             fill_zeros_to_precision=False,
         )
@@ -1461,7 +1461,7 @@ def isqrt_via_reciprocal_seed(
         bigdecimal_arithmetics.multiply_inplace(r_sq, c_norm)
         r_sq.round_to_precision_inplace(
             precision=ip,
-            rounding_mode=RoundingMode.half_up(),
+            rounding_mode=RoundingMode.half_up,
             remove_extra_digit_due_to_rounding=True,
             fill_zeros_to_precision=False,
         )
@@ -1473,7 +1473,7 @@ def isqrt_via_reciprocal_seed(
         bigdecimal_arithmetics.multiply_inplace(residual, r)
         residual.round_to_precision_inplace(
             precision=ip,
-            rounding_mode=RoundingMode.half_up(),
+            rounding_mode=RoundingMode.half_up,
             remove_extra_digit_due_to_rounding=True,
             fill_zeros_to_precision=False,
         )
@@ -1483,7 +1483,7 @@ def isqrt_via_reciprocal_seed(
         r = r.add(residual)
         r.round_to_precision_inplace(
             precision=ip,
-            rounding_mode=RoundingMode.half_up(),
+            rounding_mode=RoundingMode.half_up,
             remove_extra_digit_due_to_rounding=True,
             fill_zeros_to_precision=False,
         )
@@ -1495,7 +1495,7 @@ def isqrt_via_reciprocal_seed(
     # Round to enough digits to get an accurate integer
     result_bd.round_to_precision_inplace(
         precision=working_digits,
-        rounding_mode=RoundingMode.half_up(),
+        rounding_mode=RoundingMode.half_up,
         remove_extra_digit_due_to_rounding=True,
         fill_zeros_to_precision=False,
     )
@@ -1840,7 +1840,7 @@ def sqrt_via_reciprocal_iteration(
         var r_sq = r.multiply(r)
         r_sq.round_to_precision_inplace(
             precision=ip,
-            rounding_mode=RoundingMode.half_up(),
+            rounding_mode=RoundingMode.half_up,
             remove_extra_digit_due_to_rounding=True,
             fill_zeros_to_precision=False,
         )
@@ -1849,7 +1849,7 @@ def sqrt_via_reciprocal_iteration(
         bigdecimal_arithmetics.multiply_inplace(r_sq, x_norm)
         r_sq.round_to_precision_inplace(
             precision=ip,
-            rounding_mode=RoundingMode.half_up(),
+            rounding_mode=RoundingMode.half_up,
             remove_extra_digit_due_to_rounding=True,
             fill_zeros_to_precision=False,
         )
@@ -1861,7 +1861,7 @@ def sqrt_via_reciprocal_iteration(
         bigdecimal_arithmetics.multiply_inplace(residual, r)
         residual.round_to_precision_inplace(
             precision=ip,
-            rounding_mode=RoundingMode.half_up(),
+            rounding_mode=RoundingMode.half_up,
             remove_extra_digit_due_to_rounding=True,
             fill_zeros_to_precision=False,
         )
@@ -1871,7 +1871,7 @@ def sqrt_via_reciprocal_iteration(
         r = r.add(residual)
         r.round_to_precision_inplace(
             precision=ip,
-            rounding_mode=RoundingMode.half_up(),
+            rounding_mode=RoundingMode.half_up,
             remove_extra_digit_due_to_rounding=True,
             fill_zeros_to_precision=False,
         )
@@ -1885,7 +1885,7 @@ def sqrt_via_reciprocal_iteration(
     # --- Round to desired precision ---
     result.round_to_precision_inplace(
         precision=precision,
-        rounding_mode=RoundingMode.half_up(),
+        rounding_mode=RoundingMode.half_up,
         remove_extra_digit_due_to_rounding=True,
         fill_zeros_to_precision=False,
     )
@@ -2004,7 +2004,7 @@ def sqrt_newton(x: BigDecimal, precision: Int) raises -> BigDecimal:
     )
     result.round_to_precision_inplace(
         precision=precision,
-        rounding_mode=RoundingMode.half_up(),
+        rounding_mode=RoundingMode.half_up,
         remove_extra_digit_due_to_rounding=True,
         fill_zeros_to_precision=False,
     )
@@ -3699,14 +3699,14 @@ def exp(x: BigDecimal, precision: Int) raises -> BigDecimal:
             result = result.multiply(result)
             result.round_to_precision_inplace(
                 precision=working_precision,
-                rounding_mode=RoundingMode.half_up(),
+                rounding_mode=RoundingMode.half_up,
                 remove_extra_digit_due_to_rounding=False,
                 fill_zeros_to_precision=False,
             )
 
         result.round_to_precision_inplace(
             precision=precision,
-            rounding_mode=RoundingMode.half_even(),
+            rounding_mode=RoundingMode.half_even,
             remove_extra_digit_due_to_rounding=True,
             fill_zeros_to_precision=False,
         )
@@ -3719,7 +3719,7 @@ def exp(x: BigDecimal, precision: Int) raises -> BigDecimal:
 
     result.round_to_precision_inplace(
         precision=precision,
-        rounding_mode=RoundingMode.half_even(),
+        rounding_mode=RoundingMode.half_even,
         remove_extra_digit_due_to_rounding=True,
         fill_zeros_to_precision=False,
     )
@@ -3768,7 +3768,7 @@ def exp_taylor_series(
         bigdecimal_arithmetics.multiply_inplace(term, add_on)
         term.round_to_precision_inplace(
             precision=minimum_precision,
-            rounding_mode=RoundingMode.half_up(),
+            rounding_mode=RoundingMode.half_up,
             remove_extra_digit_due_to_rounding=False,
             fill_zeros_to_precision=False,
         )
@@ -3783,7 +3783,7 @@ def exp_taylor_series(
 
     result.round_to_precision_inplace(
         precision=minimum_precision,
-        rounding_mode=RoundingMode.half_up(),
+        rounding_mode=RoundingMode.half_up,
         remove_extra_digit_due_to_rounding=False,
         fill_zeros_to_precision=False,
     )
@@ -3914,7 +3914,7 @@ def ln(
     # Round to final precision
     result.round_to_precision_inplace(
         precision=precision,
-        rounding_mode=RoundingMode.half_even(),
+        rounding_mode=RoundingMode.half_even,
         remove_extra_digit_due_to_rounding=True,
         fill_zeros_to_precision=False,
     )
@@ -4109,7 +4109,7 @@ def ln_series_expansion(
             ):
                 term.round_to_precision_inplace(
                     working_precision,
-                    RoundingMode.down(),
+                    RoundingMode.down,
                     remove_extra_digit_due_to_rounding=False,
                     fill_zeros_to_precision=False,
                 )
@@ -4130,7 +4130,7 @@ def ln_series_expansion(
 
         result.round_to_precision_inplace(
             precision=working_precision,
-            rounding_mode=RoundingMode.down(),
+            rounding_mode=RoundingMode.down,
             remove_extra_digit_due_to_rounding=False,
             fill_zeros_to_precision=False,
         )
@@ -4146,7 +4146,7 @@ def ln_series_expansion(
     var u_squared = u.multiply(u)
     u_squared.round_to_precision_inplace(
         working_precision,
-        RoundingMode.down(),
+        RoundingMode.down,
         remove_extra_digit_due_to_rounding=False,
         fill_zeros_to_precision=False,
     )
@@ -4183,7 +4183,7 @@ def ln_series_expansion(
 
     result.round_to_precision_inplace(
         precision=working_precision,
-        rounding_mode=RoundingMode.down(),
+        rounding_mode=RoundingMode.down,
         remove_extra_digit_due_to_rounding=False,
         fill_zeros_to_precision=False,
     )
@@ -4283,7 +4283,7 @@ def compute_ln2(working_precision: Int) raises -> BigDecimal:
         var result = BigDecimal(LN2_1100)
         result.round_to_precision_inplace(
             precision=working_precision,
-            rounding_mode=RoundingMode.down(),
+            rounding_mode=RoundingMode.down,
             remove_extra_digit_due_to_rounding=False,
             fill_zeros_to_precision=False,
         )
@@ -4333,7 +4333,7 @@ def compute_ln2(working_precision: Int) raises -> BigDecimal:
 
     result.round_to_precision_inplace(
         precision=working_precision,
-        rounding_mode=RoundingMode.down(),
+        rounding_mode=RoundingMode.down,
         remove_extra_digit_due_to_rounding=False,
         fill_zeros_to_precision=False,
     )
@@ -4371,7 +4371,7 @@ def compute_ln1d25(precision: Int) raises -> BigDecimal:
         var result = BigDecimal(LN1D25_1100)
         result.round_to_precision_inplace(
             precision=precision,
-            rounding_mode=RoundingMode.down(),
+            rounding_mode=RoundingMode.down,
             remove_extra_digit_due_to_rounding=False,
             fill_zeros_to_precision=False,
         )
@@ -4412,7 +4412,7 @@ def compute_ln1d25(precision: Int) raises -> BigDecimal:
 
     result.round_to_precision_inplace(
         precision=working_precision,
-        rounding_mode=RoundingMode.down(),
+        rounding_mode=RoundingMode.down,
         remove_extra_digit_due_to_rounding=False,
         fill_zeros_to_precision=False,
     )
@@ -4499,7 +4499,7 @@ def expm1(x: BigDecimal, precision: Int) raises -> BigDecimal:
 
     result.round_to_precision_inplace(
         precision,
-        RoundingMode.half_even(),
+        RoundingMode.half_even,
         remove_extra_digit_due_to_rounding=True,
         fill_zeros_to_precision=False,
     )
@@ -4536,7 +4536,7 @@ def _expm1_series(x: BigDecimal, working_precision: Int) raises -> BigDecimal:
         bigdecimal_arithmetics.multiply_inplace(term, factor)
         term.round_to_precision_inplace(
             precision=working_precision,
-            rounding_mode=RoundingMode.half_up(),
+            rounding_mode=RoundingMode.half_up,
             remove_extra_digit_due_to_rounding=False,
             fill_zeros_to_precision=False,
         )
@@ -4549,7 +4549,7 @@ def _expm1_series(x: BigDecimal, working_precision: Int) raises -> BigDecimal:
 
     result.round_to_precision_inplace(
         precision=working_precision,
-        rounding_mode=RoundingMode.half_up(),
+        rounding_mode=RoundingMode.half_up,
         remove_extra_digit_due_to_rounding=False,
         fill_zeros_to_precision=False,
     )
@@ -4611,7 +4611,7 @@ def log1p(x: BigDecimal, precision: Int) raises -> BigDecimal:
 
     result.round_to_precision_inplace(
         precision,
-        RoundingMode.half_even(),
+        RoundingMode.half_even,
         remove_extra_digit_due_to_rounding=True,
         fill_zeros_to_precision=False,
     )
@@ -4623,7 +4623,7 @@ def _rounded_magnitude(x: BigDecimal, precision: Int) raises -> BigDecimal:
     var result = abs(x)
     result.round_to_precision_inplace(
         precision,
-        RoundingMode.half_even(),
+        RoundingMode.half_even,
         remove_extra_digit_due_to_rounding=True,
         fill_zeros_to_precision=False,
     )

@@ -2349,7 +2349,7 @@ struct Decimal128(
             return decimal128_rounding.round(
                 self,
                 ndigits=ndigits,
-                rounding_mode=RoundingMode.half_even(),
+                rounding_mode=RoundingMode.half_even,
             )
         except e:
             return self
@@ -2363,7 +2363,7 @@ struct Decimal128(
         """
         try:
             return decimal128_rounding.round(
-                self, ndigits=0, rounding_mode=RoundingMode.half_even()
+                self, ndigits=0, rounding_mode=RoundingMode.half_even
             )
         except e:
             return self

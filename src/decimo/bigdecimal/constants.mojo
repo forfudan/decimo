@@ -150,7 +150,7 @@ def pi(precision: Int) raises -> BigDecimal:
     # call. The sharing worth having is a layer down, where both sides
     # already run the same split in `bigint.chudnovsky`.
     return bigdecimal_cache.rounded[pi_chudnovsky_binary_split, _PI_SLACK](
-        bigdecimal_cache.PI, precision, RoundingMode.half_even()
+        bigdecimal_cache.PI, precision, RoundingMode.half_even
     )
 
 
@@ -179,7 +179,7 @@ def _pi_from_the_table(precision: Int) raises -> BigDecimal:
     var rounded = materialize[PI_1024]()
     rounded.round_to_precision_inplace(
         precision,
-        RoundingMode.half_even(),
+        RoundingMode.half_even,
         remove_extra_digit_due_to_rounding=True,
         fill_zeros_to_precision=False,
     )
@@ -307,7 +307,7 @@ def pi_chudnovsky_binary_split(precision: Int) raises -> BigDecimal:
 
     result.round_to_precision_inplace(
         precision,
-        RoundingMode.half_even(),
+        RoundingMode.half_even,
         remove_extra_digit_due_to_rounding=True,
         fill_zeros_to_precision=False,
     )
@@ -362,7 +362,7 @@ def pi_machin(precision: Int) raises -> BigDecimal:
 
     result.round_to_precision_inplace(
         precision,
-        RoundingMode.half_even(),
+        RoundingMode.half_even,
         remove_extra_digit_due_to_rounding=True,
         fill_zeros_to_precision=False,
     )

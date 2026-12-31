@@ -303,19 +303,19 @@ def _parse_rounding_mode(name: String) -> RoundingMode:
     """Converts a CLI rounding-mode name (hyphenated) to a RoundingMode value.
     """
     if name == "half-even":
-        return RoundingMode.half_even()
+        return RoundingMode.half_even
     elif name == "half-up":
-        return RoundingMode.half_up()
+        return RoundingMode.half_up
     elif name == "half-down":
-        return RoundingMode.half_down()
+        return RoundingMode.half_down
     elif name == "up":
-        return RoundingMode.up()
+        return RoundingMode.up
     elif name == "down":
-        return RoundingMode.down()
+        return RoundingMode.down
     elif name == "ceiling":
-        return RoundingMode.ceiling()
+        return RoundingMode.ceiling
     elif name == "floor":
-        return RoundingMode.floor()
+        return RoundingMode.floor
     else:
         # ArgMojo's choices validation should prevent this.
-        return RoundingMode.half_even()
+        return RoundingMode.half_even

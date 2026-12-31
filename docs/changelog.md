@@ -31,6 +31,7 @@ This is a list of changes for the Decimo package (formerly DeciMojo).
 1. The user manual has a page on limits: how large and how small each type can be, and what happens past that (PR #424).
 1. Decimo is on [Mojo Forge](https://forge.mojolang.org), a new package channel for Mojo, starting with v0.17.0. The installation instructions use it (PR #427).
 1. Every method of `Decimal` and `Decimal128` in the Python package has a docstring, most of them with an example (PR #443).
+1. `RoundingMode` is a Mojo `enum`, so an argument can be written as `rounding_mode=.floor`, and a mode can be matched. `ROUND_FLOOR` and `RoundingMode.ROUND_FLOOR` stay. `RoundingMode.floor()` is deprecated: leave out the parentheses. `TOMLValueType` and the TOML `TokenType` are enums too (PR #444).
 
 ### 🩹 Fixed in v0.18.0
 
@@ -67,6 +68,7 @@ This is a list of changes for the Decimo package (formerly DeciMojo).
 
 1. `log`, `power`, `hypot` and `arctan2` no longer take the other value by position, in `BigDecimal` and `BigFloat`. Write `x.log(base=b)`, `x.power(exponent=e)`, `x.hypot(other=y)` and `y.arctan2(other=x)`. The positional form was deprecated in v0.17.0 (PR #416).
 1. `BigDecimal.scaleb()` can raise, so a function that calls it needs `raises` or a `try` (PR #424).
+1. `RoundingMode` and `TOMLValueType` have no `value` field and no constructor from an `Int`. A `RoundingMode` no longer compares with text; write `String(mode) == "ROUND_UP"`. `TOMLValueType.string()` is `TOMLValueType.string` (PR #444).
 
 ## 20261218 (v0.17.0)
 
