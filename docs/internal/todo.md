@@ -9,8 +9,9 @@ Last updated 2026-12-31.
 Work goes down this list. A release follows Mojo's release, not this list: when Mojo releases, decimo releases what is done.
 
 1. One error type with a kind, so that a caller can tell the kinds apart.
-2. A context for each thread and task in the Python package. The precision and the rounding mode are shared by the whole process now.
-3. A Python user manual, as a book of its own.
+2. Commas in number text only when declared, for every type and in Python. `"1,5"` reads as 15 now, while many countries write one and a half that way. By default a comma raises; `decimal_point` and `separator` arguments say what the text uses, as in pandas. `1_000` stays.
+3. A context for each thread and task in the Python package. The precision and the rounding mode are shared by the whole process now.
+4. A Python user manual, as a book of its own.
 
 ## Before a release
 
