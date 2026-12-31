@@ -63,6 +63,10 @@ This is a list of changes for the Decimo package (formerly DeciMojo).
 1. `math.floor()` and `math.ceil()` of a `BigDecimal`, and of a Python `Decimal`, are exact for a number with more than 28 digits before the point. They rounded it to 28 digits (PR #443).
 1. In Python, `Decimal(value=x)` and `Decimal128(value=x)` take the value. They gave zero. Any other unknown keyword raises (PR #443).
 1. In Python, `Decimal128` takes an `int` of more than 64 bits, up to its largest value, in the constructor and in expressions. `//`, `%` and `divmod()` by zero raise `ZeroDivisionError` (PR #443).
+1. `//`, `divmod()`, `quantize()`, `round()` and exact sums of `BigDecimal` raise `OverflowError` when the result has far more digits than memory holds, as in `1E+1000000000000 // 1`. They aborted the process. `%` and `remainder_near()` give the answer for such numbers. The Python package follows, and its `fma()` no longer aborts when the exponents are far apart (PR #445).
+1. In Python, `pow(a, b, m)` of `Decimal` has the sign that `a ** b % m` has: `pow(Decimal(-1), 1, 2)` is `-1`, not `1`. A negative `m` works, and zero to the power zero raises (PR #445).
+1. In Python, `Decimal` and `Decimal128` allow tabs and line ends around a number, as in `Decimal("1.5\n")` (PR #445).
+1. In Python, an error in `Decimal` or `Decimal128` is one line, without a Mojo traceback. An exponent out of range raises `OverflowError`; `/` called it a division by zero (PR #445).
 
 ### 💥 Breaking in v0.18.0
 

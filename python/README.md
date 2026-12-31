@@ -207,7 +207,8 @@ decimo refuses these rather than answering differently:
 - **`//`, `%`, `divmod()` and `remainder_near` with a long quotient.**
   `decimal` raises `InvalidOperation` when the integer quotient has more
   digits than the precision; decimo answers. The remainder is rounded to the
-  context, as in `decimal`.
+  context, as in `decimal`. A quotient that needs more than 100 million added
+  zeros, such as `Decimal("1E+1000000000000") // 1`, raises `OverflowError`.
 - **`Emin` only reaches four methods.** Exponents are unbounded, so `Emin`
   changes nothing except what `next_plus(0)`, `next_minus(0)`,
   `is_subnormal()` and `number_class()` say, where `decimal`'s answers need

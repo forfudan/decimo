@@ -18,7 +18,7 @@
 Implements rounding and quantization for BigDecimal objects.
 """
 
-from decimo.bigdecimal.arithmetics import checked_scale
+from decimo.bigdecimal.arithmetics import check_added_zeros, checked_scale
 from decimo.bigdecimal.bigdecimal import BigDecimal
 from decimo.biguint.biguint import BigUInt
 from decimo.errors import ValueError
@@ -63,7 +63,8 @@ def round(
         A new `BigDecimal` rounded to the specified number of decimal places.
 
     Raises:
-        OverflowError: If `ndigits` is not a scale a number can have.
+        OverflowError: If `ndigits` is not a scale a number can have, or the
+            result has far more digits than the number.
         Error: If an arithmetic error occurs during computation.
     """
 
@@ -73,6 +74,12 @@ def round(
         return number.copy()
     if ndigits_to_remove < 0:
         # Add trailing zeros to the number
+        if not number.coefficient.is_zero():
+            check_added_zeros(
+                -ndigits_to_remove,
+                number.coefficient.number_of_digits(),
+                "round()",
+            )
         return number.extend_precision(precision_diff=-ndigits_to_remove)
     else:  # ndigits_to_remove > 0
         # Remove trailing digits from the number
@@ -284,6 +291,7 @@ def quantize(
     End of examples.
 
     Raises:
+        OverflowError: If the result has far more digits than the value.
         Error: If an arithmetic error occurs during computation.
     """
 
@@ -308,4 +316,8 @@ def quantize(
         # scale_diff < 0
         # Need to add trailing zeros (decrease scale means less precision)
         # Example: value has scale=2, target has scale=5, add 3 zeros
+        if not value.coefficient.is_zero():
+            check_added_zeros(
+                -scale_diff, value.coefficient.number_of_digits(), "quantize()"
+            )
         return value.extend_precision(precision_diff=-scale_diff)
