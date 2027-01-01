@@ -42,12 +42,12 @@ from decimo.errors import BaseError, OverflowError, ValueError
 import decimo.ieee754 as ieee754
 from decimo.rounding_mode import RoundingMode
 from decimo.str import (
-    check_mark,
     group_digits,
+    invalid_character,
     not_a_number,
     plain_number,
     shortened,
-    trimmed,
+    without_marks,
 )
 from decimo.traits import Numeric, Parsable, Rootable
 
@@ -727,37 +727,6 @@ struct Decimal128(
         )
 
     @staticmethod
-    @no_inline
-    def _raise_from_string_invalid_char(
-        code: UInt8, value: StringSpan
-    ) raises BaseError -> None:
-        # Non-ASCII bytes (>127) carry the raw byte hex + original input so
-        # users can diagnose UTF-8 encoding issues. ASCII fall-through uses
-        # `chr()`. Both branches allocate via `String.format(...)` -- kept
-        # `@no_inline` so the allocation does not bloat the hot scan loop in
-        # `from_string` (Lesson #4 from decimal128_enhancement).
-        if code > 127:
-            raise ValueError(
-                message=String(
-                    '"',
-                    shortened(value),
-                    '" is not a number. Invalid non-ASCII byte ',
-                    hex(Int(code)),
-                    ".",
-                ),
-                function="Decimal128.from_string()",
-            )
-        raise ValueError(
-            message=String(
-                '"',
-                shortened(value),
-                '" is not a number. Invalid character: ',
-                chr(Int(code)),
-            ),
-            function="Decimal128.from_string()",
-        )
-
-    @staticmethod
     @always_inline
     def from_uint128(
         value: UInt128, scale: UInt32 = 0, sign: Bool = False
@@ -818,8 +787,7 @@ struct Decimal128(
         - Whitespace around the number, which is ignored.
         """
 
-        var text = trimmed(value)
-        var value_bytes = text.as_bytes()
+        var value_bytes = value.as_bytes()
         var value_bytes_len = len(value_bytes)
 
         if value_bytes_len == 0:
@@ -852,9 +820,7 @@ struct Decimal128(
         var num_skipped_integral_digits: UInt32 = 0
         var skipped_nonzero_digit = False
 
-        var ptr = value_bytes.unsafe_ptr()
-        for index in range(value_bytes_len):
-            var code = ptr[unsafe_offset=index]
+        for code in value_bytes:
             # HOT PATH: digit '0'-'9' (ASCII 48-57). Checked first so the
             # common case takes one branch.
             if code >= 48 and code <= 57:
@@ -905,12 +871,19 @@ struct Decimal128(
 
                 if decimal_point_read:
                     scale += 1
-            # If the char is " ", "," or "_": only "_" can be right
-            elif code == 32 or code == 44 or code == 95:
-                check_mark(text, index)
+            # Underscores and whitespace are rare. Taking them out in another
+            # function keeps this loop fast for all other text.
+            elif code == 95 or code == 32 or code == 44 or 9 <= code <= 13:
+                return Self.from_string(without_marks(value))
             # If the char is "."
             elif code == 46:
                 unexpected_end_char = False
+                if exponent_notation_read:
+                    raise not_a_number(
+                        value,
+                        "Decimal point cannot appear in the exponent part.",
+                        "Decimal128.from_string()",
+                    )
                 if decimal_point_read:
                     raise not_a_number(
                         value,
@@ -978,14 +951,7 @@ struct Decimal128(
                 else:
                     exponent_notation_read = True
             else:
-                # Non-ASCII bytes (>127) are typically a stray UTF-8 lead/
-                # continuation byte; surfacing the raw byte via `chr()` is
-                # garbled and not actionable. Defer the message build to a
-                # `@no_inline` helper -- the `String.format(...)` allocation
-                # would otherwise inline into the hot scan loop body and
-                # bloat it (Lesson #4: keep `.format`-bearing raises out of
-                # `@always_inline`-eligible parents).
-                Self._raise_from_string_invalid_char(code, value)
+                raise invalid_character(code, value, "Decimal128.from_string()")
 
         if unexpected_end_char:
             raise not_a_number(

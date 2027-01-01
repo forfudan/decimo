@@ -140,6 +140,7 @@ def test_every_type_takes_the_declaration() raises:
         String(Rational("1.234,5/0,5", separator=".", decimal_point=",")),
         "2469",
     )
+    assert_equal(String(Rational(" 1 234 / 5 ", separator=" ")), "1234/5")
     assert_true(BFlt("1,234.5", separator=",") == BFlt("1234.5"))
     assert_true(
         BFlt("1,5", 100, decimal_point=",") == BFlt("1.5", 100), "precision"
@@ -156,9 +157,27 @@ def test_the_two_marks_mixed_up() raises:
     _refused("1,5", " ", ".", "neither the separator nor the decimal point")
 
 
+def test_a_point_in_the_exponent() raises:
+    for text in ["1e2.5", "1e-1.5", "9e.", "1e.5"]:
+        for which in range(6):
+            assert_true("is not a number" in _message(text, which), text)
+    with testing.assert_raises(contains="exponent"):
+        _ = Decimal128("1e2,5", decimal_point=",")
+
+
 def test_a_separator_in_a_wrong_place() raises:
     for text in [",1", "1,", "1,,0", "-,1", "1,.5", "1,_0", "1e1,0", "1,e5"]:
         _refused(text, ",", ".", "can only stand between two digits")
+
+
+def test_messages_show_the_text_as_it_was_written() raises:
+    _refused("1,234,567", "", ",", '"1,234,567" is not a number. The decimal')
+    _refused("1.234,5 EUR", ".", ",", '"1.234,5 EUR" is not a number. There is')
+    _refused("1.234,5x", ".", ",", '"1.234,5x" is not a number. Invalid')
+    _refused("x", ".", ",", '"x" is not a number')
+    _all_refuse("12 USD", "There is whitespace inside")
+    _all_refuse("- 5", "There is whitespace inside")
+    _all_refuse("1\u202f234", "U+202F")
 
 
 def test_marks_that_cannot_be_declared() raises:

@@ -205,17 +205,43 @@ def not_a_number(
 
 
 @no_inline
-def _raise_invalid_char(c: UInt8, value: StringSpan) raises BaseError -> None:
-    # `chr()` of a byte above 127 would be garbled, as it is only a part of a
-    # character. Its value says more.
-    if c > 127:
-        raise not_a_number(value, "Invalid non-ASCII byte " + hex(Int(c)) + ".")
-    raise not_a_number(value, "Invalid character: " + chr(Int(c)))
+def invalid_character(
+    c: UInt8,
+    value: StringSpan,
+    function: String = "parse_numeric_string()",
+) -> BaseError:
+    """The error for a character that no number has.
+
+    Args:
+        c: The character, or the first byte of the first one beyond ASCII.
+        value: The text.
+        function: The function that reads it.
+
+    Returns:
+        The error.
+    """
+    if c < 128:
+        return not_a_number(
+            value, "Invalid character: " + chr(Int(c)), function
+        )
+    # The number says more than the character, which can look like a space.
+    var code = 0
+    for codepoint in value.codepoints():
+        code = Int(codepoint)
+        if code > 127:
+            break
+    return not_a_number(
+        value,
+        "Invalid character: U+"
+        + hex(code, prefix="").upper().ascii_rjust(4, "0")
+        + ".",
+        function,
+    )
 
 
 @no_inline
 def check_mark(value: StringSpan, index: Int) raises BaseError -> None:
-    """Checks a space, a comma or an underscore inside a number.
+    """Checks whitespace, a comma or an underscore inside a number.
 
     Only an underscore may stand there, one at a time and between two digits.
 
@@ -237,9 +263,14 @@ def check_mark(value: StringSpan, index: Int) raises BaseError -> None:
             ),
         )
     if mark != 0x5F:
-        raise not_a_number(
-            value, 'Spaces between the digits need `separator=" "`.'
-        )
+        var end = index
+        while end < len(bytes) and bytes[end] == 0x20:
+            end += 1
+        if end > index and _is_between_digits(bytes, index, end):
+            raise not_a_number(
+                value, 'Spaces between the digits need `separator=" "`.'
+            )
+        raise not_a_number(value, "There is whitespace inside it.")
     if not _is_between_digits(bytes, index, index + 1):
         raise not_a_number(
             value, "An underscore can only stand between two digits."
@@ -265,6 +296,34 @@ def trimmed(value: StringSpan) -> StringSpan[value.origin]:
     if end - start == len(bytes):
         return value
     return value[byte=start:end]
+
+
+@no_inline
+def without_marks(value: StringSpan) raises BaseError -> String:
+    """Takes out the underscores of a number and the whitespace around it.
+
+    Args:
+        value: The text of the number.
+
+    Returns:
+        The text without underscores, whitespace and commas.
+
+    Raises:
+        ValueError: If an underscore is not between two digits, or there is a
+            comma, or whitespace inside the number.
+    """
+    var text = trimmed(value)
+    var bytes = text.as_bytes()
+    var result = String()
+    var copied = 0
+    for index in range(len(bytes)):
+        var byte = bytes[index]
+        if byte == 0x5F or byte == 0x2C or _is_whitespace(byte):
+            check_mark(text, index)
+            result += text[byte=copied:index]
+            copied = index + 1
+    result += text[byte=copied:]
+    return result^
 
 
 def plain_number(
@@ -309,9 +368,10 @@ def plain_number(
     var result = String()
     var groups_fraction = separator != "," and separator != "."
     # Where a separator may stand: not in an exponent, and not always in the
-    # fraction. A `/` starts the second number of a fraction.
+    # fraction.
     var in_fraction = False
     var in_exponent = False
+    var has_digit = False
     var copied = 0
     var index = 0
     while index < length:
@@ -339,6 +399,16 @@ def plain_number(
             copied = end
             continue
         if _starts_with(bytes, index, decimal_point):
+            if in_fraction:
+                raise not_a_number(
+                    value,
+                    String(
+                        "The decimal point '",
+                        decimal_point,
+                        "' can only appear once.",
+                    ),
+                    "plain_number()",
+                )
             result += text[byte=copied:index]
             result += "."
             index += decimal_point.byte_length()
@@ -355,11 +425,15 @@ def plain_number(
                 ),
                 "plain_number()",
             )
-        if byte == 0x65 or byte == 0x45:
+        if 0x30 <= byte <= 0x39:
+            has_digit = True
+        elif byte == 0x65 or byte == 0x45:
             in_exponent = True
-        elif byte == 0x2F:
-            in_exponent = False
-            in_fraction = False
+        elif byte == 0x20:
+            check_mark(text, index)
+        elif byte != 0x2B and byte != 0x2D and byte != 0x5F and has_digit:
+            # Without a digit it may be a name, such as `inf`.
+            raise invalid_character(byte, value, "plain_number()")
         index += 1
     result += text[byte=copied:length]
     return result^
@@ -630,7 +704,7 @@ def parse_numeric_string(
                 sign_read = True
 
         else:
-            _raise_invalid_char(c, value)
+            raise invalid_character(c, value)
 
     if last_was_separator:
         raise not_a_number(

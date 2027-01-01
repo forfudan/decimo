@@ -355,7 +355,7 @@ def main() raises:
     # === Construction ===
     var a = BigInt("12345678901234567890")  # From string
     var b = BigInt(12345)  # From integer
-    var c = BInt("1991_10,18")  # From string with separators and spaces
+    var c = BInt("1991_1018")  # From string with a separator
     print(a, b, c)
 
     # === Basic Arithmetic ===

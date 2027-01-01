@@ -283,7 +283,24 @@ struct Rational(
                 characters cannot be used.
             OverflowError: If the exponent is too large.
         """
-        self = Self.from_string(plain_number(value, separator, decimal_point))
+        var slash = value.find("/")
+        if not slash:
+            self = Self.from_string(
+                plain_number(value, separator, decimal_point)
+            )
+            return
+        # Each side on its own, as there may be spaces around the "/".
+        self = Self.from_string(
+            String(
+                plain_number(
+                    value[byte = : slash.value()], separator, decimal_point
+                ),
+                "/",
+                plain_number(
+                    value[byte = slash.value() + 1 :], separator, decimal_point
+                ),
+            )
+        )
 
     def __init__(
         out self,

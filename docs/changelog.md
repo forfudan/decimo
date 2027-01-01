@@ -75,6 +75,7 @@ This is a list of changes for the Decimo package (formerly DeciMojo).
 1. In Python, a `rounding` argument that cannot be read as text, such as `"\ud800"`, ended the process. So did `round(x, n)` of a `Decimal128` with an `n` at the limits of `Int`, in Mojo too. Both are fixed (PR #446).
 1. An integer in a TOML file that does not fit in an `Int` raises `OverflowError` with its line and column (PR #447).
 1. Every type allows tabs and line ends around a number in text, as in `Decimal("1.5\n")`. Before, only `BigComplex` and the Python package did (PR #448).
+1. `Decimal128` refuses a decimal point in the exponent. `"1e2.5"` was read as `1E+25` (PR #448).
 1. `to_string(line_width=n)` of a `BigDecimal` no longer cuts a separator in half if UTF-8 writes it with several bytes (PR #448).
 
 ### 💥 Breaking in v0.18.0

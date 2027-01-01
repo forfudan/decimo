@@ -48,8 +48,11 @@ def test_parse_decimal_form() raises:
 
 
 def test_parse_accepts_what_bigdecimal_accepts() raises:
-    """Separators and spaces are allowed on both sides of the slash."""
-    assert_equal(String(Rational("  1_000, 000 / 3 ")), "1000000/3")
+    """Underscores and spaces are allowed on both sides of the slash."""
+    assert_equal(String(Rational("  1_000_000 / 3 ")), "1000000/3")
+    assert_equal(
+        String(Rational(" 1,000,000 / 3 ", separator=",")), "1000000/3"
+    )
     assert_equal(String(Rational("+1.5")), "3/2")
 
 

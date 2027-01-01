@@ -905,7 +905,9 @@ var d = Decimal("1_000_000.50")         # Underscores between digits
 #### Separators and decimal points <!-- omit from toc -->
 
 `"1,5"` is fifteen in one country and one and a half in another, so a comma
-raises `ValueError` unless you say what it means (since v0.18.0):
+raises `ValueError` unless you say what it means.
+
+*To be in v0.18.0:* <!-- [forthcoming] --> `separator` and `decimal_point`.
 
 ```mojo
 print(Decimal("1,234.56", separator=","))                     # 1234.56
@@ -926,8 +928,10 @@ print(Decimal("1 234.5", separator=" "))                      # 1234.5
 - Whitespace around the number is ignored.
 
 The other types with a constructor from text follow the same rules, except
-`BigComplex`, which reads only the syntax of Python's `complex()`.
-`from_string(text)` has neither argument.
+`BigComplex`, which reads only the syntax of Python's `complex()`. The two
+characters have to differ, so an integer with points needs both arguments:
+`BInt("1.234", separator=".", decimal_point=",")`. `from_string(text)` has
+neither argument.
 
 #### From zero (Decimal) <!-- omit from toc -->
 
@@ -1634,8 +1638,9 @@ print(x.to_string(force_plain=True))              # Suppress auto-scientific not
 ```
 
 A comma or a point as the separator only groups the digits before the decimal
-point. The constructor reads the text again with the same `separator` and
-`decimal_point`.
+point; any other separator also groups those after it. The constructor reads
+the text again with the same `separator` and `decimal_point`, as long as the two
+differ.
 
 Default output follows CPython's `Decimal.__str__()` rules: plain notation when
 feasible, scientific notation when there would be more than 6 leading zeros

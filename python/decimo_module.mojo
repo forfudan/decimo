@@ -451,8 +451,9 @@ def decimal128_py_init(
 
 
 def _one_line(message: String) -> String:
-    """A message without line ends, which a text in it may have."""
-    return String(" ").join(message.splitlines())
+    """A message without line ends, which a text in it may have. Python would
+    stop at a zero byte."""
+    return String(" ").join(message.replace("\0", "\\x00").splitlines())
 
 
 def _decimal128_from_arguments(
