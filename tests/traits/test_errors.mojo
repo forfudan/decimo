@@ -215,6 +215,44 @@ def test_errors_of_the_standard_library() raises:
         assert_true("no/such/file" in e.message, e.message)
 
 
+def _wrapped_lookup(prices: Dict[String, String]) raises BaseError:
+    try:
+        _ = prices["coffee"]
+    except e:
+        raise ValueError("no price", previous_error=e)
+
+
+def _wrapped_open() raises BaseError:
+    try:
+        _ = open("no/such/file", "r")
+    except e:
+        raise ValueError("no file", previous_error=e)
+
+
+def _from_scalar() -> Optional[ErrorKind]:
+    try:
+        _ = Decimal128(UInt128(2) ** 100)
+    except e:
+        return e.kind
+    return None
+
+
+def test_errors_of_the_standard_library_as_a_cause() raises:
+    try:
+        _wrapped_lookup(Dict[String, String]())
+        assert_true(False, "Dict")
+    except e:
+        var known = BaseError(e)
+        assert_equal(known.message, "no price")
+        assert_true("KeyError" in known.previous_error().value())
+    try:
+        _wrapped_open()
+        assert_true(False, "open")
+    except e:
+        assert_true("no/such/file" in BaseError(e).previous_error().value())
+    assert_true(_from_scalar().value() == .overflow)
+
+
 def test_a_function_as_an_argument() raises:
     assert_equal(String(_call(lambda x: x.sqrt(), Decimal(16))), "4")
     try:

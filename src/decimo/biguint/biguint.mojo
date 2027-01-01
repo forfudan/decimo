@@ -598,7 +598,7 @@ struct BigUInt(
     @implicit
     def __init__(
         out self, value: Scalar
-    ) raises where value.dtype.is_integral():
+    ) raises BaseError where value.dtype.is_integral():
         """Initializes a BigUInt from any integral scalar.
         This includes all SIMD integral types, both unsigned (UInt8, UInt32,
         UInt64, ...) and signed (Int8, Int32, Int64, the platform-sized `Int`,

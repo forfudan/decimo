@@ -91,7 +91,7 @@ def evaluate_and_print(
             display_calc_error(BaseError(e).message, expr)
         else:
             print_error(BaseError(e).message)
-        raise e^
+        raise e
 
 
 def display_calc_error(error_msg: String, expr: String):
@@ -230,4 +230,4 @@ def evaluate_and_return(
         return value^
     except e:
         display_calc_error(BaseError(e).message, expr)
-        raise e^
+        raise e

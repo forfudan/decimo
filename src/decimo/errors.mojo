@@ -219,6 +219,15 @@ struct _Cause(Movable):
     def __init__(out self, error: BaseError):
         self.text = String(error)
 
+    @always_inline
+    @implicit
+    def __init__[K: KeyElement, //](out self, error: DictKeyError[K]):
+        self = Self(BaseError(error))
+
+    @implicit
+    def __init__(out self, error: IOError):
+        self.text = String(error)
+
 
 struct _Details(Movable):
     """What an error knows besides its kind and message."""
@@ -318,6 +327,9 @@ struct BaseError(ImplicitlyCopyable, Movable, Writable):
     @implicit
     def __init__[K: KeyElement, //](out self, error: DictKeyError[K]):
         """Converts the error of a lookup in a `Dict`.
+
+        The place is that of the conversion, as the error itself has none: the
+        lookup in a function that `raises BaseError`, or the `except` clause.
 
         Parameters:
             K: The type of the key.

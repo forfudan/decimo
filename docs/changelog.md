@@ -72,6 +72,7 @@ This is a list of changes for the Decimo package (formerly DeciMojo).
 1. In Python, `int()` and `round()` of a `Decimal128` give an `int` of any size. They raised above 64 bits (PR #445).
 1. `Decimal128` zero to a negative whole power raises `ZeroDivisionError`, as for other negative exponents. It raised `ValueError` (PR #445).
 1. In Python, a `rounding` argument that cannot be read as text, such as `"\ud800"`, ended the process. So did `round(x, n)` of a `Decimal128` with an `n` at the limits of `Int`, in Mojo too. Both are fixed (PR #446).
+1. An integer in a TOML file that does not fit in an `Int` raises `OverflowError` with its line and column (PR #447).
 
 ### 💥 Breaking in v0.18.0
 
@@ -82,7 +83,7 @@ This is a list of changes for the Decimo package (formerly DeciMojo).
 1. `ConversionError` is deprecated, and Decimo no longer raises it. Text that is not a number raises `ValueError`, and a value that does not fit raises `OverflowError`. `DecimoError` and the parameter of `BaseError` are gone. The text of an error of `evaluate()` starts with a traceback now; its `message` is the line for the user (PR #446).
 1. Some errors have another kind. `cot()` and `csc()` of zero raise `ZeroDivisionError`, and `Int(x)` of a `BigDecimal` out of range, `to_ieee754_decimal128()` with an exponent out of range and `power()` of an integer with an exponent of 10^9 or more raise `OverflowError`. So does a `factorial()`, `fibonacci()` or the like that is too large to compute, and `Decimal128.round()` when the result does not fit. All raised `ValueError` (PR #446).
 1. In Python, a method of `Decimal` or `Decimal128` raises `TypeError` for an operand of the wrong type. Most raised a plain `Exception`. `Decimal128(0).cot()` and `csc()` raise `ZeroDivisionError` (PR #446).
-1. Public functions declare `raises BaseError`, so `except e:` gives an error with its kind. A function of Decimo no longer fits where a function with a plain `raises` is asked for. Write `lambda x: x.sqrt()` there. A function that calls Decimo may keep its plain `raises` (PR #447).
+1. Public functions declare `raises BaseError`, so `except e:` gives an error with its kind. A function of Decimo no longer fits where a function with a plain `raises` is asked for. Write `lambda x: x.sqrt()` there. A function that calls Decimo may keep its plain `raises`. In a generic function over `Numeric`, write `except e:` and `BaseError(e).kind`, as `except BaseError as e:` does not compile there. `Int(x)` and `Float64(x)` keep their plain `raises`, as Mojo asks for it (PR #447).
 
 ## 20261218 (v0.17.0)
 

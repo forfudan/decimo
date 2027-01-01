@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Fails if a function of the library declares a plain `raises`.
+"""Fails if a function of the library raises anything but a `BaseError`.
 
 A plain `raises` turns a `BaseError` into an `Error`, which is only text, so a
 caller loses its kind. The compiler does not warn about it. The signature has to
@@ -18,7 +18,10 @@ from pathlib import Path
 LIBRARY = Path("src/decimo")
 MOJO_SUFFIXES = (".mojo", ".\U0001f525")
 NAME = re.compile(r"\s*def (\w+)")
-PLAIN = re.compile(r"\braises\b(?= *(->|:|,|\)|$))")
+# After `raises`: the error of the library, that of a generic type, or the one
+# that ends an iteration.
+WIDE = re.compile(r"\braises\b(?! +(BaseError|[\w.]+\.Failure|StopIteration|Never)\b)")
+STRING = re.compile(r'"[^"]*"|\'[^\']*\'')
 RETURNS_ERROR = re.compile(r"-> Error\b")
 EXEMPT = ("__int__", "__float__")
 
@@ -28,16 +31,16 @@ def failures(path: Path):
     in_docstring, name = False, ""
     for number, line in enumerate(path.read_text().splitlines(), 1):
         is_code = not in_docstring and not line.lstrip().startswith(("#", '"""'))
-        if line.count('"""') % 2:
+        if line.replace('\'"""\'', "").count('"""') % 2:
             in_docstring = not in_docstring
         if not is_code:
             continue
-        code = line.split("  # ")[0]
+        code = STRING.sub("", line).split("#")[0]
         found = NAME.match(code)
         if found:
             name = found[1]
-        if PLAIN.search(code) and name not in EXEMPT:
-            yield number, f"`{name}` declares a plain `raises`"
+        if WIDE.search(code) and name not in EXEMPT:
+            yield number, f"`{name}` does not declare `raises BaseError`"
         if RETURNS_ERROR.search(code):
             yield number, f"`{name}` returns an `Error`, not a `BaseError`"
 

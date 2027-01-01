@@ -306,7 +306,9 @@ struct Decimal128(
     @always_inline
     def __init__[
         dtype: DType, //
-    ](out self, value: Scalar[dtype]) raises where dtype.is_integral():
+    ](
+        out self, value: Scalar[dtype]
+    ) raises BaseError where dtype.is_integral():
         """Initializes a Decimal128 from an integral scalar, such as `Int64`
         or `UInt8`. See `from_integral_scalar()` for more information.
 

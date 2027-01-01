@@ -3297,7 +3297,7 @@ and the message says where in the expression it went wrong:
 try:
     _ = eval("1 / 0")
 except e:
-    print(BaseError(e).message)     # Error at position 2: division by zero
+    print(e.message)      # Error at position 2: division by zero
 ```
 
 #### The individual stages <!-- omit from toc -->
@@ -3354,9 +3354,9 @@ with colours. For a log file or a user, print `e.message`.
 `ValueError` there as the name of a new variable, so the clause catches every
 error. Always write `except BaseError as e:`.
 
-The clause also catches errors that do not come from Decimo. A key that is not in
-a `Dict` has the kind `.key`, and every other error, such as that of `open()`, the
-kind `.other`:
+The clause also catches other errors. The error of a `Dict` without the key has
+the kind `.key`. That of `open()`, and any plain `Error`, such as that of
+`Int("x")`, has the kind `.other`:
 
 ```mojo
 var prices: Dict[String, String] = {"tea": "2.50"}
@@ -3365,6 +3365,13 @@ try:
 except BaseError as e:
     print(e.message)        # The key is not in the Dict.
 ```
+
+If something in the `try` raises another type, such as an error of your own, the
+compiler says `unhandled error types in try body`. Add a clause for that type, or
+a last `except as e:`.
+
+`Int(x)` and `Float64(x)` are an exception: Mojo does not let them say what they
+raise. With `except BaseError as e:` they behave like the rest.
 
 You can raise the same errors in your own code. Declare the function with
 `raises BaseError`, as every function of Decimo is. With a plain `raises` the
@@ -3504,7 +3511,16 @@ not exported) can parse, but it is not `Copyable`, so it can never be
 `Fallible` says what the operations of a type raise, as `T.Failure`. It is
 `BaseError` for the types of Decimo and `Error` for a type that does not set it.
 A generic function can declare `raises T.Failure` to pass the error on with its
-kind.
+kind. In a generic function the type of the error is not known, so a clause
+`except BaseError as e:` does not compile. Write `except e:` and `BaseError(e).kind`.
+
+If the operations of your own type raise a `BaseError`, the type has to say so:
+
+```mojo
+struct Money(Numeric):
+    comptime Failure = BaseError
+    # ... the methods, with `raises BaseError`
+```
 
 `Rootable` requires `sqrt()`, which is what a Cholesky or QR factorization
 needs beyond arithmetic. Use `T: Numeric & Rootable` to get both. It is

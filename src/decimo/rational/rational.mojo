@@ -580,7 +580,7 @@ struct Rational(
             The nearest Float64 to this value.
 
         Raises:
-            BaseError: If the underlying arithmetic fails.
+            Error: If the underlying arithmetic fails.
         """
         return self.to_float()
 

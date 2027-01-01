@@ -31,7 +31,8 @@ Supports:
 
 from std.collections import Dict
 
-from decimo.errors import BaseError, ValueError
+from decimo.errors import BaseError, OverflowError, ValueError
+from decimo.str import shortened
 
 from .tokenizer import Token, Tokenizer, TokenType
 
@@ -666,8 +667,9 @@ struct TOMLParser:
 
     # ---- value parsing ---------------------------------------------------
 
-    def _parse_integer(self, val_str: String) raises BaseError -> TOMLValue:
-        """Parse an integer string, handling hex/octal/binary prefixes."""
+    def _parse_integer(self, token: Token) raises BaseError -> TOMLValue:
+        """Parse an integer token, handling hex/octal/binary prefixes."""
+        ref val_str = token.value
         if val_str.byte_length() > 2:
             var prefix = String(val_str[byte=:2])
             if prefix == "0x" or prefix == "0X":
@@ -699,7 +701,20 @@ struct TOMLParser:
                         ord(String(bin_str[byte=i])) - ord("0")
                     )
                 return TOMLValue(result)
-        return TOMLValue(atol(val_str))
+        try:
+            return TOMLValue(atol(val_str))
+        except:
+            raise OverflowError(
+                message=String(
+                    "The integer ",
+                    shortened(val_str),
+                    " does not fit in an Int at line ",
+                    token.line,
+                    ", column ",
+                    token.column,
+                ),
+                function="parse()",
+            )
 
     def _parse_float(self, val_str: String) raises BaseError -> TOMLValue:
         """Parse a float string, handling inf/nan."""
@@ -720,7 +735,7 @@ struct TOMLParser:
             return TOMLValue(token.value)
 
         elif token.type == TokenType.integer:
-            return self._parse_integer(token.value)
+            return self._parse_integer(token)
 
         elif token.type == TokenType.float:
             return self._parse_float(token.value)

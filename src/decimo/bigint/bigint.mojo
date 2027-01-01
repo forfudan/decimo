@@ -856,7 +856,7 @@ struct BigInt(
             The value as a Float64.
 
         Raises:
-            BaseError: Propagated from Float64 conversion.
+            Error: Propagated from Float64 conversion.
         """
         return Float64(self.to_string())
 
