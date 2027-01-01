@@ -22,7 +22,7 @@ The same library is packaged for Python as a near drop-in for the standard libra
 | `BigFloat`   | `BFlt`            | Arbitrary-precision binary float type, equivalent to MPFR's `mpfr_t`                    | Base-2^64        |
 | `Rational`   | `Frac`            | Exact rational number type, equivalent to Python's `fractions.Fraction`                 | Two `BigInt`     |
 | `Decimal128` | `Dec128`          | 128-bit fixed-precision decimal type, equivalent to C#/.NET's `System.Decimal`          | 32-bit words     |
-| `FixedPointDecimal` | —          | Decimal with the number of decimal places in its type, like SQL's `DECIMAL(p, s)` and the decimals of Apache Arrow | One `Int128`     |
+| `FixedPointDecimal` | `FixedDec` | Decimal with the number of decimal places in its type, like SQL's `DECIMAL(p, s)` and the decimals of Apache Arrow | One `Int128`     |
 | `BigComplex` | `BComplex`        | Arbitrary-precision complex type with `BigDecimal` parts, like Python's `complex`       | Two `BigDecimal` |
 
 <!--
@@ -56,7 +56,7 @@ The core types are[^auxiliary]:
 - An arbitrary-precision signed integer type `BigInt`[^bigint] (alias `BInt`), which is a Mojo-native equivalent of Python's `int`.
 - An arbitrary-precision decimal implementation (`BigDecimal`) (alias `Decimal`) allowing for calculations with unlimited digits and decimal places[^arbitrary], which is a Mojo-native equivalent of Python's `decimal.Decimal`.
 - A 128-bit fixed-size decimal implementation (`Decimal128`) (alias `Dec128`) supporting up to 29 significant digits with a maximum of 28 decimal places[^fixed], which is a Mojo-native equivalent of C#'s `System.Decimal` or Rust's `rust_decimal`.
-- A fixed-point decimal implementation (`FixedPointDecimal[precision, scale]`), whose number of decimal places belongs to the type, for money, tables and data exchange. It holds up to 38 digits and has the layout of Apache Arrow's `decimal128`.
+- A fixed-point decimal implementation (`FixedPointDecimal[precision, scale]`, alias `FixedDec`), whose number of decimal places belongs to the type, for money, tables and data exchange. It holds up to 38 digits and has the layout of Apache Arrow's `decimal128`.
 - An arbitrary-precision binary floating-point implementation (`BigFloat`) (alias `BFlt`), correctly rounded in all seven rounding modes, which is a Mojo-native equivalent of MPFR's `mpfr_t`[^mpf].
 - An exact rational implementation (`Rational`) (alias `Frac`), a pair of `BigInt` kept in lowest terms, which is a Mojo-native equivalent of Python's `fractions.Fraction`.
 - An arbitrary-precision complex implementation (`BigComplex`) (alias `BComplex`), whose real and imaginary parts are `BigDecimal`s, reading and writing text in the form of Python's `complex`.
@@ -253,7 +253,7 @@ This will import the following types or aliases into your namespace:
 - `BigFloat` (and its alias `BFlt`): An arbitrary-precision binary
   floating-point type, equivalent to MPFR's `mpfr_t`.
 - `Decimal128` (and its alias `Dec128`): A 128-bit fixed-precision decimal type.
-- `FixedPointDecimal`: A decimal type with a fixed number of decimal places,
+- `FixedPointDecimal` (and its alias `FixedDec`): A decimal type with a fixed number of decimal places,
   like `DECIMAL(12, 2)` in SQL.
 - `RoundingMode`: An enumeration for rounding modes.
 - `ROUND_DOWN`, `ROUND_UP`, `ROUND_CEILING`, `ROUND_FLOOR`, `ROUND_HALF_UP`,
@@ -596,8 +596,8 @@ refuses to add them.
 ```mojo
 from decimo.prelude import *
 
-comptime Price = FixedPointDecimal[12, 2]  # 12 digits in all, 2 after the point
-comptime Rate = FixedPointDecimal[5, 4]
+comptime Price = FixedDec[12, 2]  # 12 digits in all, 2 after the point
+comptime Rate = FixedDec[5, 4]
 
 
 def main() raises:
@@ -766,7 +766,7 @@ decimo/
 │   │   ├── mpf/             #   The same in MPFR, outside the public API
 │   │   ├── rational/             #   Exact rational number (Rational)
 │   │   ├── decimal128/           #   128-bit fixed-precision decimal (Dec128)
-│   │   ├── fixedpoint/           #   Fixed-point decimal (FixedPointDecimal)
+│   │   ├── fixedpoint/           #   Fixed-point decimal (FixedDec)
 │   │   ├── expression/           #   Expression engine behind `decimo.eval()`
 │   │   │   ├── tokenizer.mojo    #     Lexer: expression → tokens
 │   │   │   ├── parser.mojo       #     Shunting-yard: infix → RPN

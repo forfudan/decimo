@@ -21,4 +21,4 @@ Modules:
 - arithmetics: The digit work behind it, on unsigned magnitudes.
 """
 
-from decimo.fixedpoint.fixed_point_decimal import FixedPointDecimal
+from decimo.fixedpoint.fixed_point_decimal import FixedDec, FixedPointDecimal

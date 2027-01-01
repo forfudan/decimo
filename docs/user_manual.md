@@ -36,7 +36,7 @@ def main() raises:
 | `Rational`   | `Frac`               | Exact fractions, like Python's `fractions.Fraction`                       | [Part IV](#part-iv--rational-frac)   |
 | `BigComplex` | `BComplex`           | Complex numbers with `Decimal` parts, like Python's `complex`             | [Part V](#part-v--bigcomplex-bcomplex) |
 | `Decimal128` | `Dec128`             | A fixed 128-bit decimal: up to 29 digits, 0 to 28 of them after the point | [Part VI](#part-vi--decimal128-dec128) |
-| `FixedPointDecimal` | —             | Decimals with a fixed number of places, like SQL `DECIMAL(12, 2)`: money, tables | [Part VII](#part-vii--fixedpointdecimal) |
+| `FixedPointDecimal` | `FixedDec`    | Decimals with a fixed number of places, like SQL `DECIMAL(12, 2)`: money, tables | [Part VII](#part-vii--fixedpointdecimal) |
 | `BigUInt`    | `BUInt`              | Non-negative integers in base 10^18; it holds the digits of a `Decimal`   | —                                    |
 
 Every type except `Rational`, `BigComplex` and `BigUInt` comes with the prelude. All examples
@@ -3202,8 +3202,12 @@ def main() raises:
 decimal point. So its largest value is `9999999999.99`, with 10 digits before the
 point. Give the type a short name with `comptime`, as above.
 
+`FixedDec` is a shorter name of the same type: `FixedDec[12, 2]` and
+`FixedPointDecimal[12, 2]` can be mixed freely. Error messages show the full name.
+
 | Property           | Value                                                    |
 | ------------------ | -------------------------------------------------------- |
+| Alias              | `FixedDec`                                               |
 | `precision`        | 1 to 38, all digits together                             |
 | `scale`            | 0 to `precision`, the digits after the point             |
 | Result too large   | Raises `OverflowError`                                   |
@@ -3956,7 +3960,7 @@ def main() raises:
 # Recommended: import everything commonly needed
 from decimo.prelude import *
 # Brings in: BigInt, BInt, Decimal, BigDecimal, BDec, Decimal128, Dec128,
-#   FixedPointDecimal, BigFloat, BFlt, BaseError, RoundingMode, ROUND_DOWN, ROUND_HALF_UP,
+#   FixedPointDecimal, FixedDec, BigFloat, BFlt, BaseError, RoundingMode, ROUND_DOWN, ROUND_HALF_UP,
 #   ROUND_HALF_DOWN, ROUND_HALF_EVEN, ROUND_UP, ROUND_CEILING, ROUND_FLOOR
 
 # Or import specific types

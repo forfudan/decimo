@@ -8,7 +8,7 @@ Tests how a FixedPointDecimal is made, read and written:
 
 from std import testing
 
-from decimo import BigDecimal, Dec128, FixedPointDecimal
+from decimo import BigDecimal, Dec128, FixedDec, FixedPointDecimal
 
 comptime Price = FixedPointDecimal[12, 2]
 comptime Rate = FixedPointDecimal[5, 4]
@@ -292,6 +292,56 @@ def test_text_with_as_many_digits_as_fit() raises:
     )
     with testing.assert_raises(contains="does not fit"):
         _ = FixedPointDecimal[38, 0].from_string("9" * 39)
+
+
+def tenfold[p: Int, s: Int](x: FixedDec[p, s]) raises -> FixedDec[p, s]:
+    """Takes any of the types by the short name."""
+    return x * 10
+
+
+def test_short_name() raises:
+    """`FixedDec` is the same type as `FixedPointDecimal`."""
+    var short: FixedDec[12, 2] = 1.25
+    var full: FixedPointDecimal[12, 2] = short
+    testing.assert_equal(String(short + full), "2.50")
+    testing.assert_equal(String(tenfold(full)), "12.50")
+
+
+def read_or_error(text: String) -> String:
+    """What the text gives, without the text that an error repeats."""
+    try:
+        return String(Price.from_string(text))
+    except e:
+        return "ValueError" if "ValueError" in String(e) else "OverflowError"
+
+
+def test_plain_text_reads_like_all_other_text() raises:
+    """Plain text has a reader of its own; an exponent of 0 avoids it."""
+    for text in [
+        "0",
+        "-0",
+        "5",
+        "+5",
+        "5.",
+        ".5",
+        "-.5",
+        "007.50",
+        "1.005",
+        "0.000",
+        "9999999999.99",
+        "10000000000",
+        "-10000000000.00",
+        "1234567890123.4",
+    ]:
+        testing.assert_equal(
+            read_or_error(String(text)),
+            read_or_error(String(text) + "e0"),
+            text,
+        )
+    # These are not numbers, with an exponent or without.
+    for text in ["", ".", "-", "+.", "1.2.3", "--1", "1-"]:
+        testing.assert_equal(read_or_error(String(text)), "ValueError", text)
+        testing.assert_equal(read_or_error(String(text) + "e0"), "ValueError")
 
 
 def main() raises:

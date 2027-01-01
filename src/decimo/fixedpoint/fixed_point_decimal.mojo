@@ -68,6 +68,10 @@ def _checked_int(value: IntLiteral) -> Int:
     return Int(value)
 
 
+comptime FixedDec = FixedPointDecimal
+"""A decimal with its precision and scale in the type, as `FixedDec[12, 2]`."""
+
+
 struct FixedPointDecimal[precision: Int, scale: Int](
     Absable,
     Boolable,
