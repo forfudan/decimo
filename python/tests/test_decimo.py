@@ -1566,9 +1566,19 @@ for _call, _kind in (
     (lambda: D128(0) ** -3, ZeroDivisionError),
     (lambda: D128(0).ln(), ValueError),
     (lambda: D128(-1).sqrt(), ValueError),
-    (lambda: D128(0).cot(), ValueError),
+    (lambda: D128(0).cot(), ZeroDivisionError),
     (lambda: D128(2).root(0), ValueError),
     (lambda: D128(2).log(1), ValueError),
+    (lambda: D128(5).max(object()), TypeError),
+    (lambda: D128(5) // None, TypeError),
+    (lambda: D128(5).root(None), TypeError),
+    (lambda: decimo.Decimal(1).compare("2"), TypeError),
+    (lambda: decimo.Decimal(1).quantize(object()), TypeError),
+    (lambda: decimo.Decimal(1).quantize(1, rounding="foo"), TypeError),
+    (lambda: decimo.Decimal(1).sqrt(rounding="foo"), TypeError),
+    (lambda: decimo.Decimal(1).fma(1.5, 2), TypeError),
+    (lambda: decimo.Decimal(1).copy_sign(1.0), TypeError),
+    (lambda: decimo.Decimal(1).scaleb(object()), TypeError),
     (lambda: D128(1) / 0, ZeroDivisionError),
 ):
     try:
@@ -1601,6 +1611,67 @@ except ValueError:
     pass
 else:
     raise AssertionError("the text is not a number")
+
+
+class _NoBool:
+    def __eq__(self, other):
+        return self
+
+    def __bool__(self):
+        raise RuntimeError("no bool")
+
+
+class _NoText:
+    def __str__(self):
+        raise RuntimeError("no text")
+
+
+_one_128 = D128(1)
+for _call, _expected in (
+    (lambda: _one.hypot("2"), TypeError),
+    (lambda: _one.arctan2(None), TypeError),
+    (lambda: _one.beta(other=1.5), TypeError),
+    (lambda: _one.next_toward("x"), TypeError),
+    (lambda: _one.compare_total("x"), TypeError),
+    (lambda: _one.shift(None), TypeError),
+    (lambda: _one.rotate(None), TypeError),
+    (lambda: _one.logical_and(None), TypeError),
+    (lambda: _one.logical_or(None), TypeError),
+    (lambda: _one.logical_xor(None), TypeError),
+    (lambda: round(_one, "x"), TypeError),
+    (lambda: round(_one_128, "x"), TypeError),
+    (lambda: _one_128.quantize(None), TypeError),
+    (lambda: round(_one, 10**30), ValueError),
+    (lambda: round(_one_128, 2**63 - 1), OverflowError),
+    (lambda: _one.shift(10**30), ValueError),
+    (lambda: _one.scaleb(10**30), ValueError),
+    (lambda: D128(2).root(10**30), ValueError),
+    (lambda: _one_128.max("3 \n"), ValueError),
+    (lambda: _one_128.compare(None), TypeError),
+    (lambda: _one_128.copy_sign(object()), TypeError),
+    (lambda: D128("a\nb"), ValueError),
+    # These ended the process.
+    (lambda: _one.sqrt(rounding=_NoBool()), TypeError),
+    (lambda: _one.sqrt(rounding="\ud800"), (TypeError, NotImplementedError)),
+    (lambda: _one.quantize(_one, rounding=_NoText()), TypeError),
+    (lambda: _one.quantize(_one, rounding="a\nb"), TypeError),
+):
+    try:
+        _call()
+    except Exception as _error:
+        assert isinstance(_error, _expected), repr(_error)
+        assert str(_error).isprintable(), repr(_error)
+    else:
+        raise AssertionError(_expected)
+assert round(D128("1.5"), -(2**63)) == 0
+
+
+class _SilentFloat(float):
+    def __str__(self):
+        raise RuntimeError("no text")
+
+
+assert decimo.Decimal(_SilentFloat(1.5)) == decimo.Decimal("1.5")
 print("[PASS] errors are one line and of the right kind")
 
 # An int of any size comes out of a Decimal128.

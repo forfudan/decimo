@@ -54,7 +54,7 @@ from decimo.bigdecimal.trigonometric import (
     _cosine_in_binary,
     _sine_in_binary,
 )
-from decimo.errors import ValueError
+from decimo.errors import BaseError, RuntimeError, ValueError
 from decimo.rounding_mode import RoundingMode
 
 
@@ -118,7 +118,7 @@ def _check_precision(precision: Int, function: String) raises:
         )
 
 
-def _undecided(function: String) -> Error:
+def _undecided(function: String) -> BaseError:
     """Returns the error for a part whose rounding was not decided.
 
     Args:
@@ -127,7 +127,7 @@ def _undecided(function: String) -> Error:
     Returns:
         The error.
     """
-    return Error(
+    return RuntimeError(
         function
         + ": the rounding of a part could not be decided; it is too close to"
         " a rounding boundary"

@@ -38,13 +38,10 @@ import decimo.decimal128.rounding as decimal128_rounding
 import decimo.decimal128.trigonometric as decimal128_trigonometric
 import decimo.decimal128.utility as decimal128_utility
 from decimo.decimal128.wide import Wide
-from decimo.errors import (
-    ConversionError,
-    OverflowError,
-    ValueError,
-)
+from decimo.errors import OverflowError, ValueError
 import decimo.ieee754 as ieee754
 from decimo.rounding_mode import RoundingMode
+from decimo.str import not_a_number, shortened
 from decimo.traits import Numeric, Parsable, Rootable
 
 comptime Dec128 = Decimal128
@@ -287,17 +284,10 @@ struct Decimal128(
             sign: `True` if the number is negative, `False` otherwise.
 
         Raises:
-            ConversionError: If the initialization fails.
+            ValueError: If the initialization fails.
         """
 
-        try:
-            self = Decimal128.from_components(low, mid, high, scale, sign)
-        except e:
-            raise ConversionError(
-                message="Cannot initialize with five components.",
-                function="Decimal128.__init__()",
-                previous_error=e^,
-            )
+        self = Decimal128.from_components(low, mid, high, scale, sign)
 
     @always_inline
     @implicit
@@ -410,16 +400,9 @@ struct Decimal128(
             scale: The number of decimal places (0-28).
 
         Raises:
-            ConversionError: If the value cannot be represented.
+            ValueError: If the value cannot be represented.
         """
-        try:
-            self = Decimal128.from_int(value, scale)
-        except e:
-            raise ConversionError(
-                message="Cannot initialize Decimal128 from Int.",
-                function="Decimal128.__init__()",
-                previous_error=e^,
-            )
+        self = Decimal128.from_int(value, scale)
 
     @always_inline
     def __init__(out self, value: String) raises:
@@ -430,16 +413,10 @@ struct Decimal128(
             value: The string representation of the decimal number.
 
         Raises:
-            ConversionError: If the string cannot be parsed.
+            ValueError: If the string cannot be parsed.
+            OverflowError: If the value is too large.
         """
-        try:
-            self = Decimal128.from_string(value)
-        except e:
-            raise ConversionError(
-                message="Cannot initialize Decimal128 from String.",
-                function="Decimal128.__init__()",
-                previous_error=e^,
-            )
+        self = Decimal128.from_string(value)
 
     def __init__(out self, value: Float64) raises:
         """Initializes a Decimal128 from a floating-point value.
@@ -449,17 +426,11 @@ struct Decimal128(
             value: The floating-point value to convert.
 
         Raises:
-            ConversionError: If the float cannot be converted.
+            ValueError: If the value is infinite or NaN.
+            OverflowError: If the value is too large.
         """
 
-        try:
-            self = Decimal128.from_float_scalar(value)
-        except e:
-            raise ConversionError(
-                message="Cannot initialize Decimal128 from Float64.",
-                function="Decimal128.__init__()",
-                previous_error=e^,
-            )
+        self = Decimal128.from_float_scalar(value)
 
     # ===------------------------------------------------------------------=== #
     # Constructing methods that are not dunders
@@ -678,7 +649,7 @@ struct Decimal128(
     @staticmethod
     @no_inline
     def _raise_from_uint128_value_too_large(value: UInt128) raises -> None:
-        raise ValueError(
+        raise OverflowError(
             message=String("Value must fit in 96 bits, but got {}").format(
                 value
             ),
@@ -708,13 +679,20 @@ struct Decimal128(
         if code > 127:
             raise ValueError(
                 message=String(
-                    "Invalid non-ASCII byte {} in decimal128 string: {}"
-                ).format(hex(Int(code)), value),
+                    '"',
+                    shortened(value),
+                    '" is not a number. Invalid non-ASCII byte ',
+                    hex(Int(code)),
+                    ".",
+                ),
                 function="Decimal128.from_string()",
             )
         raise ValueError(
-            message=String("Invalid character in decimal128 string: {}").format(
-                chr(Int(code))
+            message=String(
+                '"',
+                shortened(value),
+                '" is not a number. Invalid character: ',
+                chr(Int(code)),
             ),
             function="Decimal128.from_string()",
         )
@@ -735,7 +713,7 @@ struct Decimal128(
             The Decimal128 representation of the UInt128 value.
 
         Raises:
-            ValueError: If the value does not fit in 96 bits.
+            OverflowError: If the value does not fit in 96 bits.
             ValueError: If the scale exceeds 28.
         """
 
@@ -785,9 +763,8 @@ struct Decimal128(
         var value_bytes_len = len(value_bytes)
 
         if value_bytes_len == 0:
-            raise ValueError(
-                message="Empty string.",
-                function="Decimal128.from_string()",
+            raise not_a_number(
+                value, "Empty string.", "Decimal128.from_string()"
             )
 
         # Non-ASCII bytes are rejected by the catch-all `else` branch of the
@@ -831,8 +808,10 @@ struct Decimal128(
                         if not exponent_sign:
                             raise OverflowError(
                                 message=String(
-                                    "Exponent part is too large: {}"
-                                ).format(raw_exponent),
+                                    '"',
+                                    shortened(value),
+                                    '" is too large for a Decimal128.',
+                                ),
                                 function="Decimal128.from_string()",
                             )
                         # Negative exponent past the cap → safely ignored.
@@ -874,9 +853,10 @@ struct Decimal128(
             elif code == 46:
                 unexpected_end_char = False
                 if decimal_point_read:
-                    raise ValueError(
-                        message="Decimal point can only appear once.",
-                        function="Decimal128.from_string()",
+                    raise not_a_number(
+                        value,
+                        "Decimal point can only appear once.",
+                        "Decimal128.from_string()",
                     )
                 else:
                     decimal_point_read = True
@@ -885,19 +865,19 @@ struct Decimal128(
             elif code == 45:
                 unexpected_end_char = True
                 if exponent_sign_read:
-                    raise ValueError(
-                        message="Minus sign cannot appear twice in exponent.",
-                        function="Decimal128.from_string()",
+                    raise not_a_number(
+                        value,
+                        "Minus sign cannot appear twice in exponent.",
+                        "Decimal128.from_string()",
                     )
                 elif exponent_notation_read:
                     exponent_sign = True
                     exponent_sign_read = True
                 elif mantissa_sign_read:
-                    raise ValueError(
-                        message=(
-                            "Minus sign can only appear once at the beginning."
-                        ),
-                        function="Decimal128.from_string()",
+                    raise not_a_number(
+                        value,
+                        "Minus sign can only appear once at the beginning.",
+                        "Decimal128.from_string()",
                     )
                 else:
                     mantissa_sign = True
@@ -906,18 +886,18 @@ struct Decimal128(
             elif code == 43:
                 unexpected_end_char = True
                 if exponent_sign_read:
-                    raise ValueError(
-                        message="Plus sign cannot appear twice in exponent.",
-                        function="Decimal128.from_string()",
+                    raise not_a_number(
+                        value,
+                        "Plus sign cannot appear twice in exponent.",
+                        "Decimal128.from_string()",
                     )
                 elif exponent_notation_read:
                     exponent_sign_read = True
                 elif mantissa_sign_read:
-                    raise ValueError(
-                        message=(
-                            "Plus sign can only appear once at the beginning."
-                        ),
-                        function="Decimal128.from_string()",
+                    raise not_a_number(
+                        value,
+                        "Plus sign can only appear once at the beginning.",
+                        "Decimal128.from_string()",
                     )
                 else:
                     mantissa_sign_read = True
@@ -925,14 +905,16 @@ struct Decimal128(
             elif code == 101 or code == 69:
                 unexpected_end_char = True
                 if exponent_notation_read:
-                    raise ValueError(
-                        message="Exponential notation can only appear once.",
-                        function="Decimal128.from_string()",
+                    raise not_a_number(
+                        value,
+                        "Exponential notation can only appear once.",
+                        "Decimal128.from_string()",
                     )
                 if not mantissa_start:
-                    raise ValueError(
-                        message="Exponential notation must follow a number.",
-                        function="Decimal128.from_string()",
+                    raise not_a_number(
+                        value,
+                        "Exponential notation must follow a number.",
+                        "Decimal128.from_string()",
                     )
                 else:
                     exponent_notation_read = True
@@ -947,9 +929,10 @@ struct Decimal128(
                 Self._raise_from_string_invalid_char(code, value)
 
         if unexpected_end_char:
-            raise ValueError(
-                message="Unexpected end character in decimal128 string.",
-                function="Decimal128.from_string()",
+            raise not_a_number(
+                value,
+                "Unexpected end character in decimal128 string.",
+                "Decimal128.from_string()",
             )
 
         # A string of separators, signs and a decimal point parses without an
@@ -960,9 +943,10 @@ struct Decimal128(
         # caller cannot tell it from a real zero. `BigDecimal` and CPython's
         # `decimal.Decimal` both refuse all three, and so does this now.
         if not mantissa_start:
-            raise ValueError(
-                message="No digits found in the string of the number.",
-                function="Decimal128.from_string()",
+            raise not_a_number(
+                value,
+                "No digits found in the string of the number.",
+                "Decimal128.from_string()",
             )
 
         # A skipped integral digit multiplies the value by ten, like one more
@@ -1331,7 +1315,7 @@ struct Decimal128(
             The `Int` representation.
 
         Raises:
-            ConversionError: If the conversion fails.
+            OverflowError: If the value is out of the range of `Int`.
         """
         return self.to_int()
 
@@ -1520,16 +1504,9 @@ struct Decimal128(
             The signed integral part of the Decimal128.
 
         Raises:
-            ConversionError: If the conversion fails.
+            OverflowError: If the value is out of the range of `Int`.
         """
-        try:
-            return Int(self.to_int64())
-        except e:
-            raise ConversionError(
-                message="Cannot convert Decimal128 to Int.",
-                function="Decimal128.to_int()",
-                previous_error=e^,
-            )
+        return Int(self.to_int64())
 
     def to_int64(self) raises -> Int64:
         """Returns the integral part of the Decimal128 as Int64.
@@ -1993,6 +1970,7 @@ struct Decimal128(
 
         Raises:
             ValueError: If the base is negative with a non-integer exponent.
+            ZeroDivisionError: If the base is zero and the exponent is negative.
             OverflowError: If the result overflows Decimal128 capacity.
         """
         return decimal128_exponential.power(self, exponent)
@@ -2008,7 +1986,7 @@ struct Decimal128(
             The value raised to the given power.
 
         Raises:
-            ValueError: If the base is zero and the exponent is negative.
+            ZeroDivisionError: If the base is zero and the exponent is negative.
             OverflowError: If the result overflows Decimal128 capacity.
         """
         return decimal128_exponential.power(self, exponent)
@@ -2555,7 +2533,7 @@ struct Decimal128(
             The value raised to the given power.
 
         Raises:
-            ValueError: If the base is zero and the exponent is negative.
+            ZeroDivisionError: If the base is zero and the exponent is negative.
             OverflowError: If the result overflows Decimal128 capacity.
         """
         return decimal128_exponential.power(self, Self(exponent))

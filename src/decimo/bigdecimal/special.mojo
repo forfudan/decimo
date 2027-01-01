@@ -46,7 +46,7 @@ import decimo.bigfloat.erf as bigfloat_erf
 import decimo.bigfloat.gamma as bigfloat_gamma
 import decimo.bigfloat.zeta as bigfloat_zeta
 from decimo.bigint.bigint import BigInt
-from decimo.errors import OverflowError, ValueError
+from decimo.errors import OverflowError, RuntimeError, ValueError
 from decimo.rounding_mode import RoundingMode
 
 # Extra significant digits carried during a rounded factorial, on top of the
@@ -80,8 +80,8 @@ def factorial(x: BigDecimal, precision: Int = 0) raises -> BigDecimal:
         Exact when `precision == 0`.
 
     Raises:
-        ValueError: If `x` is not an integer, is negative, or is larger than
-            `FACTORIAL_MAX_INPUT` (10^6).
+        ValueError: If `x` is not an integer or is negative.
+        OverflowError: If `x` is larger than `FACTORIAL_MAX_INPUT` (10^6).
 
     Notes:
 
@@ -99,7 +99,7 @@ def factorial(x: BigDecimal, precision: Int = 0) raises -> BigDecimal:
             function="factorial()",
         )
     if x > BigDecimal(FACTORIAL_MAX_INPUT):
-        raise ValueError(
+        raise OverflowError(
             message=(
                 "Factorial argument is too large to compute (must be <= 10^6)."
             ),
@@ -172,8 +172,8 @@ def permutation(x: BigDecimal, k: Int, precision: Int = 0) raises -> BigDecimal:
         `P(n, 0) == 1`.
 
     Raises:
-        ValueError: If `x` is not an integer, `x` or `k` is negative, or `k`
-            is larger than `FACTORIAL_MAX_INPUT` (10^6).
+        ValueError: If `x` is not an integer, or `x` or `k` is negative.
+        OverflowError: If `k` is larger than `FACTORIAL_MAX_INPUT` (10^6).
     """
     if not x.is_integer():
         raise ValueError(
@@ -191,7 +191,7 @@ def permutation(x: BigDecimal, k: Int, precision: Int = 0) raises -> BigDecimal:
             function="permutation()",
         )
     if k > FACTORIAL_MAX_INPUT:
-        raise ValueError(
+        raise OverflowError(
             message="Permutation k is too large to compute (must be <= 10^6).",
             function="permutation()",
         )
@@ -526,7 +526,9 @@ def _lgamma_in_binary(x: BigDecimal, precision: Int) raises -> BigDecimal:
             extra += needed
         else:
             extra = needed
-    raise Error("lgamma() is too close to zero here for its digits to be found")
+    raise RuntimeError(
+        "lgamma() is too close to zero here for its digits to be found"
+    )
 
 
 def lgamma_rounded(
@@ -601,7 +603,7 @@ def _digamma_in_binary(x: BigDecimal, precision: Int) raises -> BigDecimal:
             extra += needed.to_int()
         else:
             extra = needed.to_int()
-    raise Error(
+    raise RuntimeError(
         "digamma() is too close to zero here for its digits to be found"
     )
 
@@ -892,7 +894,7 @@ def beta_rounded(
         if settled:
             return settled.take()
         width += width - precision
-    raise Error(
+    raise RuntimeError(
         "the rounding of this value could not be decided; the kernel is"
         " further from the true value than its stated bound allows"
     )

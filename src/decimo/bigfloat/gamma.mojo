@@ -75,7 +75,7 @@ from decimo.bigfloat.rounding import (
 )
 from decimo.bigfloat.trigonometric import _cot_kernel, _sin_kernel
 from decimo.bigint.bigint import BigInt
-from decimo.errors import OverflowError
+from decimo.errors import OverflowError, RuntimeError
 from decimo.rounding_mode import RoundingMode
 
 
@@ -792,7 +792,9 @@ def lgamma_at_width(x: BigFloat, width: Int) raises -> BigFloat:
             extra += working
         else:
             extra = lost
-    raise Error("lgamma() is too close to zero here for its digits to be found")
+    raise RuntimeError(
+        "lgamma() is too close to zero here for its digits to be found"
+    )
 
 
 def _parts_of_lgamma(
@@ -881,7 +883,7 @@ def digamma_at_width(x: BigFloat, width: Int) raises -> BigFloat:
             extra += working
         else:
             extra = lost
-    raise Error(
+    raise RuntimeError(
         "digamma() is too close to zero here for its digits to be found"
     )
 

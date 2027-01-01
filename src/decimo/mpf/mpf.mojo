@@ -39,7 +39,7 @@ from std.memory import Pointer
 
 from decimo.bigdecimal.bigdecimal import BigDecimal
 from decimo.biguint.biguint import BigUInt
-from decimo.errors import ConversionError, RuntimeError, ValueError
+from decimo.errors import RuntimeError, ValueError
 from decimo.mpf.mpfr_wrapper import (
     decimo_mpfrw_abs,
     decimo_mpfrw_add,
@@ -144,7 +144,7 @@ struct MPF(Comparable, Movable, Rootable, Writable):
         Raises:
             ValueError: If the precision is negative.
             RuntimeError: If MPFR is not available or handle pool is exhausted.
-            ConversionError: If the string is not a valid number.
+            ValueError: If the string is not a valid number.
         """
         if precision < 0:
             raise ValueError(
@@ -175,7 +175,7 @@ struct MPF(Comparable, Movable, Rootable, Writable):
         )
         if result_code != 0:
             decimo_mpfrw_clear(self.handle)
-            raise ConversionError(
+            raise ValueError(
                 message="Invalid number string: " + value,
                 function="MPF.__init__()",
             )
@@ -188,7 +188,7 @@ struct MPF(Comparable, Movable, Rootable, Writable):
             precision: The number of significant decimal digits.
 
         Raises:
-            ConversionError: If the integer cannot be represented as a MPF.
+            ValueError: If the integer cannot be represented as a MPF.
         """
         self = Self(String(value), precision)
 
@@ -202,7 +202,7 @@ struct MPF(Comparable, Movable, Rootable, Writable):
             precision: The number of significant decimal digits.
 
         Raises:
-            ConversionError: If the BigDecimal string cannot be parsed as a MPF.
+            ValueError: If the BigDecimal string cannot be parsed as a MPF.
         """
         self = Self(decimal.to_string(), precision)
 
@@ -249,12 +249,12 @@ struct MPF(Comparable, Movable, Rootable, Writable):
             A decimal string representation.
 
         Raises:
-            ConversionError: If string export fails.
+            RuntimeError: If string export fails.
         """
         var d = digits if digits > 0 else self.precision
         var address = decimo_mpfrw_get_str(self.handle, Int32(d))
         if address == 0:
-            raise ConversionError(
+            raise RuntimeError(
                 message="Failed to export string",
                 function="MPF.to_string()",
             )
@@ -325,7 +325,7 @@ struct MPF(Comparable, Movable, Rootable, Writable):
             A BigDecimal with the requested number of significant digits.
 
         Raises:
-            ConversionError: If raw digit export fails.
+            RuntimeError: If raw digit export fails.
         """
         var d = precision if precision > 0 else self.precision
 
@@ -340,7 +340,7 @@ struct MPF(Comparable, Movable, Rootable, Writable):
             self.handle, Int32(d), Pointer(to=exp)
         )
         if address == 0:
-            raise ConversionError(
+            raise RuntimeError(
                 message="mpfr_get_str failed",
                 function="MPF.to_bigdecimal()",
             )

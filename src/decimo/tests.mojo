@@ -363,7 +363,7 @@ def parse_file(file_path: String) raises -> TOMLDocument:
         raise ValueError(
             message="Failed to parse TOML file: " + file_path,
             function="parse_file()",
-            previous_error=e^,
+            previous_error=e,
         )
 
 

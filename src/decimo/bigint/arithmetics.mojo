@@ -39,7 +39,7 @@ from std.memory import unsafe_memcpy, unsafe_memset_zero
 from decimo.bigint.bigint import BigInt, Magnitude
 from decimo.bigint.comparison import compare_magnitudes
 import decimo.bigint.ntt as bigint_ntt
-from decimo.errors import ValueError, ZeroDivisionError
+from decimo.errors import OverflowError, ValueError, ZeroDivisionError
 from decimo.utility import alias_as_immutable_source
 
 
@@ -3557,7 +3557,7 @@ def power(base: BigInt, exponent: Int) raises -> BigInt:
 
     Raises:
         ValueError: If the exponent is negative.
-        ValueError: If the exponent is too large (>= 1_000_000_000).
+        OverflowError: If the exponent is too large (>= 1_000_000_000).
     """
     if exponent < 0:
         raise ValueError(
@@ -3574,7 +3574,7 @@ def power(base: BigInt, exponent: Int) raises -> BigInt:
         return BigInt(1)
 
     if exponent >= 1_000_000_000:
-        raise ValueError(
+        raise OverflowError(
             function="power()",
             message=(
                 "The exponent "

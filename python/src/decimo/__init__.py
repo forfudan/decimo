@@ -247,9 +247,20 @@ def _decimal128_format(self, specification=""):
     return format(_stdlib.Decimal(str(self)), specification)
 
 
+def _as_decimal128(value):
+    """The operand of a method, which has to be a number or its text."""
+    if isinstance(value, Decimal128):
+        return value
+    if not isinstance(value, (int, float, str, Decimal, BigInt)):
+        raise TypeError(
+            f"conversion from {type(value).__name__} to Decimal128 is not supported"
+        )
+    return Decimal128(value)
+
+
 def _decimal128_compare(self, other):
     """-1, 0 or 1, as `decimal.Decimal.compare` gives it."""
-    other = other if isinstance(other, Decimal128) else Decimal128(other)
+    other = _as_decimal128(other)
     if self < other:
         return Decimal128(-1)
     if self > other:
@@ -259,7 +270,7 @@ def _decimal128_compare(self, other):
 
 def _decimal128_copy_sign(self, other):
     """Self with the sign of other, as `decimal.Decimal.copy_sign` does."""
-    other = other if isinstance(other, Decimal128) else Decimal128(other)
+    other = _as_decimal128(other)
     magnitude = abs(self)
     return -magnitude if other.is_signed() else magnitude
 

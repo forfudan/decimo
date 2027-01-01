@@ -14,7 +14,6 @@ from std.python import Python, PythonObject
 
 from decimo.bigcomplex.bigcomplex import BigComplex
 from decimo.bigdecimal.bigdecimal import BigDecimal
-from decimo.errors import ConversionError
 
 
 def _python_reads(text: String) raises -> Optional[List[String]]:

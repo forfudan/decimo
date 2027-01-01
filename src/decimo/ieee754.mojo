@@ -101,8 +101,8 @@ def encode_decimal128(
         The sixteen bytes, as one integer.
 
     Raises:
-        ValueError: If the coefficient has more than 34 digits or the
-            exponent is outside what the format holds.
+        ValueError: If the coefficient has more than 34 digits.
+        OverflowError: If the exponent is outside what the format holds.
 
     Notes:
         Nothing is rounded here. The caller says which member of the cohort
@@ -118,7 +118,7 @@ def encode_decimal128(
             function="encode_decimal128()",
         )
     if exponent < DECIMAL128_MIN_EXPONENT or exponent > DECIMAL128_MAX_EXPONENT:
-        raise ValueError(
+        raise OverflowError(
             message=(
                 "The exponent is outside the range decimal128 holds, which is"
                 " -6176 to 6111."

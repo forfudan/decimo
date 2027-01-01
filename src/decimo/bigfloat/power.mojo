@@ -67,7 +67,7 @@ from decimo.bigfloat.rounding import (
 from decimo.bigint.bigint import BigInt
 from decimo.bigint.bitwise import trailing_zeros
 from decimo.bigint.exponential import sqrt_rem
-from decimo.errors import OverflowError
+from decimo.errors import OverflowError, RuntimeError
 from decimo.rounding_mode import RoundingMode
 
 
@@ -441,7 +441,7 @@ def _integer_power(
         if settled:
             return settled.take()
         width += width - precision
-    raise Error(
+    raise RuntimeError(
         "the rounding of this power could not be decided; the squaring is"
         " further from the true value than its stated bound allows"
     )
@@ -750,7 +750,7 @@ def power(
         if settled:
             return settled.take()
         width += width - precision
-    raise Error(
+    raise RuntimeError(
         "the rounding of this power could not be decided; the series is"
         " further from the true value than its stated bound allows"
     )

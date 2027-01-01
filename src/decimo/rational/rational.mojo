@@ -36,7 +36,7 @@ from decimo.bigfloat.bigfloat import PRECISION as BIGFLOAT_PRECISION, BigFloat
 from decimo.bigint.bigint import BigInt
 from decimo.bigint.bitwise import test_bit
 from decimo.bigint.number_theory import gcd
-from decimo.errors import ConversionError, ValueError, ZeroDivisionError
+from decimo.errors import ValueError, ZeroDivisionError
 from decimo.rounding_mode import RoundingMode
 from decimo.traits import Numeric, Parsable
 
@@ -248,8 +248,9 @@ struct Rational(
                 "7e-3".
 
         Raises:
-            ConversionError: If the string cannot be parsed as a rational.
+            ValueError: If the string cannot be parsed as a rational.
             ZeroDivisionError: If the parsed denominator is zero.
+            OverflowError: If the exponent is too large.
         """
         self = Self.from_string(value)
 
@@ -314,19 +315,18 @@ struct Rational(
             The parsed value, in lowest terms.
 
         Raises:
-            ConversionError: If the string is not one of the two forms above.
+            ValueError: If the string is not one of the two forms above.
             ZeroDivisionError: If the denominator is zero.
+            OverflowError: If the exponent is too large.
         """
         var found = value.find("/")
 
         if not found:
-            # The whole string is the literal, and passing the same slice
-            # twice is an alias the compiler will not allow, so say so once.
             return Self._from_decimal_literal(value)
 
         var separator = found.value()
         if value.find("/", separator + 1):
-            raise ConversionError(
+            raise ValueError(
                 function="Rational.from_string(value: String)",
                 message=(
                     'The input value "'
@@ -336,11 +336,17 @@ struct Rational(
                 ),
             )
 
+        if separator == 0 or separator == value.byte_length() - 1:
+            raise ValueError(
+                function="Rational.from_string(value: String)",
+                message='"' + value + '" has nothing on one side of the "/".',
+            )
+
         var numerator = Self._from_decimal_literal(
-            String(value[byte=:separator]), literal=value
+            String(value[byte=:separator])
         )
         var denominator = Self._from_decimal_literal(
-            String(value[byte = separator + 1 :]), literal=value
+            String(value[byte = separator + 1 :])
         )
 
         if denominator.is_zero():
@@ -354,36 +360,20 @@ struct Rational(
         return numerator / denominator
 
     @staticmethod
-    def _from_decimal_literal(
-        value: StringSpan, *, literal: StringSpan = ""
-    ) raises -> Self:
+    def _from_decimal_literal(value: StringSpan) raises -> Self:
         """Reads one decimal literal exactly, as a Rational.
 
         Args:
             value: The decimal literal, i.e. one side of a "p/q" string, or
                 the whole string when there is no "/".
-            literal: The full string the caller was given, quoted in the
-                error message so that it names what the user wrote. Empty
-                when `value` is that whole string, which is the same thing.
 
         Returns:
             The exact value of the literal.
 
         Raises:
-            ConversionError: If `value` is not a decimal literal.
+            ValueError: If `value` is not a decimal literal.
         """
-        try:
-            return Self.from_bigdecimal(BigDecimal(value))
-        except e:
-            raise ConversionError(
-                function="Rational.from_string(value: String)",
-                message=(
-                    'The input value "'
-                    + (literal if literal else value)
-                    + '" cannot be parsed as a rational.'
-                ),
-                previous_error=e^,
-            )
+        return Self.from_bigdecimal(BigDecimal(value))
 
     @staticmethod
     def from_bigdecimal(value: BigDecimal) raises -> Self:
@@ -435,7 +425,7 @@ struct Rational(
             The exact value of `value` as a Rational in lowest terms.
 
         Raises:
-            ConversionError: If `value` is infinite or NaN, neither of which
+            ValueError: If `value` is infinite or NaN, neither of which
                 is a rational number.
 
         Parameters:
@@ -454,7 +444,7 @@ struct Rational(
         var negative = Bool((bits >> 63) != 0)
 
         if exponent_field == 0x7FF:
-            raise ConversionError(
+            raise ValueError(
                 function="Rational.from_float_scalar(value: Scalar[dtype])",
                 message=(
                     "The input value "

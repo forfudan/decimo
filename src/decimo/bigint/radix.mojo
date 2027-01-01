@@ -71,7 +71,7 @@ from decimo.bigint.bigint import (
     _from_decimal_digits_dc,
     _from_decimal_digits_simple,
 )
-from decimo.errors import ConversionError, ValueError
+from decimo.errors import ValueError
 from decimo.str import shortened
 
 comptime _DIGIT_CHARS = "0123456789abcdefghijklmnopqrstuvwxyz"
@@ -216,7 +216,7 @@ def parse(text: StringSpan, base: Int) raises -> BigInt:
 
     Raises:
         ValueError: If the base is out of range.
-        ConversionError: If the text is not an integer in that base.
+        ValueError: If the text is not an integer in that base.
 
     Examples:
         `parse(" -ff ", 16)` and `parse("-0x_ff", 0)` are -255.
@@ -309,7 +309,7 @@ def parse(text: StringSpan, base: Int) raises -> BigInt:
         )
 
     if problem:
-        raise ConversionError(
+        raise ValueError(
             function=FUNCTION,
             message=(
                 '"'

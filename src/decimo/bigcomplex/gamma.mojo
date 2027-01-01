@@ -86,7 +86,7 @@ from decimo.bigfloat.trigonometric import (
     _sin_kernel,
 )
 from decimo.bigint.bigint import BigInt
-from decimo.errors import OverflowError
+from decimo.errors import BaseError, OverflowError, RuntimeError
 from decimo.rounding_mode import RoundingMode
 
 
@@ -620,7 +620,7 @@ def _more_bits(
         Error: If more than `most` bits are lost.
     """
     if needed > most:
-        raise Error(
+        raise RuntimeError(
             function
             + ": a part is too close to zero for its digits to be found"
         )
@@ -628,7 +628,7 @@ def _more_bits(
     return needed + target if needed + 64 >= extra + target else needed
 
 
-def _out_of_range(is_small: Bool, function: String) -> Error:
+def _out_of_range(is_small: Bool, function: String) -> BaseError:
     """Returns the error for a result out of range.
 
     Args:

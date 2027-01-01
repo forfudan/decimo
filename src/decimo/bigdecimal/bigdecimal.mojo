@@ -41,7 +41,7 @@ from decimo.bigint.bigint import BigInt
 from decimo.bigint.number_theory import gcd
 import decimo.biguint.arithmetics as biguint_arithmetics
 from decimo.biguint.biguint import BigUInt
-from decimo.errors import ConversionError, ValueError, ZeroDivisionError
+from decimo.errors import OverflowError, ValueError, ZeroDivisionError
 import decimo.ieee754 as ieee754
 from decimo.numerals.chinese import ChineseNumeralStyle
 import decimo.numerals.chinese as decimo_chinese
@@ -272,6 +272,7 @@ struct BigDecimal(
 
         Raises:
             ValueError: If the string does not represent a valid number.
+            OverflowError: If the exponent is too large.
         """
         # The string is normalized with `decimo.str.parse_numeric_string()`.
         self = Self.from_string(value)
@@ -309,7 +310,7 @@ struct BigDecimal(
             py: A Python `decimal.Decimal` object.
 
         Raises:
-            ConversionError: If the conversion from Python Decimal fails.
+            ValueError: If the conversion from Python Decimal fails.
         """
         self = Self.from_python_decimal(py)
 
@@ -403,8 +404,7 @@ struct BigDecimal(
             The BigDecimal representation of the Scalar value.
 
         Raises:
-            ValueError: If the value is NaN.
-            ConversionError: If the conversion from scalar to BigDecimal fails.
+            ValueError: If the value is NaN or infinite.
 
         Parameters:
             dtype: The data type of the scalar.
@@ -641,6 +641,7 @@ struct BigDecimal(
 
         Raises:
             ValueError: If the string does not represent a valid number.
+            OverflowError: If the exponent is too large.
         """
         # Nearly every string a program parses is a sign, some digits and at
         # most one point: no exponent, no separators, nothing to normalize.
@@ -697,7 +698,7 @@ struct BigDecimal(
             The BigDecimal representation of the Python Decimal.
 
         Raises:
-            ConversionError: If the conversion from Python Decimal fails, or if
+            ValueError: If the conversion from Python Decimal fails, or if
                 the as_tuple() method returns invalid data.
 
         Examples:
@@ -809,10 +810,10 @@ struct BigDecimal(
             return Self(coefficient=coefficient^, scale=scale, sign=sign)
 
         except e:
-            raise ConversionError(
+            raise ValueError(
                 message="Failed to convert Python Decimal to BigDecimal.",
                 function="BigDecimal.from_python_decimal()",
-                previous_error=e^,
+                previous_error=e,
             )
 
     # ===------------------------------------------------------------------=== #
@@ -828,17 +829,20 @@ struct BigDecimal(
             The integer representation, truncating any fractional part.
 
         Raises:
-            ValueError: If the value cannot be represented as an `Int`.
+            OverflowError: If the value is out of the range of `Int`.
         """
         if self.coefficient.is_zero() or self.adjusted() < 0:
             return 0
-        if self.adjusted() > 18:
-            # Past `Int.max`, and possibly too long to write out.
-            raise ValueError(
-                message="The value is out of the range of Int.",
-                function="BigDecimal.__int__()",
-            )
-        return Int(self.truncate().to_string(force_plain=True))
+        if self.adjusted() <= 18:
+            var whole = self.truncate()
+            if self.adjusted() < 18 or (
+                Self(Int.min) <= whole and whole <= Self(Int.max)
+            ):
+                return Int(whole.to_string(force_plain=True))
+        raise OverflowError(
+            message="The value is out of the range of Int.",
+            function="BigDecimal.__int__()",
+        )
 
     def __float__(self) raises -> Float64:
         """Converts the BigDecimal to a floating-point number.
@@ -1580,6 +1584,7 @@ struct BigDecimal(
             ValueError: If the operation is mathematically undefined
                 (e.g. negative base with non-integer exponent, or `0**0`
                 in contexts that disallow it).
+            ZeroDivisionError: If zero is raised to a negative power.
             OverflowError: If the result is too large to represent.
 
         Notes:
@@ -1740,6 +1745,7 @@ struct BigDecimal(
 
         Raises:
             ValueError: If the operation is mathematically undefined.
+            ZeroDivisionError: If zero is raised to a negative power.
             OverflowError: If the result is too large to represent.
         """
         return bigdecimal_exponential.power_rounded(
@@ -2472,8 +2478,8 @@ struct BigDecimal(
             `self!` (`0! == 1`). Exact when `precision == 0`.
 
         Raises:
-            ValueError: If `self` is not an integer, is negative, or is
-                larger than 10^6.
+            ValueError: If `self` is not an integer or is negative.
+            OverflowError: If `self` is larger than 10^6.
         """
         return bigdecimal_special.factorial(self, precision)
 
@@ -2492,8 +2498,9 @@ struct BigDecimal(
             `P(self, k)`; 0 when `k > self`, and `P(self, 0) == 1`.
 
         Raises:
-            ValueError: If `self` is not an integer, `self` or `k` is
-                negative, or `k` is larger than 10^6.
+            ValueError: If `self` is not an integer, or `self` or `k` is
+                negative.
+            OverflowError: If `k` is larger than 10^6.
         """
         return bigdecimal_special.permutation(self, k, precision)
 
@@ -2855,9 +2862,9 @@ struct BigDecimal(
             encoding.
 
         Raises:
-            ValueError: If the coefficient has more than 34 digits or the
-                exponent is outside the range the format holds, which is
-                -6176 to 6111. A `BigDecimal` has neither limit, so this is
+            ValueError: If the coefficient has more than 34 digits.
+            OverflowError: If the exponent is outside the range the format
+                holds, which is -6176 to 6111. A `BigDecimal` has neither limit, so this is
                 the direction that can fail; round it first if the extra
                 digits are not wanted.
 
@@ -2975,6 +2982,7 @@ struct BigDecimal(
 
         Raises:
             ValueError: If the operation is mathematically undefined.
+            ZeroDivisionError: If zero is raised to a negative power.
             OverflowError: If the result is too large to represent.
         """
         return bigdecimal_exponential.power_rounded(
@@ -3069,9 +3077,7 @@ struct BigDecimal(
             The cotangent of this value.
 
         Raises:
-            ValueError: If this value is zero (cot(0) is treated as undefined).
-            ZeroDivisionError: At other singularities x = nπ (n != 0) where
-                sin(x) is zero.
+            ZeroDivisionError: If this value is zero.
         """
         return bigdecimal_trigonometric.cot_rounded(
             self, precision, rounding_mode
@@ -3094,9 +3100,7 @@ struct BigDecimal(
             The cosecant of this value.
 
         Raises:
-            ValueError: If this value is zero (csc(0) is undefined).
-            ZeroDivisionError: At other singularities x = nπ (n != 0) where
-                sin(x) is zero.
+            ZeroDivisionError: If this value is zero.
         """
         return bigdecimal_trigonometric.csc_rounded(
             self, precision, rounding_mode

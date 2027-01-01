@@ -15,9 +15,10 @@
 # ===----------------------------------------------------------------------=== #
 
 """
-Implements error handling for Decimo.
+Implements the errors of Decimo.
 
-The error messages follow the Python traceback format as closely as possible:
+An error is a `BaseError`. Its `kind` says what sort of error it is, and its
+text looks like a Python traceback:
 
 ```
 Traceback (most recent call last):
@@ -25,47 +26,49 @@ Traceback (most recent call last):
 ValueError: description of what went wrong
 ```
 
-A raise site names the kind, the enclosing function and the message:
+An error is raised by the name of its kind:
 
 ```mojo
 raise ValueError(function="my_function", message="what went wrong")
+raise ValueError("what went wrong")
+raise ValueError(t"{x} is not a positive number")
 ```
 
-File name and line number are automatically captured at the raise site using
-`call_location()`. The absolute path is automatically shortened to a relative
-path (e.g. `./src/...`, `./tests/...`) for readability and privacy.
-Function name must be provided manually since Mojo does not have a built-in way
-to get the current function name at runtime.
+The file and the line of the `raise` are added by themselves. The path is made
+relative (e.g. `./src/...`, `./tests/...`) for readability and privacy. The name
+of the function has to be given, as Mojo has no way to get it at run time.
 
-Every kind returns a plain `Error`, so the enclosing function needs nothing
-beyond a bare `raises`. Set `_USE_COLOUR` to `False` to emit the tracebacks
-without ANSI escapes.
+A caller asks for the kind:
+
+```mojo
+try:
+    print(Decimal(1) / Decimal(0))
+except BaseError as e:
+    if e.kind == .zero_division:
+        print("the divisor is zero")
+```
 """
 
+from std.memory import ArcPointer
 from std.reflection import call_location
 
 
 # ===----------------------------------------------------------------------=== #
 # ANSI colour codes
 #
-# Mimics Python/Rich traceback colouring style. Set `_USE_COLOUR` to False to
-# emit plain text - worth doing if the escapes ever show up as literal
-# `\033[1m` noise in a log file rather than as colour in a terminal.
+# Mimics Python/Rich traceback colouring style. The colours also mark the parts
+# of the text that `_from_text()` reads back, so changing one of them changes
+# both sides at once.
 # ===----------------------------------------------------------------------=== #
 
-comptime _USE_COLOUR = True
+comptime _RESET = "\033[0m"
+comptime _BOLD = "\033[1m"
+comptime _DIM = "\033[2m"
 
-comptime _RESET = "\033[0m" if _USE_COLOUR else ""
-comptime _BOLD = "\033[1m" if _USE_COLOUR else ""
-comptime _DIM = "\033[2m" if _USE_COLOUR else ""
-
-comptime _RED = "\033[31m" if _USE_COLOUR else ""
-comptime _GREEN = "\033[32m" if _USE_COLOUR else ""
-comptime _YELLOW = "\033[33m" if _USE_COLOUR else ""
-comptime _BLUE = "\033[34m" if _USE_COLOUR else ""
-comptime _MAGENTA = "\033[35m" if _USE_COLOUR else ""
-comptime _CYAN = "\033[36m" if _USE_COLOUR else ""
-comptime _WHITE = "\033[37m" if _USE_COLOUR else ""
+comptime _RED = "\033[31m"
+comptime _GREEN = "\033[32m"
+comptime _YELLOW = "\033[33m"
+comptime _MAGENTA = "\033[35m"
 
 # Semantic aliases for error formatting.
 comptime _CLR_ERROR_TYPE = _BOLD + _RED  # Error type name (e.g., ValueError)
@@ -82,7 +85,6 @@ comptime _CLR_CHAIN_MSG = _DIM  # Chained error separator message
 # ===----------------------------------------------------------------------=== #
 
 
-@always_inline
 def _shorten_path(full_path: String) -> String:
     """Shorten an absolute file path to a relative path.
 
@@ -101,17 +103,7 @@ def _shorten_path(full_path: String) -> String:
 
     Returns:
         A shortened relative path string.
-
-    Notes:
-
-    Forwards to a `@no_inline` implementation so the multi-`rfind` +
-    string slicing work stays out of every inlined `raise` site.
     """
-    return _shorten_path_implementation(full_path)
-
-
-@no_inline
-def _shorten_path_implementation(full_path: String) -> String:
     var src_idx = full_path.rfind("src/").or_else(-1)
     var tests_idx = full_path.rfind("tests/").or_else(-1)
     var benches_idx = full_path.rfind("benches/").or_else(-1)
@@ -134,333 +126,234 @@ def _shorten_path_implementation(full_path: String) -> String:
 
 
 # ===----------------------------------------------------------------------=== #
-# Error kinds
-#
-# Each kind is a function that wraps a `BaseError` payload in a plain `Error`,
-# rather than a type alias for the payload itself.
-#
-# [Mojo Miji]
-# A typed raise is invariant in Mojo 1.0.0: a function declared
-# `raises ValueError` may not call one declared with a bare `raises`, so it can
-# reach neither `std.testing` nor any ordinary helper, and the restriction
-# spreads up the call chain from wherever it is introduced. Spelling the kinds
-# as functions leaves `raises ValueError` unwritable, which keeps that dead end
-# out of reach.
-#
-# Each one is `@always_inline` so that the `call_location()` inside reports the
-# `raise` site rather than a line in this file.
+# The kinds
 # ===----------------------------------------------------------------------=== #
 
 
-@always_inline
-def DecimoError(
-    *,
-    function: String,
-    message: String,
-    previous_error: Optional[Error] = None,
-) -> Error:
-    """Builds an `Error` describing general errors in Decimo.
+enum ErrorKind(Equatable, ImplicitlyCopyable, Writable):
+    """The sort of an error, named after the exceptions of Python.
 
-    Args:
-        function: The function where the error occurred.
-        message: A message describing the error.
-        previous_error: An optional previous error that caused this error.
-
-    Returns:
-        An `Error` carrying a `BaseError["DecimoError"]` payload.
+    A later version may add kinds, so a `match` on a kind needs a `case _`.
     """
-    var loc = call_location()
-    return Error(
-        BaseError[error_type="DecimoError"](
-            _shorten_path(String(loc.file_name())),
-            loc.line(),
-            function,
-            message,
-            previous_error,
-        )
-    )
+
+    case value
+    """`ValueError`: an argument with a value that is not allowed."""
+    case overflow
+    """`OverflowError`: a result or an argument that is too large or too small."""
+    case zero_division
+    """`ZeroDivisionError`: a division by zero."""
+    case index
+    """`IndexError`: an index that is out of range."""
+    case key
+    """`KeyError`: a key that does not exist."""
+    case type
+    """`TypeError`: an argument of the wrong type."""
+    case runtime
+    """`RuntimeError`: a failure that is not the fault of the arguments."""
+    case other
+    """An `Error` that does not come from Decimo."""
 
 
-@always_inline
-def OverflowError(
-    *,
-    function: String,
-    message: String,
-    previous_error: Optional[Error] = None,
-) -> Error:
-    """Builds an `Error` describing overflow errors in Decimo.
-
-    Args:
-        function: The function where the error occurred.
-        message: A message describing the error.
-        previous_error: An optional previous error that caused this error.
-
-    Returns:
-        An `Error` carrying a `BaseError["OverflowError"]` payload.
-    """
-    var loc = call_location()
-    return Error(
-        BaseError[error_type="OverflowError"](
-            _shorten_path(String(loc.file_name())),
-            loc.line(),
-            function,
-            message,
-            previous_error,
-        )
-    )
+def _name_of(kind: ErrorKind) -> StaticString:
+    """The name of a kind in Python, which is also what the text shows."""
+    if kind == .value:
+        return "ValueError"
+    if kind == .overflow:
+        return "OverflowError"
+    if kind == .zero_division:
+        return "ZeroDivisionError"
+    if kind == .index:
+        return "IndexError"
+    if kind == .key:
+        return "KeyError"
+    if kind == .type:
+        return "TypeError"
+    if kind == .runtime:
+        return "RuntimeError"
+    return "Error"
 
 
-@always_inline
-def IndexError(
-    *,
-    function: String,
-    message: String,
-    previous_error: Optional[Error] = None,
-) -> Error:
-    """Builds an `Error` describing index errors in Decimo.
-
-    Args:
-        function: The function where the error occurred.
-        message: A message describing the error.
-        previous_error: An optional previous error that caused this error.
-
-    Returns:
-        An `Error` carrying a `BaseError["IndexError"]` payload.
-    """
-    var loc = call_location()
-    return Error(
-        BaseError[error_type="IndexError"](
-            _shorten_path(String(loc.file_name())),
-            loc.line(),
-            function,
-            message,
-            previous_error,
-        )
-    )
-
-
-@always_inline
-def KeyError(
-    *,
-    function: String,
-    message: String,
-    previous_error: Optional[Error] = None,
-) -> Error:
-    """Builds an `Error` describing key errors in Decimo.
-
-    Args:
-        function: The function where the error occurred.
-        message: A message describing the error.
-        previous_error: An optional previous error that caused this error.
-
-    Returns:
-        An `Error` carrying a `BaseError["KeyError"]` payload.
-    """
-    var loc = call_location()
-    return Error(
-        BaseError[error_type="KeyError"](
-            _shorten_path(String(loc.file_name())),
-            loc.line(),
-            function,
-            message,
-            previous_error,
-        )
-    )
-
-
-@always_inline
-def ValueError(
-    *,
-    function: String,
-    message: String,
-    previous_error: Optional[Error] = None,
-) -> Error:
-    """Builds an `Error` describing value errors in Decimo.
-
-    Args:
-        function: The function where the error occurred.
-        message: A message describing the error.
-        previous_error: An optional previous error that caused this error.
-
-    Returns:
-        An `Error` carrying a `BaseError["ValueError"]` payload.
-    """
-    var loc = call_location()
-    return Error(
-        BaseError[error_type="ValueError"](
-            _shorten_path(String(loc.file_name())),
-            loc.line(),
-            function,
-            message,
-            previous_error,
-        )
-    )
-
-
-@always_inline
-def ZeroDivisionError(
-    *,
-    function: String,
-    message: String,
-    previous_error: Optional[Error] = None,
-) -> Error:
-    """Builds an `Error` describing divided-by-zero errors in Decimo.
-
-    Args:
-        function: The function where the error occurred.
-        message: A message describing the error.
-        previous_error: An optional previous error that caused this error.
-
-    Returns:
-        An `Error` carrying a `BaseError["ZeroDivisionError"]` payload.
-    """
-    var loc = call_location()
-    return Error(
-        BaseError[error_type="ZeroDivisionError"](
-            _shorten_path(String(loc.file_name())),
-            loc.line(),
-            function,
-            message,
-            previous_error,
-        )
-    )
-
-
-@always_inline
-def ConversionError(
-    *,
-    function: String,
-    message: String,
-    previous_error: Optional[Error] = None,
-) -> Error:
-    """Builds an `Error` describing conversion errors in Decimo.
-
-    Args:
-        function: The function where the error occurred.
-        message: A message describing the error.
-        previous_error: An optional previous error that caused this error.
-
-    Returns:
-        An `Error` carrying a `BaseError["ConversionError"]` payload.
-    """
-    var loc = call_location()
-    return Error(
-        BaseError[error_type="ConversionError"](
-            _shorten_path(String(loc.file_name())),
-            loc.line(),
-            function,
-            message,
-            previous_error,
-        )
-    )
-
-
-@always_inline
-def RuntimeError(
-    *,
-    function: String,
-    message: String,
-    previous_error: Optional[Error] = None,
-) -> Error:
-    """Builds an `Error` describing runtime infrastructure errors in Decimo.
-
-    Resource allocation failures and missing native libraries are the two
-    cases this covers.
-
-    Args:
-        function: The function where the error occurred.
-        message: A message describing the error.
-        previous_error: An optional previous error that caused this error.
-
-    Returns:
-        An `Error` carrying a `BaseError["RuntimeError"]` payload.
-    """
-    var loc = call_location()
-    return Error(
-        BaseError[error_type="RuntimeError"](
-            _shorten_path(String(loc.file_name())),
-            loc.line(),
-            function,
-            message,
-            previous_error,
-        )
-    )
+def _kind_of(name: String) -> ErrorKind:
+    """The kind with a name, or `.other`."""
+    if name == "ValueError":
+        return .value
+    if name == "OverflowError":
+        return .overflow
+    if name == "ZeroDivisionError":
+        return .zero_division
+    if name == "IndexError":
+        return .index
+    if name == "KeyError":
+        return .key
+    if name == "TypeError":
+        return .type
+    if name == "RuntimeError":
+        return .runtime
+    return .other
 
 
 # ===----------------------------------------------------------------------=== #
-# The payload
+# The error
 # ===----------------------------------------------------------------------=== #
 
 
-struct BaseError[error_type: String = "BaseError"](Writable):
-    """Base type for all Decimo errors.
+struct _Cause(Movable):
+    """The text of the error that caused another one, if there is one.
 
-    The error message format mimics Python's traceback:
-
-    ```
-    Traceback (most recent call last):
-      File "./src/decimo/bigint/bigint.mojo", line 42, in my_function
-    ValueError: description of what went wrong
-    ```
-
-    File name and line number are captured at the raise site by the error kind
-    that builds the payload; the function name is supplied by the caller, since
-    Mojo does not yet support runtime introspection of the current function
-    name.
-
-    Parameters:
-        error_type: The type of the error, e.g., "OverflowError", "IndexError".
+    It exists so that `previous_error=` takes an `Error`, a `BaseError` or
+    nothing.
     """
+
+    var text: Optional[String]
+
+    def __init__(out self):
+        self.text = None
+
+    @implicit
+    def __init__(out self, error: Error):
+        self.text = String(error)
+
+    @implicit
+    def __init__(out self, error: BaseError):
+        self.text = String(error)
+
+
+struct _Details(Movable):
+    """What an error knows besides its kind and message."""
 
     var file: String
-    """The source file where the error occurred (auto-captured)."""
     var line: Int
-    """The line number where the error occurred (auto-captured)."""
     var function: String
-    """The function name where the error occurred."""
-    var message: String
-    """A message describing the error."""
     var previous_error: Optional[String]
-    """An optional formatted string of a previous error that caused this one."""
 
     def __init__(
         out self,
-        file: String,
+        var file: String,
         line: Int,
-        function: String,
-        message: String,
-        previous_error: Optional[Error],
+        var function: String,
+        var previous_error: Optional[String],
     ):
-        """Creates a new `BaseError`.
+        self.file = file^
+        self.line = line
+        self.function = function^
+        self.previous_error = previous_error^
+
+
+struct BaseError(ImplicitlyCopyable, Movable, Writable):
+    """An error with a kind.
+
+    `ValueError()` and the other functions named after a kind build one.
+
+    Notes:
+
+    The details are behind a pointer to keep the struct as small as an `Error`.
+    Every call of a function that can raise one has to make room for it, and a
+    larger struct slows down the calls that succeed.
+    """
+
+    var kind: ErrorKind
+    """What sort of error it is."""
+    var message: String
+    """What went wrong."""
+    var _details: ArcPointer[_Details]
+    """Where it was raised, and what caused it."""
+
+    def __init__(
+        out self,
+        kind: ErrorKind,
+        message: String,
+        *,
+        file: String = "",
+        line: Int = 0,
+        function: String = "",
+        var previous_error: Optional[String] = None,
+    ):
+        """Creates an error from its parts.
 
         Args:
-            file: The file where the error occurred, already shortened.
-            line: The line number where the error occurred.
-            function: The function name where the error occurred.
-            message: A message describing the error.
-            previous_error: An optional previous error that caused this one.
+            kind: What sort of error it is.
+            message: What went wrong.
+            file: The source file, already shortened.
+            line: The line in that file.
+            function: The name of the function.
+            previous_error: The text of the error that caused this one.
         """
-        self.file = file
-        self.line = line
-        self.function = function
-        self.message = message
-        if previous_error is None:
-            self.previous_error = None
-        else:
-            self.previous_error = String(previous_error.value())
+        self.kind = kind
+        self.message = _without_escapes(message)
+        self._details = ArcPointer(
+            _Details(
+                _without_escapes(file),
+                max(line, 0),
+                _without_escapes(function),
+                previous_error^,
+            )
+        )
+
+    def __init__(out self, *, text: String):
+        """Creates an error that does not come from Decimo.
+
+        Args:
+            text: The text of the error, which is kept as it is.
+        """
+        self.kind = .other
+        self.message = text
+        self._details = ArcPointer(_Details("", 0, "", None))
+
+    @implicit
+    def __init__(out self, error: Error):
+        """Reads an `Error` back.
+
+        An `Error` is only text. If Decimo wrote it, everything is read back
+        from it. The kind of any other `Error` is `.other`, and its message is
+        its whole text.
+
+        Args:
+            error: The error to read.
+        """
+        self = _from_text(String(error))
+
+    def __init__(out self, error: BaseError):
+        """Copies an error, so that `BaseError(e)` is right for any `e`.
+
+        Args:
+            error: The error to copy.
+        """
+        self = error.copy()
+
+    def file(self) -> String:
+        """Returns the source file that raised the error.
+
+        Returns:
+            The path, or an empty string if it is not known.
+        """
+        return self._details[].file
+
+    def line(self) -> Int:
+        """Returns the line that raised the error.
+
+        Returns:
+            The line, or 0 if it is not known.
+        """
+        return self._details[].line
+
+    def function(self) -> String:
+        """Returns the name of the function that raised the error.
+
+        Returns:
+            The name, or an empty string if it is not known.
+        """
+        return self._details[].function
+
+    def previous_error(self) -> Optional[String]:
+        """Returns the text of the error that caused this one.
+
+        Returns:
+            The text, or `None` if there is no such error.
+        """
+        return self._details[].previous_error.copy()
 
     def write_to[W: Writer, //](self, mut writer: W):
-        """Writes a Python-style formatted error traceback to a writer.
-
-        Output format (colored with ANSI codes):
-
-        ```
-        Traceback (most recent call last):
-          File "./src/decimo/bigint/bigint.mojo", line 42, in my_function
-        ValueError: description of what went wrong
-        ```
-
-        When a previous error is chained:
+        """Writes the error like a Python traceback.
 
         ```
         Traceback (most recent call last):
@@ -471,8 +364,10 @@ struct BaseError[error_type: String = "BaseError"](Writable):
 
         Traceback (most recent call last):
           File "./src/decimo/bigint/bigint.mojo", line 20, in outer_function
-        BaseError: outer error message
+        ValueError: outer error message
         ```
+
+        An error that does not come from Decimo is only its text.
 
         Parameters:
             W: A type conforming to the `Writer` interface.
@@ -480,47 +375,395 @@ struct BaseError[error_type: String = "BaseError"](Writable):
         Args:
             writer: The writer instance.
         """
-        # Chained previous error (printed FIRST, like Python)
-        if self.previous_error is not None:
-            writer.write(self.previous_error.value())
-            writer.write("\n")
-            writer.write(_CLR_CHAIN_MSG)
-            writer.write(
-                "The above exception was the direct cause of the following"
-                " exception:"
-            )
-            writer.write(_RESET)
-            writer.write("\n\n")
+        ref details = self._details[]
+        if self.kind == .other:
+            writer.write(self.message)
+            return
+        if details.previous_error:
+            writer.write(details.previous_error.value(), _AFTER_CAUSE)
+        writer.write(_BEFORE_FILE, details.file, _BEFORE_LINE, details.line)
+        if details.function:
+            writer.write(_BEFORE_FUNCTION, details.function)
+        writer.write(_BEFORE_NAME, _name_of(self.kind))
+        writer.write(_BEFORE_MESSAGE, self.message, _END)
 
-        # "Traceback (most recent call last):"
-        writer.write(_CLR_TRACEBACK)
-        writer.write("Traceback (most recent call last):")
-        writer.write(_RESET)
-        writer.write("\n")
 
-        # '  File "/path/to/file.mojo", line 42, in function_name'
-        writer.write("  File ")
-        writer.write('"')
-        writer.write(_CLR_FILE_PATH)
-        writer.write(self.file)
-        writer.write(_RESET)
-        writer.write('"')
-        writer.write(", line ")
-        writer.write(_CLR_LINE_NUM)
-        writer.write(String(self.line))
-        writer.write(_RESET)
-        writer.write(", in ")
-        writer.write(_CLR_FUNC_NAME)
-        writer.write(self.function)
-        writer.write(_RESET)
-        writer.write("\n")
+# ===----------------------------------------------------------------------=== #
+# The text
+#
+# `write_to()` writes these parts, and `_from_text()` looks for the same ones.
+# ===----------------------------------------------------------------------=== #
 
-        # "ValueError: description of what went wrong"
-        writer.write(_CLR_ERROR_TYPE)
-        writer.write(Self.error_type)
-        writer.write(_RESET)
-        writer.write(": ")
-        writer.write(_CLR_MSG_TEXT)
-        writer.write(self.message)
-        writer.write(_RESET)
-        writer.write("\n")
+comptime _BEFORE_FILE = _CLR_TRACEBACK + "Traceback (most recent call last):" + _RESET + '\n  File "' + _CLR_FILE_PATH
+comptime _BEFORE_LINE = _RESET + '", line ' + _CLR_LINE_NUM
+comptime _BEFORE_FUNCTION = _RESET + ", in " + _CLR_FUNC_NAME
+comptime _BEFORE_NAME = _RESET + "\n" + _CLR_ERROR_TYPE
+comptime _BEFORE_MESSAGE = _RESET + ": " + _CLR_MSG_TEXT
+comptime _END = _RESET + "\n"
+comptime _AFTER_CAUSE = "\n" + _CLR_CHAIN_MSG + "The above exception was the direct cause of the following exception:" + _RESET + "\n\n"
+
+
+def _without_escapes(text: String) -> String:
+    """The text with visible escape characters, which colours start with.
+
+    So the parts above are never inside a message.
+    """
+    return text.replace("\x1b", "\\x1b") if "\x1b" in text else text
+
+
+def _take_until(mut rest: String, mark: String) -> Optional[String]:
+    """Cuts off the text before a mark, and the mark itself."""
+    var at = rest.find(mark)
+    if not at:
+        return None
+    var taken = String(rest[byte = : at.value()])
+    var left = String(rest[byte = at.value() + mark.byte_length() :])
+    rest = left^
+    return taken^
+
+
+@no_inline
+def _from_text(text: String) -> BaseError:
+    """Reads back what `BaseError.write_to()` wrote.
+
+    Any other text, such as a traceback of Python, becomes an error of the kind
+    `.other`.
+    """
+    var head = String(_BEFORE_FILE)
+    var end = String(_END)
+    var after_cause = String(_AFTER_CAUSE)
+    var start = text.rfind(head)
+    if not start or not text.endswith(end):
+        return BaseError(text=text)
+    var cause = String(text[byte = : start.value()])
+    if cause and not cause.endswith(after_cause):
+        return BaseError(text=text)
+    var rest = String(text[byte = start.value() + head.byte_length() :])
+    var file = _take_until(rest, String(_BEFORE_LINE))
+    var location = _take_until(rest, String(_BEFORE_NAME))
+    var name = _take_until(rest, String(_BEFORE_MESSAGE))
+    if not file or not location or not name:
+        return BaseError(text=text)
+    # The name of the function may be missing. Then only the line is there.
+    var place = location.value()
+    var line = _take_until(place, String(_BEFORE_FUNCTION))
+    if not line:
+        line = place
+        place = ""
+    var kind = _kind_of(name.value())
+    if kind == .other:
+        return BaseError(text=text)
+    var number = 0
+    for digit in line.value().as_bytes():
+        if digit < 48 or digit > 57:
+            return BaseError(text=text)
+        number = number * 10 + Int(digit) - ord("0")
+    var previous_error: Optional[String] = None
+    if cause:
+        previous_error = String(
+            cause[byte = : cause.byte_length() - after_cause.byte_length()]
+        )
+    return BaseError(
+        kind,
+        String(rest[byte = : rest.byte_length() - end.byte_length()]),
+        file=file.value(),
+        line=number,
+        function=place,
+        previous_error=previous_error^,
+    )
+
+
+# ===----------------------------------------------------------------------=== #
+# The functions that build an error
+#
+# Each one is `@always_inline`, so that `call_location()` is the line of the
+# `raise` and not a line of this file. The work is in `_build()`, which is not
+# inlined, to keep it out of every function that can raise.
+# ===----------------------------------------------------------------------=== #
+
+
+@no_inline
+def _build(
+    kind: ErrorKind,
+    file: StaticString,
+    line: Int,
+    message: String,
+    function: String,
+    var previous_error: _Cause,
+) -> BaseError:
+    """Builds an error, with a shorter path."""
+    return BaseError(
+        kind,
+        message,
+        file=_shorten_path(String(file)),
+        line=line,
+        function=function,
+        previous_error=previous_error.text.copy(),
+    )
+
+
+@always_inline
+def ValueError[
+    T: Writable, //
+](
+    message: T,
+    *,
+    function: String = "",
+    var previous_error: _Cause = _Cause(),
+) -> BaseError:
+    """Builds an error for an argument with a value that is not allowed.
+
+    Parameters:
+        T: The type of the message, such as a `String` or a t-string.
+
+    Args:
+        message: What went wrong.
+        function: The name of the function that raises.
+        previous_error: The error that caused this one.
+
+    Returns:
+        An error of the kind `.value`.
+    """
+    var location = call_location()
+    return _build(
+        .value,
+        location.file_name(),
+        location.line(),
+        String(message),
+        function,
+        previous_error^,
+    )
+
+
+@always_inline
+def OverflowError[
+    T: Writable, //
+](
+    message: T,
+    *,
+    function: String = "",
+    var previous_error: _Cause = _Cause(),
+) -> BaseError:
+    """Builds an error for a result or an argument that is too large or too small.
+
+    Parameters:
+        T: The type of the message, such as a `String` or a t-string.
+
+    Args:
+        message: What went wrong.
+        function: The name of the function that raises.
+        previous_error: The error that caused this one.
+
+    Returns:
+        An error of the kind `.overflow`.
+    """
+    var location = call_location()
+    return _build(
+        .overflow,
+        location.file_name(),
+        location.line(),
+        String(message),
+        function,
+        previous_error^,
+    )
+
+
+@always_inline
+def ZeroDivisionError[
+    T: Writable, //
+](
+    message: T,
+    *,
+    function: String = "",
+    var previous_error: _Cause = _Cause(),
+) -> BaseError:
+    """Builds an error for a division by zero.
+
+    Parameters:
+        T: The type of the message, such as a `String` or a t-string.
+
+    Args:
+        message: What went wrong.
+        function: The name of the function that raises.
+        previous_error: The error that caused this one.
+
+    Returns:
+        An error of the kind `.zero_division`.
+    """
+    var location = call_location()
+    return _build(
+        .zero_division,
+        location.file_name(),
+        location.line(),
+        String(message),
+        function,
+        previous_error^,
+    )
+
+
+@always_inline
+def IndexError[
+    T: Writable, //
+](
+    message: T,
+    *,
+    function: String = "",
+    var previous_error: _Cause = _Cause(),
+) -> BaseError:
+    """Builds an error for an index that is out of range.
+
+    Parameters:
+        T: The type of the message, such as a `String` or a t-string.
+
+    Args:
+        message: What went wrong.
+        function: The name of the function that raises.
+        previous_error: The error that caused this one.
+
+    Returns:
+        An error of the kind `.index`.
+    """
+    var location = call_location()
+    return _build(
+        .index,
+        location.file_name(),
+        location.line(),
+        String(message),
+        function,
+        previous_error^,
+    )
+
+
+@always_inline
+def KeyError[
+    T: Writable, //
+](
+    message: T,
+    *,
+    function: String = "",
+    var previous_error: _Cause = _Cause(),
+) -> BaseError:
+    """Builds an error for a key that does not exist.
+
+    Parameters:
+        T: The type of the message, such as a `String` or a t-string.
+
+    Args:
+        message: What went wrong.
+        function: The name of the function that raises.
+        previous_error: The error that caused this one.
+
+    Returns:
+        An error of the kind `.key`.
+    """
+    var location = call_location()
+    return _build(
+        .key,
+        location.file_name(),
+        location.line(),
+        String(message),
+        function,
+        previous_error^,
+    )
+
+
+@always_inline
+def TypeError[
+    T: Writable, //
+](
+    message: T,
+    *,
+    function: String = "",
+    var previous_error: _Cause = _Cause(),
+) -> BaseError:
+    """Builds an error for an argument of the wrong type.
+
+    Parameters:
+        T: The type of the message, such as a `String` or a t-string.
+
+    Args:
+        message: What went wrong.
+        function: The name of the function that raises.
+        previous_error: The error that caused this one.
+
+    Returns:
+        An error of the kind `.type`.
+    """
+    var location = call_location()
+    return _build(
+        .type,
+        location.file_name(),
+        location.line(),
+        String(message),
+        function,
+        previous_error^,
+    )
+
+
+@always_inline
+def RuntimeError[
+    T: Writable, //
+](
+    message: T,
+    *,
+    function: String = "",
+    var previous_error: _Cause = _Cause(),
+) -> BaseError:
+    """Builds an error for a failure that is not the fault of the arguments.
+
+    Parameters:
+        T: The type of the message, such as a `String` or a t-string.
+
+    Args:
+        message: What went wrong.
+        function: The name of the function that raises.
+        previous_error: The error that caused this one.
+
+    Returns:
+        An error of the kind `.runtime`.
+    """
+    var location = call_location()
+    return _build(
+        .runtime,
+        location.file_name(),
+        location.line(),
+        String(message),
+        function,
+        previous_error^,
+    )
+
+
+@deprecated("Use `ValueError()` or `OverflowError()` instead.")
+@always_inline
+def ConversionError[
+    T: Writable, //
+](
+    message: T,
+    *,
+    function: String = "",
+    var previous_error: _Cause = _Cause(),
+) -> BaseError:
+    """Builds an error for a conversion that fails.
+
+    Use `ValueError()` or `OverflowError()` instead.
+
+    Parameters:
+        T: The type of the message, such as a `String` or a t-string.
+
+    Args:
+        message: What went wrong.
+        function: The name of the function that raises.
+        previous_error: The error that caused this one.
+
+    Returns:
+        An error of the kind `.value`.
+    """
+    var location = call_location()
+    return _build(
+        .value,
+        location.file_name(),
+        location.line(),
+        String(message),
+        function,
+        previous_error^,
+    )

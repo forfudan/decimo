@@ -25,6 +25,7 @@ and the interactive REPL (repl.mojo).
 from std.collections import Dict
 
 from decimo import Decimal
+from decimo.errors import BaseError
 from decimo.expression import evaluate_rpn, final_round, parse_to_rpn, tokenize
 from decimo.rounding_mode import RoundingMode
 
@@ -87,9 +88,9 @@ def evaluate_and_print(
             print(value.to_string(delimiter=delimiter))
     except e:
         if show_expr_on_error:
-            display_calc_error(String(e), expr)
+            display_calc_error(BaseError(e).message, expr)
         else:
-            print_error(String(e))
+            print_error(BaseError(e).message)
         raise e^
 
 
@@ -228,5 +229,5 @@ def evaluate_and_return(
 
         return value^
     except e:
-        display_calc_error(String(e), expr)
+        display_calc_error(BaseError(e).message, expr)
         raise e^

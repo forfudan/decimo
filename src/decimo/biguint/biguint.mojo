@@ -32,13 +32,7 @@ from std.sys import size_of
 import decimo.biguint.arithmetics as biguint_arithmetics
 import decimo.biguint.comparison as biguint_comparison
 import decimo.biguint.exponential as biguint_exponential
-from decimo.errors import (
-    ConversionError,
-    IndexError,
-    OverflowError,
-    ValueError,
-    ZeroDivisionError,
-)
+from decimo.errors import IndexError, OverflowError, ValueError
 from decimo.rounding_mode import RoundingMode
 import decimo.str as decimo_str
 from decimo.traits import Rootable
@@ -565,20 +559,13 @@ struct BigUInt(
                 The words are stored in little-endian order.
 
         Raises:
-            ConversionError: If any word exceeds `Self.BASE_MAX`.
+            OverflowError: If any word exceeds `Self.BASE_MAX`.
 
         Notes:
 
         This is equal to `BigUInt.from_list()`.
         """
-        try:
-            self = Self.from_list(words^)
-        except e:
-            raise ConversionError(
-                message="See the above exception.",
-                function="BigUInt.__init__(var words: List[Self.Word])",
-                previous_error=e^,
-            )
+        self = Self.from_list(words^)
 
     def __init__(out self, *, var raw_words: List[Self.Word]):
         """Initializes a BigUInt from a list of raw words.
@@ -927,19 +914,13 @@ struct BigUInt(
                 If False, the sign is considered.
 
         Raises:
-            ConversionError: If the string cannot be parsed.
+            ValueError: If the string cannot be parsed.
+            OverflowError: If the exponent is too large.
 
         Notes:
             This is equal to `BigUInt.from_string()`.
         """
-        try:
-            self = Self.from_string(value, ignore_sign=ignore_sign)
-        except e:
-            raise ConversionError(
-                message="See the above exception.",
-                function="BigUInt.__init__(value: String)",
-                previous_error=e^,
-            )
+        self = Self.from_string(value, ignore_sign=ignore_sign)
 
     # ===------------------------------------------------------------------=== #
     # Constructing methods that are not dunders
@@ -1429,9 +1410,9 @@ struct BigUInt(
         Raises:
             OverflowError: If the input value is negative and `ignore_sign` is
                 False.
-            ConversionError: If the input value is not a valid integer string.
+            ValueError: If the input value is not a valid integer string.
                 The scale is larger than the number of digits.
-            ConversionError: If the input value is not an integer string.
+            OverflowError: If the exponent is too large.
                 The fractional part is not zero.
 
         Returns:
@@ -1467,7 +1448,7 @@ struct BigUInt(
         # If the fractional part is zero, remove the fractional part
         if scale > 0:
             if scale >= len(coef):
-                raise ConversionError(
+                raise ValueError(
                     function="BigUInt.from_string(value: String)",
                     message=(
                         'The input value "'
@@ -1478,7 +1459,7 @@ struct BigUInt(
                 )
             for i in range(1, scale + 1):
                 if coef[len(coef) - i] != 0:
-                    raise ConversionError(
+                    raise ValueError(
                         function="BigUInt.from_string(value: String)",
                         message=(
                             'The input value "'
@@ -1557,16 +1538,9 @@ struct BigUInt(
             The number as Int.
 
         Raises:
-            ConversionError: If the number exceeds the size of Int.
+            OverflowError: If the number exceeds the size of Int.
         """
-        try:
-            return self.to_int()
-        except e:
-            raise ConversionError(
-                message="See the above exception.",
-                function="BigUInt.__int__()",
-                previous_error=e^,
-            )
+        return self.to_int()
 
     def write_repr_to[W: Writer](self, mut writer: W):
         """Writes the debug representation to a writer.
@@ -1973,14 +1947,7 @@ struct BigUInt(
         Raises:
             ZeroDivisionError: If the divisor is zero.
         """
-        try:
-            return biguint_arithmetics.floor_divide(self, other)
-        except e:
-            raise ZeroDivisionError(
-                message="See the above exception.",
-                function="BigUInt.__floordiv__(other: Self)",
-                previous_error=e^,
-            )
+        return biguint_arithmetics.floor_divide(self, other)
 
     @always_inline
     def __ceildiv__(self, other: Self) raises -> Self:
@@ -1995,14 +1962,7 @@ struct BigUInt(
         Raises:
             ZeroDivisionError: If the divisor is zero.
         """
-        try:
-            return biguint_arithmetics.ceil_divide(self, other)
-        except e:
-            raise ZeroDivisionError(
-                message="See the above exception.",
-                function="BigUInt.__ceildiv__(other: Self)",
-                previous_error=e^,
-            )
+        return biguint_arithmetics.ceil_divide(self, other)
 
     @always_inline
     def __mod__(self, other: Self) raises -> Self:
@@ -2017,14 +1977,7 @@ struct BigUInt(
         Raises:
             ZeroDivisionError: If the divisor is zero.
         """
-        try:
-            return biguint_arithmetics.floor_modulo(self, other)
-        except e:
-            raise ZeroDivisionError(
-                message="See the above exception.",
-                function="BigUInt.__mod__(other: Self)",
-                previous_error=e^,
-            )
+        return biguint_arithmetics.floor_modulo(self, other)
 
     @always_inline
     def __divmod__(self, other: Self) raises -> Tuple[Self, Self]:
@@ -2055,16 +2008,9 @@ struct BigUInt(
             The power `self` raised to `exponent`.
 
         Raises:
-            ValueError: If the exponent is too large.
+            OverflowError: If the exponent is 1_000_000_000 or more.
         """
-        try:
-            return self.power(exponent)
-        except e:
-            raise ValueError(
-                message="See the above exception.",
-                function="BigUInt.__pow__(exponent: Self)",
-                previous_error=e^,
-            )
+        return self.power(exponent)
 
     @always_inline
     def __pow__(self, exponent: Int) raises -> Self:
@@ -2077,16 +2023,10 @@ struct BigUInt(
             The power `self` raised to `exponent`.
 
         Raises:
-            ValueError: If the exponent is negative or too large.
+            ValueError: If the exponent is negative.
+            OverflowError: If the exponent is 1_000_000_000 or more.
         """
-        try:
-            return self.power(exponent)
-        except e:
-            raise ValueError(
-                message="See the above exception.",
-                function="BigUInt.__pow__(exponent: Int)",
-                previous_error=e^,
-            )
+        return self.power(exponent)
 
     # ===------------------------------------------------------------------=== #
     # Basic binary right-side arithmetic operation dunders
@@ -2195,7 +2135,7 @@ struct BigUInt(
             The power `base` raised to `self`.
 
         Raises:
-            ValueError: If the exponent is too large.
+            OverflowError: If the exponent is 1_000_000_000 or more.
         """
         return base.power(self)
 
@@ -2565,7 +2505,7 @@ struct BigUInt(
 
         Raises:
             ValueError: If the exponent is negative.
-            ValueError: If the exponent is too large, e.g., larger than 1_000_000_000.
+            OverflowError: If the exponent is 1_000_000_000 or more.
         """
         if exponent < 0:
             raise ValueError(
@@ -2582,7 +2522,7 @@ struct BigUInt(
             return Self.from_word_unsafe(1)
 
         if exponent >= 1_000_000_000:
-            raise ValueError(
+            raise OverflowError(
                 function="BigUInt.power(exponent: Int)",
                 message=(
                     "The exponent "
@@ -2610,13 +2550,13 @@ struct BigUInt(
             exponent: The exponent to raise the number to.
 
         Raises:
-            ValueError: If the exponent is too large.
+            OverflowError: If the exponent is 1_000_000_000 or more.
 
         Returns:
             The result of raising this number to the power of `exponent`.
         """
         if len(exponent.words) > 1:
-            raise ValueError(
+            raise OverflowError(
                 function="BigUInt.power(exponent: BigUInt)",
                 message=(
                     "The exponent "

@@ -36,7 +36,7 @@ from decimo.bigfloat.rounding import (
 from decimo.bigint.bigint import BigInt
 from decimo.bigint.bitwise import test_bit, trailing_zeros
 from decimo.biguint.biguint import BigUInt
-from decimo.errors import OverflowError, ValueError
+from decimo.errors import OverflowError
 from decimo.rounding_mode import RoundingMode
 
 

@@ -61,7 +61,7 @@ from decimo.bigfloat.rounding import (
     round_to_precision,
 )
 from decimo.bigint.bigint import BigInt
-from decimo.errors import OverflowError, ValueError
+from decimo.errors import OverflowError
 from decimo.rounding_mode import RoundingMode
 
 

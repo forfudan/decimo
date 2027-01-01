@@ -18,7 +18,7 @@
 
 from std.algorithm import vectorize
 
-from decimo.errors import OverflowError, ValueError
+from decimo.errors import BaseError, OverflowError, ValueError
 
 
 def rjust(s: String, width: Int, fillchar: String = " ") -> String:
@@ -94,24 +94,34 @@ def shortened(text: StringSpan) -> String:
 
 
 @no_inline
-def _raise_invalid_char(c: UInt8, value: StringSpan) raises -> None:
-    # Non-ASCII bytes (>127) are typically a stray UTF-8 lead/continuation
-    # byte; surfacing them via `chr()` produces garbled output that is not
-    # actionable. Include the raw byte value (hex) AND the original input so
-    # users can diagnose encoding issues. Mirrors Decimal128.from_string.
-    if c > 127:
-        raise ValueError(
-            message=String(
-                "Invalid non-ASCII byte {} in numeric string: {}"
-            ).format(hex(Int(c)), value),
-            function="parse_numeric_string()",
-        )
-    raise ValueError(
-        message=String(
-            "Invalid character in the string of the number: {}"
-        ).format(chr(Int(c))),
-        function="parse_numeric_string()",
+def not_a_number(
+    value: StringSpan,
+    reason: String,
+    function: String = "parse_numeric_string()",
+) -> BaseError:
+    """The error for text that is not a number, which it shows.
+
+    Args:
+        value: The text.
+        reason: What is wrong with it.
+        function: The function that reads it.
+
+    Returns:
+        The error.
+    """
+    return ValueError(
+        message='"' + shortened(value) + '" is not a number. ' + reason,
+        function=function,
     )
+
+
+@no_inline
+def _raise_invalid_char(c: UInt8, value: StringSpan) raises -> None:
+    # `chr()` of a byte above 127 would be garbled, as it is only a part of a
+    # character. Its value says more.
+    if c > 127:
+        raise not_a_number(value, "Invalid non-ASCII byte " + hex(Int(c)) + ".")
+    raise not_a_number(value, "Invalid character: " + chr(Int(c)))
 
 
 comptime MAX_SCALE: Int = Int.max // 4
@@ -201,10 +211,7 @@ def parse_numeric_string(
     var n = len(value_bytes)
 
     if n == 0:
-        raise ValueError(
-            message="Empty string.",
-            function="parse_numeric_string()",
-        )
+        raise not_a_number(value, "Empty string.")
 
     var ptr = value_bytes.unsafe_ptr()
 
@@ -268,15 +275,11 @@ def parse_numeric_string(
         elif c == 46:
             last_was_separator = False
             if in_exponent:
-                raise ValueError(
-                    message="Decimal point cannot appear in the exponent part.",
-                    function="parse_numeric_string()",
+                raise not_a_number(
+                    value, "Decimal point cannot appear in the exponent part."
                 )
             if decimal_point_pos != -1:
-                raise ValueError(
-                    message="Decimal point can only appear once.",
-                    function="parse_numeric_string()",
-                )
+                raise not_a_number(value, "Decimal point can only appear once.")
             decimal_point_pos = i
             sign_read = True
 
@@ -284,14 +287,12 @@ def parse_numeric_string(
         elif c == 101 or c == 69:
             last_was_separator = True
             if in_exponent:
-                raise ValueError(
-                    message="Exponential notation can only appear once.",
-                    function="parse_numeric_string()",
+                raise not_a_number(
+                    value, "Exponential notation can only appear once."
                 )
             if total_mantissa_digits == 0:
-                raise ValueError(
-                    message="Exponential notation must follow a number.",
-                    function="parse_numeric_string()",
+                raise not_a_number(
+                    value, "Exponential notation must follow a number."
                 )
             exponent_pos = i
             in_exponent = True
@@ -301,21 +302,19 @@ def parse_numeric_string(
             last_was_separator = True
             if in_exponent:
                 if exponent_sign_read:
-                    raise ValueError(
-                        message=(
+                    raise not_a_number(
+                        value,
+                        (
                             "Exponent sign can only appear once,"
                             " before exponent digits."
                         ),
-                        function="parse_numeric_string()",
                     )
                 exponent_sign_read = True
             else:
                 if sign_read:
-                    raise ValueError(
-                        message=(
-                            "Minus sign can only appear once at the beginning."
-                        ),
-                        function="parse_numeric_string()",
+                    raise not_a_number(
+                        value,
+                        "Minus sign can only appear once at the beginning.",
                     )
                 sign = True
                 sign_read = True
@@ -325,21 +324,19 @@ def parse_numeric_string(
             last_was_separator = True
             if in_exponent:
                 if exponent_sign_read:
-                    raise ValueError(
-                        message=(
+                    raise not_a_number(
+                        value,
+                        (
                             "Exponent sign can only appear once,"
                             " before exponent digits."
                         ),
-                        function="parse_numeric_string()",
                     )
                 exponent_sign_read = True
             else:
                 if sign_read:
-                    raise ValueError(
-                        message=(
-                            "Plus sign can only appear once at the beginning."
-                        ),
-                        function="parse_numeric_string()",
+                    raise not_a_number(
+                        value,
+                        "Plus sign can only appear once at the beginning.",
                     )
                 sign_read = True
 
@@ -347,15 +344,13 @@ def parse_numeric_string(
             _raise_invalid_char(c, value)
 
     if last_was_separator:
-        raise ValueError(
-            message="Unexpected end character in the string of the number.",
-            function="parse_numeric_string()",
+        raise not_a_number(
+            value, "Unexpected end character in the string of the number."
         )
 
     if total_mantissa_digits == 0:
-        raise ValueError(
-            message="No digits found in the string of the number.",
-            function="parse_numeric_string()",
+        raise not_a_number(
+            value, "No digits found in the string of the number."
         )
 
     # ==================================================================

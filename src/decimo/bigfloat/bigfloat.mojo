@@ -350,6 +350,7 @@ struct BigFloat(
 
         Raises:
             ValueError: If the text is not a number.
+            OverflowError: If the exponent is too large.
         """
         self = Self.from_string(value)
 

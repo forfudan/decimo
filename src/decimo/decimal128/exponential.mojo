@@ -223,24 +223,10 @@ def power(base: Decimal128, exponent: Decimal128) raises -> Decimal128:
     # CASE: If the exponent is simple fractions
     # 0.5
     if exponent == decimal128_constants.M0D5():
-        try:
-            return sqrt(base)
-        except e:
-            raise ValueError(
-                message="See the above exception.",
-                function="power()",
-                previous_error=e^,
-            )
+        return sqrt(base)
     # -0.5
     if exponent == Decimal128(5, 0, 0, 0x80010000):
-        try:
-            return Decimal128.ONE() / sqrt(base)
-        except e:
-            raise ZeroDivisionError(
-                message="See the above exception.",
-                function="power()",
-                previous_error=e^,
-            )
+        return Decimal128.ONE() / sqrt(base)
 
     # GENERAL CASE
     # Use the identity x^y = e^(y * ln(x)), with the logarithm, the product

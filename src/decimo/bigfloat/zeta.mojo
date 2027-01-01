@@ -66,7 +66,7 @@ from decimo.bigfloat.rounding import (
 )
 from decimo.bigfloat.trigonometric import _sin_kernel
 from decimo.bigint.bigint import BigInt
-from decimo.errors import OverflowError
+from decimo.errors import OverflowError, RuntimeError
 from decimo.rounding_mode import RoundingMode
 
 
@@ -244,7 +244,7 @@ def _euler_maclaurin(
         if term.is_zero():
             break
         if j > 1 and term > previous:
-            raise Error("zeta() has too few terms for this precision")
+            raise RuntimeError("zeta() has too few terms for this precision")
         if j % 2 == 1:
             total += term
         else:

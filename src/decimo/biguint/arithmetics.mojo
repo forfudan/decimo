@@ -25,11 +25,7 @@ from std.memory import unsafe_memcpy, unsafe_memset_zero
 from decimo.biguint.biguint import WORD_DTYPE, BigUInt, Coefficient
 import decimo.biguint.comparison as biguint_comparison
 import decimo.biguint.ntt as biguint_ntt
-from decimo.errors import (
-    OverflowError,
-    ValueError,
-    ZeroDivisionError,
-)
+from decimo.errors import OverflowError, ValueError, ZeroDivisionError
 from decimo.rounding_mode import RoundingMode
 from decimo.utility import alias_as_immutable_source
 from decimo.word_list import WordList
@@ -4360,14 +4356,7 @@ def floor_modulo(x1: BigUInt, x2: BigUInt) raises -> BigUInt:
         `floor_divide_modulo()`, so they are still taken, just not twice.
     """
     var remainder = BigUInt.zero_with_capacity(4)
-    try:
-        _ = floor_divide_modulo(x1, x2, remainder)
-    except e:
-        raise ZeroDivisionError(
-            message="See the above exception.",
-            function="floor_modulo()",
-            previous_error=e^,
-        )
+    _ = floor_divide_modulo(x1, x2, remainder)
     return remainder^
 
 
@@ -4409,14 +4398,7 @@ def ceil_modulo(x1: BigUInt, x2: BigUInt) raises -> BigUInt:
         ZeroDivisionError: If the divisor is zero.
     """
     var remainder = BigUInt.zero_with_capacity(4)
-    try:
-        _ = floor_divide_modulo(x1, x2, remainder)
-    except e:
-        raise ZeroDivisionError(
-            message="See the above exception.",
-            function="ceil_modulo()",
-            previous_error=e^,
-        )
+    _ = floor_divide_modulo(x1, x2, remainder)
 
     # Rounding the quotient up instead of down moves the remainder to the far
     # side of the divisor. An exact division has nothing to move.
