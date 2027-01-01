@@ -39,7 +39,7 @@ from decimo.errors import (
     ZeroDivisionError,
 )
 from decimo.rounding_mode import RoundingMode
-from decimo.str import rjust, shortened
+from decimo.str import shortened
 
 
 # ===----------------------------------------------------------------------=== #
@@ -441,7 +441,7 @@ def divide(
 
 
 def text_of(value: UInt128, scale: Int, sign: Bool) -> String:
-    """Writes a magnitude with all its decimal places, never an exponent.
+    """Returns a magnitude as text, with all its decimal places.
 
     Args:
         value: The magnitude.
@@ -451,14 +451,129 @@ def text_of(value: UInt128, scale: Int, sign: Bool) -> String:
     Returns:
         The text, such as `-5.00`.
     """
-    var digits = rjust(String(value), scale + 1, "0")
-    var whole = digits.byte_length() - scale
-    var result = String("-") if sign else String()
-    result += digits[byte=:whole]
-    if scale > 0:
-        result += "."
-        result += digits[byte=whole:]
+    var result = String()
+    write_number(result, value, scale, sign)
     return result^
+
+
+def write_number[
+    W: Writer
+](mut writer: W, value: UInt128, scale: Int, sign: Bool):
+    """Writes a magnitude with all its decimal places, never an exponent.
+
+    Parameters:
+        W: The type of the writer.
+
+    Args:
+        writer: The writer to write to.
+        value: The magnitude, of at most 39 digits.
+        scale: How many of its digits are decimal places, at most 38.
+        sign: Whether the number is negative.
+    """
+    # 39 digits, the point and the sign. The text is built from its end.
+    comptime SIZE = 41
+    comptime TEN19 = UInt128(10) ** 19
+    var buffer = Array[UInt8, SIZE](uninitialized=True)
+    var start = SIZE
+    var written = 0
+    var rest = value
+    while True:
+        # Digits are taken from 64-bit numbers, which are fast to divide.
+        var has_more = rest > UInt128(UInt64.max)
+        var part: UInt64
+        if has_more:
+            var quotient = rest // TEN19
+            part = UInt64(rest - quotient * TEN19)
+            rest = quotient
+        else:
+            part = UInt64(rest)
+        # A part with others before it has all its 19 digits. The first part
+        # goes on until there is a digit before the point.
+        var end = written + 19 if has_more else scale + 1
+        while part > 0 or written < end:
+            if written == scale and scale > 0:
+                start -= 1
+                buffer.unsafe_ptr()[unsafe_offset=start] = UInt8(ord("."))
+            var quotient = part // 10
+            start -= 1
+            buffer.unsafe_ptr()[unsafe_offset=start] = UInt8(
+                part - quotient * 10
+            ) + UInt8(ord("0"))
+            part = quotient
+            written += 1
+        if not has_more:
+            break
+    if sign:
+        start -= 1
+        buffer.unsafe_ptr()[unsafe_offset=start] = UInt8(ord("-"))
+    writer.write(
+        StringSpan(
+            unsafe_from_utf8=Span(
+                unsafe_ptr=buffer.unsafe_ptr().unsafe_offset(start),
+                length=SIZE - start,
+            )
+        )
+    )
+
+
+struct PlainNumber(TrivialRegisterPassable):
+    """A number read from text that has only a sign, digits and a point."""
+
+    var is_plain: Bool
+    """False if the text has anything else, or more than 38 digits."""
+    var magnitude: UInt128
+    """The digits as an integer."""
+    var scale: Int
+    """How many of them are decimal places."""
+    var sign: Bool
+    """Whether the number is negative."""
+
+    def __init__(out self, text: StringSpan):
+        """Reads the text in one pass.
+
+        Args:
+            text: The text.
+        """
+        self.is_plain = False
+        self.magnitude = 0
+        self.scale = 0
+        self.sign = False
+        var bytes = text.as_bytes()
+        var length = len(bytes)
+        var index = 0
+        if length > 0 and (
+            bytes[0] == UInt8(ord("-")) or bytes[0] == UInt8(ord("+"))
+        ):
+            self.sign = bytes[0] == UInt8(ord("-"))
+            index = 1
+        var digits = 0
+        var point = -1
+        # The first 19 digits fit in 64 bits, which covers most numbers.
+        var small = UInt64(0)
+        while index < length:
+            var digit = bytes[index] - UInt8(ord("0"))
+            if digit <= 9:
+                digits += 1
+                if digits <= 19:
+                    small = small * 10 + UInt64(digit)
+                elif digits <= 38:
+                    if digits == 20:
+                        self.magnitude = UInt128(small)
+                    self.magnitude = self.magnitude * 10 + UInt128(digit)
+                else:
+                    return
+            elif bytes[index] == UInt8(ord(".")) and point < 0:
+                point = digits
+            else:
+                return
+            index += 1
+        if digits == 0:
+            return
+        if digits <= 19:
+            self.magnitude = UInt128(small)
+        if point >= 0:
+            self.scale = digits - point
+        self.is_plain = True
 
 
 def magnitude_of_digits(

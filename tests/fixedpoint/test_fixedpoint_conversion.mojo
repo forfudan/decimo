@@ -270,5 +270,29 @@ def test_comparison() raises:
     testing.assert_true(Bool(a) and not a.is_zero())
 
 
+def test_text_with_as_many_digits_as_fit() raises:
+    """Digits are read and written in parts of 19, so lengths around that."""
+    for count in [1, 18, 19, 20, 21, 37, 38]:
+        var nines = "9" * count
+        testing.assert_equal(
+            String(FixedPointDecimal[38, 0].from_string(nines)), nines
+        )
+        testing.assert_equal(
+            String(FixedPointDecimal[38, 38].from_string("-0." + nines)),
+            "-0." + nines + "0" * (38 - count),
+        )
+        # A part of zeros keeps all its zeros.
+        var power = "1" + "0" * (count - 1)
+        testing.assert_equal(
+            String(FixedPointDecimal[38, 0].from_string(power)), power
+        )
+    # Zeros in front do not count as digits of the value.
+    testing.assert_equal(
+        String(FixedPointDecimal[12, 2].from_string("0" * 40 + "7.5")), "7.50"
+    )
+    with testing.assert_raises(contains="does not fit"):
+        _ = FixedPointDecimal[38, 0].from_string("9" * 39)
+
+
 def main() raises:
     testing.TestSuite.discover_tests[__functions_in_module()]().run()

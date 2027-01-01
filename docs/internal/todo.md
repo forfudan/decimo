@@ -20,7 +20,6 @@ Work goes down this list. A release follows Mojo's release, not this list: when 
 
 - **`Decimal128` division depends on the layout of the code.** In some programs it is about 15% slower since errors have a kind, with the same number of instructions; in others it is not slower. The cause in the processor is not known.
 - **Compile time of long expressions.** In `Decimal128` and `FixedPointDecimal` it grows faster than the length of a function with many products and quotients. Fewer inlined methods may help.
-- **Text of `FixedPointDecimal`.** Reading and writing take four to five times as long as for `Decimal128`: a list of digits on the way in, several strings on the way out. It matters for large CSV files.
 - **Large multiplication: Schönhage-Strassen.** At 10^6 digits we are about 2.3x GMP (3.8x measured, before lazy reduction gave 1.65x), and division and `sqrt` inherit it. The transform has no cheap idea left; Schönhage-Strassen multiplies by a root of unity with a shift, which is what would close the gap.
 - **Audit 128-bit and 256-bit divisions by a runtime value** in `decimal128/`, `rational/` and `bigint/exponential.mojo`. Each one is a software helper costing 20-40 ns. A constant divisor is fine.
 - **`BigInt.from_string(text)` spends most of its time normalizing the text.** At a million digits it is 6-7x slower than `from_string(text, base=10)`, which converts the same digits with the same code. The underscores, point and exponent need not cost a pass this slow.

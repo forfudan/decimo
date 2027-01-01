@@ -414,6 +414,36 @@ struct FixedPointDecimal[precision: Int, scale: Int](
         function: StaticString,
     ) raises BaseError -> Self:
         """Reads a number, and rounds it if there is a mode."""
+        # Most text has only digits, a point and a sign. Anything else, and
+        # every error, is left to the parser of all types.
+        var plain = fixed_arithmetics.PlainNumber(value)
+        if plain.is_plain:
+            var magnitude = plain.magnitude
+            var places = Self.scale - plain.scale
+            var fits = True
+            if places >= 0:
+                fits = magnitude < power_of_10[DType.uint128](
+                    Self.precision - places
+                )
+                if fits:
+                    magnitude *= power_of_10[DType.uint128](places)
+            elif rounding_mode:
+                magnitude = UInt128(
+                    fixed_arithmetics.drop_digits(
+                        UInt256(magnitude),
+                        -places,
+                        plain.sign,
+                        rounding_mode.value(),
+                    )
+                )
+            else:
+                var step = power_of_10[DType.uint128](-places)
+                var kept = magnitude // step
+                fits = kept * step == magnitude
+                magnitude = kept
+            if fits and magnitude < UInt128(Self._LIMIT):
+                return Self._from_magnitude(magnitude, plain.sign)
+
         var digits, from_scale, sign = parse_numeric_string(value)
         return Self._from_magnitude(
             fixed_arithmetics.magnitude_of_digits(
@@ -926,10 +956,8 @@ struct FixedPointDecimal[precision: Int, scale: Int](
         Args:
             writer: The writer to write to.
         """
-        writer.write(
-            fixed_arithmetics.text_of(
-                self._magnitude(), Self.scale, self._unscaled < 0
-            )
+        fixed_arithmetics.write_number(
+            writer, self._magnitude(), Self.scale, self._unscaled < 0
         )
 
     def write_repr_to[W: Writer](self, mut writer: W):
@@ -1965,7 +1993,6 @@ struct FixedPointDecimal[precision: Int, scale: Int](
             "give the decimal literal a type first, for example"
             " `var rate: FixedPointDecimal[5, 4] = 0.0825`"
         )
-        return {_unscaled = 0}
 
     @always_inline
     def true_divide_to[
@@ -2089,7 +2116,6 @@ struct FixedPointDecimal[precision: Int, scale: Int](
             "give the decimal literal a type first, for example"
             " `var rate: FixedPointDecimal[5, 4] = 0.0825`"
         )
-        return {_unscaled = 0}
 
     # ===------------------------------------------------------------------=== #
     # Rounding within the type
