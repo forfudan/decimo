@@ -73,28 +73,58 @@ from decimo.str import MAX_SCALE, plain_number, shortened
 
 
 # ===----------------------------------------------------------------------=== #
-# The working precision
+# The context
 #
-# `decimal` keeps its precision in a context object, and every operator reads
-# it. Mojo has no global variables, so `BigDecimal`'s own operators round to a
-# compile-time constant of 28 instead. `std.ffi._Global` is the way around
-# that: it hands out a pointer to one heap cell that outlives every call, which
-# is exactly a global by another name.
+# `decimal` keeps its precision in a context object, one for each thread and
+# task, and every operator reads it. The objects are Python's: `Context` is a
+# class in `decimo/__init__.py`, and a `contextvars.ContextVar` there holds the
+# current one. Python then keeps threads and tasks apart, as it does for
+# `decimal`.
 #
-# So the precision lives here, and `decimo/__init__.py` puts a `Context` in
-# front of it that looks like the one in `decimal`. Reading it costs 4.8 ns,
-# measured -- a hash lookup on the name -- against roughly 110 ns for the
-# cheapest operation, so it is paid once per operation and not thought about
-# again.
+# The two things an operation needs, the precision and the rounding mode, are
+# not Python attributes. They are in a `ContextSettings`, a Mojo value inside a
+# small Python object that each `Context` owns. `settings()` asks the
+# `ContextVar` for the current `Context`, and when it is the same object as last
+# time, which it nearly always is, the settings are one pointer away. That costs
+# 3 to 5 ns more than one precision for the whole process did.
+#
+# What is kept from one call to the next is in a `_Global`: Mojo has no global
+# variables, and `std.ffi._Global` hands out a pointer to one heap cell that
+# outlives every call.
 # ===----------------------------------------------------------------------=== #
+
+
+struct ContextSettings(Defaultable, ImplicitlyCopyable, Movable, Writable):
+    """What an operation reads from a context."""
+
+    var precision: Int
+    """The working precision, in significant digits."""
+    var rounding: RoundingMode
+    """The rounding mode, applied wherever an operation rounds."""
+
+    def __init__(out self):
+        """The settings of a new context."""
+        self.precision = 28
+        self.rounding = RoundingMode.ROUND_HALF_EVEN
+
+    def write_to(self, mut writer: Some[Writer]):
+        """Writes the two settings."""
+        writer.write(
+            "prec=", self.precision, ", rounding=", rounding_name(self.rounding)
+        )
+
+
+comptime _ContextVarGet = def(
+    PyObjectPtr, PyObjectPtr, Pointer[PyObjectPtr, MutUntrackedOrigin]
+) thin abi("C") -> c_int
+"""The type of CPython's `PyContextVar_Get`."""
 
 
 struct _State(Defaultable, Movable):
     """Everything an operation needs, in one cell.
 
     Reaching a `_Global` costs about 14 ns, because the runtime hashes its
-    name. Two of them per operation was 28 ns of a 139 ns addition, so both
-    live here and one read serves both.
+    name. So everything lives here and one read serves all of it.
 
     `decimal_type` is the `PyTypeObject*` that a result is allocated against.
     The bindings will find it for you, but `lookup_py_type_object` re-reads
@@ -104,9 +134,19 @@ struct _State(Defaultable, Movable):
     kept.
     """
 
-    var precision: Int
-    var rounding: RoundingMode
-    """The context rounding mode, applied wherever an operation rounds."""
+    var context_var: PythonObject
+    """The `ContextVar` that holds the current `Context`."""
+    var context_var_get: Optional[_ContextVarGet]
+    """`PyContextVar_Get`, looked up once: the bindings do not have it."""
+    var first_context: PythonObject
+    """A Python function that gives a thread without a context its own."""
+    var found_context: PyObjectPtr
+    """Where `PyContextVar_Get` writes its answer."""
+    var last_context: PyObjectPtr
+    """The `Context` that the last operation used. The cell owns a reference,
+    so that no other object can have the same address."""
+    var last_settings: PythonObject
+    """The settings object of `last_context`."""
     var decimal_type: PyTypeObjectPtr
     var decimal128_type: PyTypeObjectPtr
     """The fixed-width type, found the same way and kept for the same
@@ -120,8 +160,12 @@ struct _State(Defaultable, Movable):
     var free_count: Int
 
     def __init__(out self):
-        self.precision = 28
-        self.rounding = RoundingMode.ROUND_HALF_EVEN
+        self.context_var = PythonObject(None)
+        self.context_var_get = None
+        self.first_context = PythonObject(None)
+        self.found_context = PyObjectPtr()
+        self.last_context = PyObjectPtr()
+        self.last_settings = PythonObject(None)
         self.decimal_type = PyTypeObjectPtr()
         self.decimal128_type = PyTypeObjectPtr()
         self.float_function = PythonObject(None)
@@ -244,22 +288,146 @@ def decimal_dealloc(py_self: PyObjectPtr) abi("C"):
 
 
 @always_inline
+def settings(mut cell: _State) raises -> ContextSettings:
+    """The precision and the rounding mode of the current context.
+
+    A copy and not a reference, because an operation can run Python code, such
+    as the `__index__` of an argument, and that code can change the context.
+    """
+    if not cell.context_var_get:
+        raise Error("the context of decimo is not set up")
+    var status = cell.context_var_get.value()(
+        cell.context_var._obj_ptr,
+        PyObjectPtr(),
+        Pointer(to=cell.found_context).unsafe_origin_cast[MutUntrackedOrigin](),
+    )
+    var context = cell.found_context
+    if context and context == cell.last_context:
+        # CPython gave a new reference, and the cell has one already.
+        Python().cpython().Py_DecRef(context)
+        return _settings_in(cell.last_settings)[]
+    return _settings_of_another(cell, Int(status), context)
+
+
+@no_inline
+def _settings_of_another(
+    mut cell: _State, status: Int, found: PyObjectPtr
+) raises -> ContextSettings:
+    """Goes on from `settings()` when the context is not the last one, and
+    remembers the new one.
+
+    Args:
+        cell: The state of the module.
+        status: What `PyContextVar_Get` returned.
+        found: The context, as a new reference, or null if there is none yet.
+    """
+    if status != 0:
+        raise Python().cpython().get_error()
+    var context: PythonObject
+    if found:
+        context = PythonObject(from_owned=found)
+    else:
+        context = cell.first_context()
+    var object = context._settings
+    var result = object.downcast_value_ptr[ContextSettings]()[]
+    var previous = cell.last_context
+    cell.last_context = context^.steal_data()
+    cell.last_settings = object^
+    # Last, because it can run Python code, which can come back here.
+    if previous:
+        Python().cpython().Py_DecRef(previous)
+    return result
+
+
+def settings_from(
+    mut cell: _State, context: PyObjectPtr
+) raises -> ContextSettings:
+    """The settings of a `context=` argument, or the current ones if it is null
+    or `None`.
+
+    Raises:
+        TypeError: If the argument is not a `Context` of decimo.
+    """
+    if not context:
+        return settings(cell)
+    var given = PythonObject(from_borrowed=context)
+    if given is PythonObject(None):
+        return settings(cell)
+    try:
+        return given._settings.downcast_value_ptr[ContextSettings]()[]
+    except:
+        raise TypeError("the context must be a decimo.Context")
+
+
+@always_inline
 def precision() raises -> Int:
-    """The working precision, in significant digits."""
-    return _STATE.get_or_create_ptr()[].precision
+    """The precision of the current context, in significant digits."""
+    return settings(state()[]).precision
 
 
-def get_precision() raises -> PythonObject:
-    """Read the working precision. Called by `Context.prec`."""
-    return PythonObject(precision())
+def set_context_hooks(
+    context_var: PythonObject, first_context: PythonObject
+) raises -> PythonObject:
+    """Hands over the `ContextVar` and the function that gives a thread its
+    first context. Called by `decimo/__init__.py` when it is imported.
+
+    Returns the `ContextVar` to use. That is the one of the first import, if the
+    package is imported again or reloaded: there is one copy of this module, so
+    all copies of the package have to share the variable that it reads.
+    """
+    ref cell = state()[]
+    cell.first_context = first_context
+    if cell.context_var_get:
+        return cell.context_var
+    var symbol = Python().cpython().lib.get_symbol[NoneType]("PyContextVar_Get")
+    if not symbol:
+        raise Error("this Python has no PyContextVar_Get")
+    var address = symbol.value()
+    cell.context_var_get = Pointer(to=address).unsafe_bitcast[
+        _ContextVarGet
+    ]()[]
+    cell.context_var = context_var
+    return context_var
 
 
-def set_precision(value: PythonObject) raises -> PythonObject:
-    """Set the working precision. Called by `Context.prec`."""
-    var digits = Int(py=value)
-    if digits < 1:
-        raise Error("precision must be at least 1")
-    _STATE.get_or_create_ptr()[].precision = digits
+@always_inline
+def _settings_in(
+    object: PythonObject,
+) -> Pointer[ContextSettings, MutUntrackedOrigin]:
+    """The value inside a settings object. Only for an object of that type."""
+    ref mojo_object = object._obj_ptr.bitcast[
+        PyMojoObject[ContextSettings]
+    ]().value()[]
+    return Pointer(to=mojo_object.mojo_value).unsafe_origin_cast[
+        MutUntrackedOrigin
+    ]()
+
+
+def settings_get_precision(py_self: PythonObject) raises -> PythonObject:
+    """Read the precision. Called by `Context.prec`."""
+    return PythonObject(_settings_in(py_self)[].precision)
+
+
+def settings_set_precision(
+    py_self: PythonObject, value: PythonObject
+) raises -> PythonObject:
+    """Set the precision. Called by `Context.prec`, which checks the value."""
+    _settings_in(py_self)[].precision = Int(py=value)
+    return PythonObject(None)
+
+
+def settings_get_rounding(py_self: PythonObject) raises -> PythonObject:
+    """Read the rounding mode as `decimal`'s string. Called by
+    `Context.rounding`."""
+    return PythonObject(rounding_name(_settings_in(py_self)[].rounding))
+
+
+def settings_set_rounding(
+    py_self: PythonObject, value: PythonObject
+) raises -> PythonObject:
+    """Set the rounding mode from `decimal`'s string. Called by
+    `Context.rounding`, which checks the value."""
+    _settings_in(py_self)[].rounding = rounding_from(value)
     return PythonObject(None)
 
 
@@ -271,26 +439,13 @@ def module_pi() raises -> PythonObject:
     with binary splitting, so a thousand digits takes tens of microseconds.
     """
     ref cell = state()[]
-    return new_decimal(cell, BigDecimal.pi(cell.precision))
+    return new_decimal(cell, BigDecimal.pi(settings(cell).precision))
 
 
 def module_e() raises -> PythonObject:
     """`e()`: the constant to the context precision."""
     ref cell = state()[]
-    return new_decimal(cell, BigDecimal.e(cell.precision))
-
-
-def get_rounding() raises -> PythonObject:
-    """Read the context rounding mode as `decimal`'s string. Called by
-    `Context.rounding`."""
-    return PythonObject(rounding_name(_STATE.get_or_create_ptr()[].rounding))
-
-
-def set_rounding(value: PythonObject) raises -> PythonObject:
-    """Set the context rounding mode from `decimal`'s string. Called by
-    `Context.rounding`."""
-    _STATE.get_or_create_ptr()[].rounding = rounding_from(value)
-    return PythonObject(None)
+    return new_decimal(cell, BigDecimal.e(settings(cell).precision))
 
 
 def rounding_name(mode: RoundingMode) -> String:
@@ -316,10 +471,10 @@ def round_to_context(var value: BigDecimal) raises -> BigDecimal:
 
     What `+x` does, and what every operation does to its result.
     """
-    ref cell = state()[]
+    var context = settings(state()[])
     value.round_to_precision_inplace(
-        precision=cell.precision,
-        rounding_mode=cell.rounding,
+        precision=context.precision,
+        rounding_mode=context.rounding,
         remove_extra_digit_due_to_rounding=True,
         fill_zeros_to_precision=False,
     )
@@ -356,7 +511,7 @@ def constructor_argument(
     """The one argument of `Decimal()` or `Decimal128()`, by position or as
     `value=`, or `None` if there is none.
 
-    `context=` is accepted and not used, as everywhere in the package. With
+    `context=` is accepted and not used, because nothing is rounded here. With
     `separator=` or `decimal_point=`, the text comes back in the plain form.
     """
     var separator = String("")
@@ -1001,7 +1156,7 @@ def decimal128_quantize(
     var value = py_self.unchecked_downcast_value_ptr[Decimal128]()[]
     var result: Decimal128
     try:
-        result = value.quantize(target, cell.rounding)
+        result = value.quantize(target, settings(cell).rounding)
     except:
         # `Decimal` and `decimal` call this InvalidOperation as well.
         return raise_as["PyExc_ValueError"](
@@ -1020,7 +1175,9 @@ def decimal128_round(
     """
     ref cell = state()[]
     var value = py_self.unchecked_downcast_value_ptr[Decimal128]()[]
-    return new_decimal128(cell, value.round(_index(places), cell.rounding))
+    return new_decimal128(
+        cell, value.round(_index(places), settings(cell).rounding)
+    )
 
 
 def decimal128_floordiv(
@@ -1173,15 +1330,20 @@ def PyInit__decimo() abi("C") -> PythonObject:
     try:
         var m = PythonModuleBuilder("_decimo")
 
-        m.def_function[get_precision]("get_precision")
-        m.def_function[set_precision]("set_precision")
+        m.def_function[set_context_hooks]("_set_context_hooks")
+        _ = (
+            m.add_type[ContextSettings]("_ContextSettings")
+            .def_init_defaultable[ContextSettings]()
+            .def_method[settings_get_precision]("precision")
+            .def_method[settings_set_precision]("set_precision")
+            .def_method[settings_get_rounding]("rounding")
+            .def_method[reported[settings_set_rounding]]("set_rounding")
+        )
         m.def_function[decimal128_maximum]("decimal128_max_value")
         m.def_function[decimal128_minimum]("decimal128_min_value")
         m.def_function[plain_integer_text]("_plain_integer_text")
         m.def_function[module_pi]("pi")
         m.def_function[module_e]("e")
-        m.def_function[get_rounding]("get_rounding")
-        m.def_function[reported[set_rounding]]("set_rounding")
 
         ref decimal_builder = m.add_type[BigDecimal]("Decimal")
 
@@ -1980,7 +2142,7 @@ def rounding_from(py_mode: PythonObject) raises -> RoundingMode:
     `None` means the context's current mode, as in `decimal`.
     """
     if py_mode is PythonObject(None):
-        return state()[].rounding
+        return settings(state()[]).rounding
     var name: String
     try:
         name = text_of(py_mode)
@@ -2241,7 +2403,7 @@ def bigdecimal_add(
     """Return self + other."""
     var self_ptr = py_self.unchecked_downcast_value_ptr[BigDecimal]()
     ref cell = state()[]
-    var digits = cell.precision
+    var digits = settings(cell).precision
     var result: BigDecimal
     if is_same_type(other, py_self):
         result = self_ptr[].add(
@@ -2277,7 +2439,7 @@ def bigdecimal_sub(
     """Return self - other."""
     var self_ptr = py_self.unchecked_downcast_value_ptr[BigDecimal]()
     ref cell = state()[]
-    var digits = cell.precision
+    var digits = settings(cell).precision
     var result: BigDecimal
     if is_same_type(other, py_self):
         result = self_ptr[].subtract(
@@ -2313,7 +2475,7 @@ def bigdecimal_mul(
     """Return self * other."""
     var self_ptr = py_self.unchecked_downcast_value_ptr[BigDecimal]()
     ref cell = state()[]
-    var digits = cell.precision
+    var digits = settings(cell).precision
     var result: BigDecimal
     if is_same_type(other, py_self):
         result = self_ptr[].multiply(
@@ -2349,7 +2511,7 @@ def bigdecimal_div(
     """Return self / other."""
     var self_ptr = py_self.unchecked_downcast_value_ptr[BigDecimal]()
     ref cell = state()[]
-    var digits = cell.precision
+    var digits = settings(cell).precision
     var result: BigDecimal
     if is_same_type(other, py_self):
         try:
@@ -2634,8 +2796,8 @@ def _power_to_context(
     The context mode is applied by the library, which decides it rather than
     approximating with guard digits.
     """
-    ref cell = state()[]
-    return base.power(cell.precision, cell.rounding, exponent=exponent)
+    var context = settings(state()[])
+    return base.power(context.precision, context.rounding, exponent=exponent)
 
 
 def bigdecimal_neg(py_self: PythonObject) raises -> PythonObject:
@@ -2907,9 +3069,9 @@ def bigdecimal_min(
 # ===----------------------------------------------------------------------=== #
 # The rest of the `decimal.Decimal` method surface
 #
-# `decimal` gives most of these an optional trailing `context` argument. We
-# accept it positionally and ignore it: there is one context here, and it is
-# the one the value was going to use anyway.
+# These use the current context. `decimal` gives most of them an optional
+# trailing `context` argument, which they refuse here: `Context` has a method
+# for each of them, such as `context.max(x, y)`.
 # ===----------------------------------------------------------------------=== #
 
 
@@ -3001,10 +3163,11 @@ def bigdecimal_fma(
     var addend = as_decimal(py_self, third)
     ref cell = state()[]
     try:
+        var context = settings(cell)
         var result = (
             self_ptr[]
             .multiply(factor, precision=0)
-            .add(addend, cell.precision, cell.rounding)
+            .add(addend, context.precision, context.rounding)
         )
         return new_decimal(cell, result^)
     except e:
@@ -3233,6 +3396,7 @@ def _binary_slot[
         var ours = decimal_type_ptr(cell)
         var left_is_ours = cpython.Py_TYPE(left) == ours
         var right_is_ours = cpython.Py_TYPE(right) == ours
+        var context = settings(cell)
 
         var result: BigDecimal
         if left_is_ours and right_is_ours:
@@ -3240,8 +3404,8 @@ def _binary_slot[
             result = operation(
                 _value_of(left)[],
                 _value_of(right)[],
-                cell.precision,
-                cell.rounding,
+                context.precision,
+                context.rounding,
             )
         elif left_is_ours:
             var converted: BigDecimal
@@ -3250,7 +3414,10 @@ def _binary_slot[
             except:
                 return _not_implemented_ptr()
             result = operation(
-                _value_of(left)[], converted, cell.precision, cell.rounding
+                _value_of(left)[],
+                converted,
+                context.precision,
+                context.rounding,
             )
         elif right_is_ours:
             var converted: BigDecimal
@@ -3259,7 +3426,10 @@ def _binary_slot[
             except:
                 return _not_implemented_ptr()
             result = operation(
-                converted, _value_of(right)[], cell.precision, cell.rounding
+                converted,
+                _value_of(right)[],
+                context.precision,
+                context.rounding,
             )
         else:
             return _not_implemented_ptr()
@@ -3559,9 +3729,8 @@ def _compare_answer(order: Int8, operation: c_int) raises -> PyObjectPtr:
 # vectorcall signature directly: CPython hands over a plain array of arguments
 # and a count, and the count is what says whether the optional one is there.
 #
-# `decimal` gives most of these a trailing `context` argument. We accept it
-# and ignore it: there is one context here, and it is the one the value was
-# going to use anyway.
+# Most of these take a `context` argument, as in `decimal`, and use it in place
+# of the current one. `settings_from()` reads it.
 #
 # The ones a program actually writes with a keyword -- `quantize(exp,
 # rounding=ROUND_HALF_UP)` above all, which is how money code spells itself --
@@ -3697,6 +3866,7 @@ def method_quantize(
         ref cpython = Python().cpython()
         var given = PyObjectPtr()
         var rounding = PyObjectPtr()
+        var given_context = PyObjectPtr()
         try:
             var count = Int(cpython.PyObject_Length(py_args))
             _at_most(count, 3)
@@ -3706,6 +3876,8 @@ def method_quantize(
                 # The common call, and the one worth keeping cheap.
                 if count > 1:
                     rounding = cpython.PyTuple_GetItem(py_args, 1)
+                if count > 2:
+                    given_context = cpython.PyTuple_GetItem(py_args, 2)
             else:
                 var args = PythonObject(from_borrowed=py_args)
                 var taken = 0
@@ -3718,13 +3890,14 @@ def method_quantize(
                 (named, taken) = _keyword_argument(
                     args, py_kwargs, 1, "rounding", taken
                 )
-                # The context argument is accepted and ignored; see above.
-                (_, taken) = _keyword_argument(
-                    args, py_kwargs, 2, "context", taken
-                )
-                _no_other_keywords(py_kwargs, taken)
                 if named is not PythonObject(None):
                     rounding = named._obj_ptr
+                (named, taken) = _keyword_argument(
+                    args, py_kwargs, 2, "context", taken
+                )
+                if named is not PythonObject(None):
+                    given_context = named._obj_ptr
+                _no_other_keywords(py_kwargs, taken)
             if not given:
                 raise Error("quantize() takes at least 1 argument (0 given)")
         except e:
@@ -3738,7 +3911,8 @@ def method_quantize(
         else:
             template = _converted(PythonObject(from_borrowed=given))
 
-        var mode = cell.rounding
+        var context = settings_from(cell, given_context)
+        var mode = context.rounding
         if rounding:
             var named = PythonObject(from_borrowed=rounding)
             if named is not PythonObject(None):
@@ -3751,7 +3925,7 @@ def method_quantize(
                 mode = rounding_from(named)
 
         if _needs_more_digits(
-            _value_of(py_self)[], template.scale, cell.precision
+            _value_of(py_self)[], template.scale, context.precision
         ):
             return _raise_value_error(
                 "quantize result has too many digits for current context"
@@ -3759,7 +3933,7 @@ def method_quantize(
         var result = _value_of(py_self)[].quantize(template, mode)
         # `decimal` refuses a quantize whose result needs more digits than
         # the context allows: InvalidOperation, which is ValueError here.
-        if result.coefficient.number_of_digits() > cell.precision:
+        if result.coefficient.number_of_digits() > context.precision:
             return _raise_value_error(
                 "quantize result has too many digits for current context"
             )
@@ -3776,9 +3950,9 @@ def _method_to_precision[
 ) -> PyObjectPtr:
     """The shared body of `sqrt`, `exp`, `ln` and `log10`.
 
-    Each takes an optional context that we ignore and an optional rounding, and
-    each can be handed a value outside its domain, which is a `ValueError`
-    rather than a bare `Exception`.
+    Each takes an optional context and an optional rounding, and each can be
+    handed a value outside its domain, which is a `ValueError` rather than a bare
+    `Exception`.
 
     Half to even by default, whatever the context rounding says, which is
     what `decimal` does with these. `rounding=` is decimo's own way to ask
@@ -3787,21 +3961,25 @@ def _method_to_precision[
     """
     try:
         var rounding = PyObjectPtr()
+        var given_context = PyObjectPtr()
         try:
             ref cpython = Python().cpython()
             var count = Int(cpython.PyObject_Length(py_args))
             _at_most(count, 2)
             if not py_kwargs:
-                # Positionally, `rounding` follows the ignored context.
+                if count > 0:
+                    given_context = cpython.PyTuple_GetItem(py_args, 0)
                 if count > 1:
                     rounding = cpython.PyTuple_GetItem(py_args, 1)
             else:
                 var args = PythonObject(from_borrowed=py_args)
                 var taken = 0
                 var named: PythonObject
-                (_, taken) = _keyword_argument(
+                (named, taken) = _keyword_argument(
                     args, py_kwargs, 0, "context", taken
                 )
+                if named is not PythonObject(None):
+                    given_context = named._obj_ptr
                 (named, taken) = _keyword_argument(
                     args, py_kwargs, 1, "rounding", taken
                 )
@@ -3824,9 +4002,10 @@ def _method_to_precision[
                 mode = rounding_from(named)
 
         ref cell = state()[]
+        var context = settings_from(cell, given_context)
         var result: BigDecimal
         try:
-            result = operation(_value_of(py_self)[], cell.precision, mode)
+            result = operation(_value_of(py_self)[], context.precision, mode)
         except e:
             return function_failed(e, message)
         return new_decimal(cell, result^).steal_data()
@@ -3958,9 +4137,9 @@ def method_log10(
 #
 # `decimal` offers `sqrt`, `exp`, `ln` and `log10` and stops there. The
 # twenty-three below are decimo's own, and they are exposed exactly as those four
-# are: the context precision, an optional context that is accepted and
-# ignored, and an optional `rounding` which is decimo's addition and defaults
-# to half to even. Each answer is decided rather than approximated, because
+# are: the context precision, an optional `context` to use in place of the
+# current one, and an optional `rounding` which is decimo's addition and
+# defaults to half to even. Each answer is decided rather than approximated, because
 # the methods underneath are the `_rounded` forms.
 #
 # `sin`, `cos`, `tan` and `arctan` are not new to the library -- only to
@@ -4297,13 +4476,15 @@ def _method_pair_to_precision[
         ref cpython = Python().cpython()
         var given = PyObjectPtr()
         var rounding = PyObjectPtr()
+        var given_context = PyObjectPtr()
         try:
             var count = Int(cpython.PyObject_Length(py_args))
             _at_most(count, 3)
             if count > 0:
                 given = cpython.PyTuple_GetItem(py_args, 0)
             if not py_kwargs:
-                # Positionally, `rounding` follows the ignored context.
+                if count > 1:
+                    given_context = cpython.PyTuple_GetItem(py_args, 1)
                 if count > 2:
                     rounding = cpython.PyTuple_GetItem(py_args, 2)
             else:
@@ -4315,9 +4496,11 @@ def _method_pair_to_precision[
                 )
                 if taken > 0:
                     given = named._obj_ptr
-                (_, taken) = _keyword_argument(
+                (named, taken) = _keyword_argument(
                     args, py_kwargs, 1, "context", taken
                 )
+                if named is not PythonObject(None):
+                    given_context = named._obj_ptr
                 (named, taken) = _keyword_argument(
                     args, py_kwargs, 2, "rounding", taken
                 )
@@ -4352,10 +4535,11 @@ def _method_pair_to_precision[
                     )
                 mode = rounding_from(named)
 
+        var context = settings_from(cell, given_context)
         var result: BigDecimal
         try:
             result = operation(
-                _value_of(py_self)[], other, cell.precision, mode
+                _value_of(py_self)[], other, context.precision, mode
             )
         except e:
             return function_failed(e, message)
@@ -4420,17 +4604,20 @@ def method_to_integral(
 ) abi("C") -> PyObjectPtr:
     """`to_integral_value(rounding=None, context=None)`.
 
-    `None` is the context mode.
+    The mode is that of `context` when `rounding` is `None`.
     """
     try:
         ref cpython = Python().cpython()
         var rounding = PyObjectPtr()
+        var given_context = PyObjectPtr()
         try:
             var count = Int(cpython.PyObject_Length(py_args))
             _at_most(count, 2)
             if not py_kwargs:
                 if count > 0:
                     rounding = cpython.PyTuple_GetItem(py_args, 0)
+                if count > 1:
+                    given_context = cpython.PyTuple_GetItem(py_args, 1)
             else:
                 var args = PythonObject(from_borrowed=py_args)
                 var taken = 0
@@ -4438,15 +4625,17 @@ def method_to_integral(
                 (named, taken) = _keyword_argument(
                     args, py_kwargs, 0, "rounding", taken
                 )
-                (_, taken) = _keyword_argument(
-                    args, py_kwargs, 1, "context", taken
-                )
-                _no_other_keywords(py_kwargs, taken)
                 if named is not PythonObject(None):
                     rounding = named._obj_ptr
+                (named, taken) = _keyword_argument(
+                    args, py_kwargs, 1, "context", taken
+                )
+                if named is not PythonObject(None):
+                    given_context = named._obj_ptr
+                _no_other_keywords(py_kwargs, taken)
         except e:
             return _raise_type_error(e)
-        var mode = state()[].rounding
+        var mode = settings_from(state()[], given_context).rounding
         var given = PythonObject(
             from_borrowed=rounding
         ) if rounding else PythonObject(None)
@@ -4495,14 +4684,15 @@ def fastcall_round(
             )
             return integer_of(value).steal_data()
         ref cell = state()[]
+        var context = settings(cell)
         var scale = _index(places)
-        if _needs_more_digits(_value_of(py_self)[], scale, cell.precision):
+        if _needs_more_digits(_value_of(py_self)[], scale, context.precision):
             return _raise_value_error(
                 "quantize result has too many digits for current context"
             )
-        var result = _value_of(py_self)[].round(scale, cell.rounding)
+        var result = _value_of(py_self)[].round(scale, context.rounding)
         # `round(x, n)` is a quantize, with the same limit.
-        if result.coefficient.number_of_digits() > cell.precision:
+        if result.coefficient.number_of_digits() > context.precision:
             return _raise_value_error(
                 "quantize result has too many digits for current context"
             )
@@ -4554,7 +4744,7 @@ def bigdecimal_next_plus(py_self: PythonObject) raises -> PythonObject:
     var self_ptr = py_self.unchecked_downcast_value_ptr[BigDecimal]()
     if self_ptr[].is_zero():
         return raise_as["PyExc_ValueError"]("no value is next to zero")
-    var result = bigdecimal_spec.next_plus(self_ptr[], cell.precision)
+    var result = bigdecimal_spec.next_plus(self_ptr[], settings(cell).precision)
     return new_decimal(cell, result^)
 
 
@@ -4564,7 +4754,9 @@ def bigdecimal_next_minus(py_self: PythonObject) raises -> PythonObject:
     var self_ptr = py_self.unchecked_downcast_value_ptr[BigDecimal]()
     if self_ptr[].is_zero():
         return raise_as["PyExc_ValueError"]("no value is next to zero")
-    var result = bigdecimal_spec.next_minus(self_ptr[], cell.precision)
+    var result = bigdecimal_spec.next_minus(
+        self_ptr[], settings(cell).precision
+    )
     return new_decimal(cell, result^)
 
 
@@ -4577,7 +4769,9 @@ def bigdecimal_next_toward(
     var target = as_decimal(py_self, other)
     if self_ptr[].is_zero() and not (self_ptr[] == target):
         return raise_as["PyExc_ValueError"]("no value is next to zero")
-    var result = bigdecimal_spec.next_toward(self_ptr[], target, cell.precision)
+    var result = bigdecimal_spec.next_toward(
+        self_ptr[], target, settings(cell).precision
+    )
     return new_decimal(cell, result^)
 
 
@@ -4591,7 +4785,7 @@ def bigdecimal_shift(
         var result = bigdecimal_spec.shift(
             py_self.unchecked_downcast_value_ptr[BigDecimal]()[],
             places,
-            cell.precision,
+            settings(cell).precision,
         )
         return new_decimal(cell, result^)
     except:
@@ -4610,7 +4804,7 @@ def bigdecimal_rotate(
         var result = bigdecimal_spec.rotate(
             py_self.unchecked_downcast_value_ptr[BigDecimal]()[],
             places,
-            cell.precision,
+            settings(cell).precision,
         )
         return new_decimal(cell, result^)
     except:
@@ -4635,7 +4829,7 @@ def bigdecimal_logical_and(
         var result = bigdecimal_spec.logical_and(
             py_self.unchecked_downcast_value_ptr[BigDecimal]()[],
             operand,
-            cell.precision,
+            settings(cell).precision,
         )
         return new_decimal(cell, result^)
     except:
@@ -4652,7 +4846,7 @@ def bigdecimal_logical_or(
         var result = bigdecimal_spec.logical_or(
             py_self.unchecked_downcast_value_ptr[BigDecimal]()[],
             operand,
-            cell.precision,
+            settings(cell).precision,
         )
         return new_decimal(cell, result^)
     except:
@@ -4669,7 +4863,7 @@ def bigdecimal_logical_xor(
         var result = bigdecimal_spec.logical_xor(
             py_self.unchecked_downcast_value_ptr[BigDecimal]()[],
             operand,
-            cell.precision,
+            settings(cell).precision,
         )
         return new_decimal(cell, result^)
     except:
@@ -4682,7 +4876,7 @@ def bigdecimal_logical_invert(py_self: PythonObject) raises -> PythonObject:
         ref cell = state()[]
         var result = bigdecimal_spec.logical_invert(
             py_self.unchecked_downcast_value_ptr[BigDecimal]()[],
-            cell.precision,
+            settings(cell).precision,
         )
         return new_decimal(cell, result^)
     except:

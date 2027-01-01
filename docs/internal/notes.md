@@ -570,6 +570,12 @@ Paid without much argument: without a context there is no drop-in replacement,
 and 25 ns of 141 is a smaller thing than the 110 ns of fixed call overhead
 sitting underneath it.
 
+Since 2027-01-01 the context is a Python object in a `ContextVar`, one for each
+thread, as in `decimal`. `PyContextVar_Get` and the check that the context is the
+same as last time cost 3 to 5 ns more, 5% to 14% of the cheapest operations.
+Looking the function up by name on each call would cost 130 ns, so its address
+is kept.
+
 ### Where decimo actually stands against CPython's `decimal` (20260827)
 
 Now that the same source file runs under both (`python/benchmarks/compare.py`),

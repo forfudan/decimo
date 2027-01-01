@@ -21,12 +21,9 @@ try:
     from ._decimo import Decimal, Decimal128 as _Decimal128
     from ._decimo import decimal128_max_value as _decimal128_max_value
     from ._decimo import decimal128_min_value as _decimal128_min_value
-    from ._decimo import get_precision as _get_precision
-    from ._decimo import set_precision as _set_precision
+    from ._decimo import _ContextSettings, _set_context_hooks
     from ._decimo import pi as _pi
     from ._decimo import e as _e
-    from ._decimo import get_rounding as _get_rounding
-    from ._decimo import set_rounding as _set_rounding
 except ImportError as _err:
     raise ImportError(
         "decimo requires a compiled Mojo extension (_decimo native module).\n"
@@ -58,6 +55,8 @@ from ._bigint import (
 
 import sys as _sys
 from collections import namedtuple as _namedtuple
+from contextvars import ContextVar as _ContextVar
+from operator import index as _index
 
 
 #: A shorter name for the same type, as the Mojo library has.
@@ -656,14 +655,19 @@ class FloatOperation(DecimalException, TypeError):
 
 # --- Context ---------------------------------------------------------------
 #
-# `decimal` reads its precision out of a per-thread context, and so do we. The
-# value itself lives in Mojo -- see the comment at the top of
-# `python/decimo_module.mojo` -- because that is where the arithmetic reads it.
-# This class is the same interface over it.
-#
-# One context, not one per thread: Mojo's global is process-wide. That is a
-# real difference from `decimal`, and it is written down rather than hidden.
+# The current context is in a `ContextVar`, as in `decimal`, so each thread has
+# its own, and so has each `asyncio` task that uses `localcontext()` or
+# `setcontext()`. The precision and the rounding mode of a `Context` are in a
+# small Mojo object, `_settings`, because the arithmetic reads them there. See
+# the comment at the top of `python/decimo_module.mojo`.
 
+
+MAX_PREC = 999999999999999999
+MAX_EMAX = 999999999999999999
+MIN_EMIN = -999999999999999999
+MIN_ETINY = MIN_EMIN - (MAX_PREC - 1)
+HAVE_THREADS = True
+HAVE_CONTEXTVAR = True
 
 _ROUNDING_MODES = (
     "ROUND_HALF_EVEN",
@@ -677,9 +681,11 @@ _ROUNDING_MODES = (
 
 
 def _checked_prec(value):
-    value = int(value)
+    value = _index(value)
     if value < 1:
         raise ValueError("prec must be at least 1")
+    if value > MAX_PREC:
+        raise ValueError(f"prec must be at most {MAX_PREC}")
     return value
 
 
@@ -699,22 +705,40 @@ class Context:
     `Emax`, `flags` and `traps` are stored and never acted on, since decimo has
     unbounded exponents and no signals.
 
-    A `Context` you build yourself is a value: it changes nothing until you
-    hand it to `setcontext()` or `localcontext()`. The one `getcontext()`
-    returns is live -- its `prec` and `rounding` are the process-wide state
-    every operation reads.
+    A `Context` changes nothing until you hand it to `setcontext()` or
+    `localcontext()`. Changing the one that `getcontext()` returns changes what
+    the following operations do.
     """
 
     __slots__ = (
-        "_prec",
-        "_rounding",
+        "_settings",
         "_Emin",
         "_Emax",
         "_capitals",
         "_clamp",
         "flags",
         "traps",
+        "__weakref__",
     )
+
+    def __new__(cls, *args, **kwargs):
+        self = super().__new__(cls)
+        # Made once and never replaced: the Mojo side keeps a pointer to it.
+        self._settings = _ContextSettings()
+        # What is not given comes from `DefaultContext`, as in `decimal`.
+        self._take(DefaultContext)
+        return self
+
+    def _take(self, other):
+        """Copy the settings of another context, but not its flags."""
+        self.prec = other.prec
+        self.rounding = other.rounding
+        self._Emin = other._Emin
+        self._Emax = other._Emax
+        self._capitals = other._capitals
+        self._clamp = other._clamp
+        self.flags = {}
+        self.traps = dict(other.traps)
 
     def __init__(
         self,
@@ -727,32 +751,38 @@ class Context:
         flags=None,
         traps=None,
     ):
-        self._prec = 28 if prec is None else _checked_prec(prec)
-        self._rounding = (
-            ROUND_HALF_EVEN if rounding is None else _checked_rounding(rounding)
-        )
-        self._Emin = Emin if Emin is not None else -999999
-        self._Emax = Emax if Emax is not None else 999999
-        self._capitals = 1 if capitals is None else capitals
-        self._clamp = 0 if clamp is None else clamp
-        self.flags = {} if flags is None else dict(flags)
-        self.traps = {} if traps is None else dict(traps)
+        if prec is not None:
+            self.prec = prec
+        if rounding is not None:
+            self.rounding = rounding
+        if Emin is not None:
+            self.Emin = Emin
+        if Emax is not None:
+            self.Emax = Emax
+        if capitals is not None:
+            self.capitals = capitals
+        if clamp is not None:
+            self.clamp = clamp
+        if flags is not None:
+            self.flags = dict(flags)
+        if traps is not None:
+            self.traps = dict(traps)
 
     @property
     def prec(self):
-        return self._prec
+        return self._settings.precision()
 
     @prec.setter
     def prec(self, value):
-        self._prec = _checked_prec(value)
+        self._settings.set_precision(_checked_prec(value))
 
     @property
     def rounding(self):
-        return self._rounding
+        return self._settings.rounding()
 
     @rounding.setter
     def rounding(self, value):
-        self._rounding = _checked_rounding(value)
+        self._settings.set_rounding(_checked_rounding(value))
 
     @property
     def Emin(self):
@@ -787,18 +817,24 @@ class Context:
         self._clamp = int(value)
 
     def copy(self):
-        return Context(
-            prec=self.prec,
-            rounding=self.rounding,
-            Emin=self.Emin,
-            Emax=self.Emax,
-            capitals=self.capitals,
-            clamp=self.clamp,
-            flags=self.flags,
-            traps=self.traps,
-        )
+        new = Context.__new__(Context)
+        new._take(self)
+        new.flags = dict(self.flags)
+        return new
 
     __copy__ = copy
+
+    def __reduce__(self):
+        return type(self), (
+            self.prec,
+            self.rounding,
+            self.Emin,
+            self.Emax,
+            self.capitals,
+            self.clamp,
+            self.flags,
+            self.traps,
+        )
 
     def clear_flags(self):
         self.flags = {}
@@ -808,11 +844,11 @@ class Context:
 
     def create_decimal(self, value="0"):
         """Build a Decimal, then round it to this context's precision."""
-        with localcontext(self):
+        with _LocalContext(self):
             return +Decimal(value)
 
     def create_decimal_from_float(self, value):
-        with localcontext(self):
+        with _LocalContext(self):
             return +Decimal(float(value))
 
     def Etiny(self):
@@ -830,71 +866,104 @@ class Context:
         )
 
 
-class _CurrentContext(Context):
-    """What `getcontext()` returns: `prec` and `rounding` live in the Mojo
-    module, where every operation reads them without a Python call."""
+# `decimal` exposes these; a program that prints them should still work.
+# Same settings as in `decimal`: BasicContext and ExtendedContext are nine
+# digits, and BasicContext rounds half up. A new thread starts with a copy of
+# DefaultContext.
+class _FirstSettings:
+    """What `DefaultContext` starts with."""
 
-    __slots__ = ()
-
-    @property
-    def prec(self):
-        return _get_precision()
-
-    @prec.setter
-    def prec(self, value):
-        _set_precision(_checked_prec(value))
-
-    @property
-    def rounding(self):
-        return _get_rounding()
-
-    @rounding.setter
-    def rounding(self, value):
-        _set_rounding(_checked_rounding(value))
+    prec = 28
+    rounding = ROUND_HALF_EVEN
+    _Emin = -999999
+    _Emax = 999999
+    _capitals = 1
+    _clamp = 0
+    traps = {}
 
 
-_CONTEXT = _CurrentContext()
+# A new context takes its settings from `DefaultContext`, so the class stands in
+# for it while the first one is made.
+DefaultContext = _FirstSettings
+DefaultContext = Context()
+BasicContext = Context(prec=9, rounding=ROUND_HALF_UP)
+ExtendedContext = Context(prec=9, rounding=ROUND_HALF_EVEN)
+
+_CONTEXT = _ContextVar("decimo_context")
 
 
 def getcontext():
-    """Return the current context. One per process, not per thread."""
-    return _CONTEXT
+    """Return the current context.
+
+    Each thread has its own. It starts as a copy of `DefaultContext`, unless
+    Python is told that threads inherit the context of their parent.
+
+    An `asyncio` task shares the context of the code that made it, if that code
+    has used one. So use `localcontext()` in a task to change the precision for
+    that task alone. All this is as in `decimal`.
+    """
+    context = _CONTEXT.get(None)
+    return _first_context() if context is None else context
+
+
+def _first_context():
+    """Give this thread a context of its own."""
+    context = DefaultContext.copy()
+    _CONTEXT.set(context)
+    return context
+
+
+# The answer is another variable if the package was imported before.
+_CONTEXT = _set_context_hooks(_CONTEXT, _first_context)
+
+
+def _checked_context(value):
+    # By the settings and not by the class, which is a new one if the package is
+    # imported again.
+    if not isinstance(getattr(value, "_settings", None), _ContextSettings):
+        raise TypeError("the context must be a decimo.Context")
+    return value
 
 
 def setcontext(context):
-    """Make `context`'s settings the current ones."""
-    _CONTEXT.prec = context.prec
-    _CONTEXT.rounding = context.rounding
-    _CONTEXT.Emin = context.Emin
-    _CONTEXT.Emax = context.Emax
-    _CONTEXT.capitals = context.capitals
-    _CONTEXT.clamp = context.clamp
-    _CONTEXT.flags = dict(context.flags)
-    _CONTEXT.traps = dict(context.traps)
+    """Make `context` the current one, in this thread or task.
+
+    It is `context` itself and not a copy, so changing it later has an effect.
+    Only `DefaultContext`, `BasicContext` and `ExtendedContext` are copied.
+    """
+    _checked_context(context)
+    # With `is`, because a subclass can have its own `==`.
+    if (
+        context is DefaultContext
+        or context is BasicContext
+        or context is ExtendedContext
+    ):
+        context = context.copy()
+    _CONTEXT.set(context)
 
 
 class _LocalContext:
-    """What `localcontext()` returns: restores the settings on the way out."""
+    """What `localcontext()` returns: the old context is back on the way out."""
 
     __slots__ = ("_context", "_saved")
 
     def __init__(self, context):
         self._context = context
-        self._saved = None
+        # A list, because the same object can be entered again inside itself.
+        self._saved = []
 
     def __enter__(self):
-        self._saved = _CONTEXT.copy()
-        if self._context is not None:
-            setcontext(self._context)
-        return _CONTEXT
+        self._saved.append(getcontext())
+        _CONTEXT.set(self._context)
+        return self._context
 
     def __exit__(self, *exception):
-        setcontext(self._saved)
+        _CONTEXT.set(self._saved.pop())
         return False
 
 
 def localcontext(ctx=None, **kwargs):
-    """Use different settings inside a `with` block, then put them back.
+    """Use a copy of `ctx` inside a `with` block, or of the current context.
 
     with localcontext() as context:
         context.prec = 100
@@ -902,8 +971,10 @@ def localcontext(ctx=None, **kwargs):
 
     with localcontext(rounding=ROUND_DOWN):
         ...
+
+    Call it anew in each thread and task, and do not share what it returns.
     """
-    base = (ctx if ctx is not None else _CONTEXT).copy()
+    base = (getcontext() if ctx is None else _checked_context(ctx)).copy()
     for key, value in kwargs.items():
         if key not in (
             "prec",
@@ -916,23 +987,10 @@ def localcontext(ctx=None, **kwargs):
             "traps",
         ):
             raise TypeError(f"'{key}' is an invalid keyword argument for this function")
-        setattr(base, key, value)
+        if value is not None:
+            setattr(base, key, value)
     return _LocalContext(base)
 
-
-# `decimal` exposes these; a program that prints them should still work.
-# Same settings as in `decimal`: BasicContext and ExtendedContext are nine
-# digits, and BasicContext rounds half up.
-DefaultContext = Context()
-BasicContext = Context(prec=9, rounding=ROUND_HALF_UP)
-ExtendedContext = Context(prec=9, rounding=ROUND_HALF_EVEN)
-
-MAX_PREC = 999999999999999999
-MAX_EMAX = 999999999999999999
-MIN_EMIN = -999999999999999999
-MIN_ETINY = MIN_EMIN - (MAX_PREC - 1)
-HAVE_THREADS = False
-HAVE_CONTEXTVAR = False
 
 # Also expose as BigDecimal for users who prefer the full name.
 BigDecimal = Decimal
@@ -1005,14 +1063,14 @@ def _as_operand(value):
 def _install_context_methods():
     def make_operator(operation):
         def method(self, *operands):
-            with localcontext(self):
+            with _LocalContext(self):
                 return operation(*(_as_operand(x) for x in operands))
 
         return method
 
     def make_method(name):
         def method(self, value, *rest):
-            with localcontext(self):
+            with _LocalContext(self):
                 return getattr(_as_operand(value), name)(
                     *(_as_operand(x) for x in rest)
                 )
@@ -1037,7 +1095,7 @@ def _install_context_methods():
 
     def power(self, a, b, modulo=None):
         """`a ** b` under this context, or `pow(a, b, modulo)` with three."""
-        with localcontext(self):
+        with _LocalContext(self):
             if modulo is None:
                 return _as_operand(a) ** _as_operand(b)
             return pow(_as_operand(a), _as_operand(b), _as_operand(modulo))
