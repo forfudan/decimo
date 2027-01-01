@@ -28,6 +28,7 @@ from decimo.biguint.biguint import BigUInt
 import decimo.biguint.exponential as biguint_exponential
 import decimo.decimal128.utility as decimal128_utility
 from decimo.errors import (
+    BaseError,
     OverflowError,
     RuntimeError,
     ValueError,
@@ -46,7 +47,7 @@ the schedule.
 """
 
 
-def _reciprocal_sqrt_seed_f64(c: Float64) raises -> Float64:
+def _reciprocal_sqrt_seed_f64(c: Float64) raises BaseError -> Float64:
     """Returns a `Float64` seed for `1 / sqrt(c)` worth `_F64_SEED_DIGITS`.
 
     Args:
@@ -58,7 +59,7 @@ def _reciprocal_sqrt_seed_f64(c: Float64) raises -> Float64:
         accuracy the doubling schedules credit it with.
 
     Raises:
-        Error: If no such seed can be built, which means the caller handed
+        BaseError: If no such seed can be built, which means the caller handed
             in something that is not a normalized positive number.
 
     Notes:
@@ -204,7 +205,7 @@ struct MathCache:
         self._ln1d25_precision = 0
         self._ln10_precision = 0
 
-    def get_ln2(mut self, precision: Int) raises -> BigDecimal:
+    def get_ln2(mut self, precision: Int) raises BaseError -> BigDecimal:
         """Returns ln(2) computed to at least the specified precision.
 
         If the cached value has sufficient precision, it is returned (rounded
@@ -218,7 +219,7 @@ struct MathCache:
             The value of ln(2) with at least the specified precision.
 
         Raises:
-            Error: Propagated from underlying arithmetic and conversion operations.
+            BaseError: Propagated from underlying arithmetic and conversion operations.
         """
         if self._ln2_precision >= precision:
             var result = self._ln2.copy()
@@ -241,7 +242,7 @@ struct MathCache:
         )
         return computed^
 
-    def get_ln1d25(mut self, precision: Int) raises -> BigDecimal:
+    def get_ln1d25(mut self, precision: Int) raises BaseError -> BigDecimal:
         """Returns ln(1.25) computed to at least the specified precision.
 
         If the cached value has sufficient precision, it is returned (rounded
@@ -255,7 +256,7 @@ struct MathCache:
             The value of ln(1.25) with at least the specified precision.
 
         Raises:
-            Error: Propagated from underlying arithmetic and conversion operations.
+            BaseError: Propagated from underlying arithmetic and conversion operations.
         """
         if self._ln1d25_precision >= precision:
             var result = self._ln1d25.copy()
@@ -278,7 +279,7 @@ struct MathCache:
         )
         return computed^
 
-    def get_ln10(mut self, precision: Int) raises -> BigDecimal:
+    def get_ln10(mut self, precision: Int) raises BaseError -> BigDecimal:
         """Returns ln(10) computed to at least the specified precision.
 
         If the cached value has sufficient precision, it is returned (rounded
@@ -295,7 +296,7 @@ struct MathCache:
             The value of ln(10) with at least the specified precision.
 
         Raises:
-            Error: Propagated from underlying arithmetic and conversion operations.
+            BaseError: Propagated from underlying arithmetic and conversion operations.
         """
         if self._ln10_precision >= precision:
             var result = self._ln10.copy()
@@ -374,7 +375,7 @@ def _log10_of_magnitude(x: BigDecimal) -> Float64:
 
 def _check_power_range(
     base: BigDecimal, exponent: BigDecimal, function: String
-) raises:
+) raises BaseError:
     """Raises when `base ** exponent` is clearly out of a scale's range.
 
     Args:
@@ -417,7 +418,7 @@ comptime _EXPONENT_RANGE = BigUInt.Word(530_939_973_979_998_363)
 decimal exponent past `MAX_SCALE`."""
 
 
-def _check_exponential_range(x: BigDecimal, precision: Int) raises:
+def _check_exponential_range(x: BigDecimal, precision: Int) raises BaseError:
     """Raises when `e^x` is out of a scale's range.
 
     Args:
@@ -451,7 +452,7 @@ def _check_exponential_range(x: BigDecimal, precision: Int) raises:
 
 def power(
     base: BigDecimal, exponent: BigDecimal, precision: Int = 28
-) raises -> BigDecimal:
+) raises BaseError -> BigDecimal:
     """Raises a BigDecimal base to an arbitrary BigDecimal exponent power.
 
     Args:
@@ -562,7 +563,7 @@ def power(
 
 def integer_power(
     base: BigDecimal, exponent: BigDecimal, precision: Int
-) raises -> BigDecimal:
+) raises BaseError -> BigDecimal:
     """Raises a base to integer exponents using binary exponentiation.
 
     Args:
@@ -575,7 +576,7 @@ def integer_power(
 
     Raises:
         ZeroDivisionError: If the base is zero and the exponent is negative.
-        Error: Propagated from arithmetic operations.
+        BaseError: Propagated from arithmetic operations.
 
     Notes:
 
@@ -691,7 +692,9 @@ def _strip_trailing_fractional_zeros(mut number: BigDecimal):
     number.scale -= n_strip
 
 
-def root(x: BigDecimal, n: BigDecimal, precision: Int) raises -> BigDecimal:
+def root(
+    x: BigDecimal, n: BigDecimal, precision: Int
+) raises BaseError -> BigDecimal:
     """Calculate the nth root of a BigDecimal number.
 
     Args:
@@ -814,7 +817,7 @@ def root(x: BigDecimal, n: BigDecimal, precision: Int) raises -> BigDecimal:
 
 def integer_root(
     x: BigDecimal, n: BigDecimal, precision: Int
-) raises -> BigDecimal:
+) raises BaseError -> BigDecimal:
     """Calculate the nth integer root of a BigDecimal number using Newton's
     method.
 
@@ -1079,7 +1082,7 @@ def integer_root(
 
 def _integer_root_via_exp_ln(
     x: BigDecimal, n: BigDecimal, precision: Int, result_sign: Bool
-) raises -> BigDecimal:
+) raises BaseError -> BigDecimal:
     """Fallback: compute integer root via exp(ln(|x|)/n).
 
     Used when n is too large for Newton's method to be efficient
@@ -1114,7 +1117,7 @@ def _integer_root_via_exp_ln(
 
 def is_integer_reciprocal_and_return(
     n: BigDecimal,
-) raises -> Tuple[Bool, BigDecimal]:
+) raises BaseError -> Tuple[Bool, BigDecimal]:
     """Check if 1/n (n != 1) represents an odd integer and return the result.
 
     Args:
@@ -1134,7 +1137,7 @@ def is_integer_reciprocal_and_return(
     return Tuple(m.is_integer(), m^)
 
 
-def is_odd_reciprocal(n: BigDecimal) raises -> Bool:
+def is_odd_reciprocal(n: BigDecimal) raises BaseError -> Bool:
     """Check if 1/n (n != 1) represents an odd integer.
 
     Args:
@@ -1184,7 +1187,7 @@ def _gcd(var a: Int, var b: Int) -> Int:
 
 def _rational_root_decomposition(
     n: BigDecimal,
-) raises -> Tuple[Bool, Int, Int]:
+) raises BaseError -> Tuple[Bool, Int, Int]:
     """Try to decompose a positive fractional n into a/b in lowest terms.
 
     If n = a/b (reduced), then root(x, n) = x^(1/n) = x^(b/a), which can be
@@ -1306,7 +1309,7 @@ def sqrt(
     x: BigDecimal,
     precision: Int,
     rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
-) raises -> BigDecimal:
+) raises BaseError -> BigDecimal:
     """Calculate the square root of a BigDecimal number.
 
     This is the public API for square root. It delegates to `sqrt_exact()`,
@@ -1336,7 +1339,7 @@ def sqrt(
 
 def isqrt_via_reciprocal_seed(
     c: BigUInt, working_digits: Int
-) raises -> BigUInt:
+) raises BaseError -> BigUInt:
     """Returns `isqrt(c)`, seeded by a reciprocal square root approximation.
 
     The seed is what makes this faster than a plain integer Newton: reaching
@@ -1358,7 +1361,7 @@ def isqrt_via_reciprocal_seed(
         The integer square root floor(sqrt(c)).
 
     Raises:
-        Error: Propagated from arithmetic operations.
+        BaseError: Propagated from arithmetic operations.
     """
     # Convert c to BigDecimal for the reciprocal sqrt approximation
     var c_bd = BigDecimal(c.copy(), 0, False)
@@ -1551,7 +1554,7 @@ def sqrt_exact(
     x: BigDecimal,
     precision: Int,
     rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
-) raises -> BigDecimal:
+) raises BaseError -> BigDecimal:
     """Calculate the square root of a BigDecimal number using CPython's
     exact integer algorithm.
 
@@ -1703,7 +1706,7 @@ def sqrt_exact(
 
 def sqrt_via_reciprocal_iteration(
     x: BigDecimal, precision: Int
-) raises -> BigDecimal:
+) raises BaseError -> BigDecimal:
     """Returns `sqrt(x)`, computed through a reciprocal square root iteration.
 
     The return value is the square root itself, not its reciprocal; the
@@ -1924,7 +1927,7 @@ def sqrt_via_reciprocal_iteration(
 
 
 # Legacy implementation
-def sqrt_newton(x: BigDecimal, precision: Int) raises -> BigDecimal:
+def sqrt_newton(x: BigDecimal, precision: Int) raises BaseError -> BigDecimal:
     """Calculates the square root of a BigDecimal number using Newton's method.
 
     Args:
@@ -2016,7 +2019,7 @@ def sqrt_newton(x: BigDecimal, precision: Int) raises -> BigDecimal:
     return result^
 
 
-def cbrt(x: BigDecimal, precision: Int) raises -> BigDecimal:
+def cbrt(x: BigDecimal, precision: Int) raises BaseError -> BigDecimal:
     """Calculate the cube root of a BigDecimal number.
 
     Args:
@@ -2027,7 +2030,7 @@ def cbrt(x: BigDecimal, precision: Int) raises -> BigDecimal:
         The cube root of x with the specified precision.
 
     Raises:
-        Error: Propagated from integer_root.
+        BaseError: Propagated from integer_root.
     """
 
     var result = integer_root(
@@ -2147,7 +2150,7 @@ def _settled_answer(
     slack: Int,
     precision: Int,
     rounding_mode: RoundingMode,
-) raises -> Optional[BigDecimal]:
+) raises BaseError -> Optional[BigDecimal]:
     """Returns the answer, if every value the kernel's bound allows rounds to it.
 
     Args:
@@ -2165,7 +2168,7 @@ def _settled_answer(
     Raises:
         OverflowError: If the rounded value is too large or too small to
             represent.
-        Error: If the arithmetic on the interval fails.
+        BaseError: If the arithmetic on the interval fails.
     """
     if wide.coefficient.is_zero():
         return wide.copy()
@@ -2276,7 +2279,7 @@ def _bits_for_digits(digits: Int) -> Int:
     return (digits * 10 + 2) // 3 + _BINARY_GUARD_BITS
 
 
-def _amplified_bits(distance: BigDecimal) raises -> Int:
+def _amplified_bits(distance: BigDecimal) raises BaseError -> Int:
     """Bits to add where the answer is as small as the argument's distance.
 
     Args:
@@ -2288,7 +2291,7 @@ def _amplified_bits(distance: BigDecimal) raises -> Int:
         in bits, and nought when the distance is not small.
 
     Raises:
-        Error: Propagated from reading the argument.
+        BaseError: Propagated from reading the argument.
 
     Notes:
 
@@ -2305,7 +2308,9 @@ def _amplified_bits(distance: BigDecimal) raises -> Int:
     return (places * 10 + 2) // 3
 
 
-def _exponential_in_binary(x: BigDecimal, precision: Int) raises -> BigDecimal:
+def _exponential_in_binary(
+    x: BigDecimal, precision: Int
+) raises BaseError -> BigDecimal:
     """`exp(x)` to `precision` digits, worked out in the binary layer.
 
     Args:
@@ -2318,7 +2323,7 @@ def _exponential_in_binary(x: BigDecimal, precision: Int) raises -> BigDecimal:
 
     Raises:
         OverflowError: If the answer is too large to represent.
-        Error: Propagated from the conversions or the binary exponential.
+        BaseError: Propagated from the conversions or the binary exponential.
 
     Notes:
 
@@ -2342,7 +2347,9 @@ def _exponential_in_binary(x: BigDecimal, precision: Int) raises -> BigDecimal:
     return answer.to_bigdecimal_rounded(precision, RoundingMode.ROUND_HALF_EVEN)
 
 
-def _logarithm_in_binary(x: BigDecimal, precision: Int) raises -> BigDecimal:
+def _logarithm_in_binary(
+    x: BigDecimal, precision: Int
+) raises BaseError -> BigDecimal:
     """`ln(x)` to `precision` digits, worked out in the binary layer.
 
     Args:
@@ -2355,7 +2362,7 @@ def _logarithm_in_binary(x: BigDecimal, precision: Int) raises -> BigDecimal:
 
     Raises:
         ValueError: If the argument is negative or nought.
-        Error: Propagated from the conversions or the binary logarithm.
+        BaseError: Propagated from the conversions or the binary logarithm.
 
     Notes:
 
@@ -2394,7 +2401,7 @@ def _logarithm_in_binary(x: BigDecimal, precision: Int) raises -> BigDecimal:
 
 def _common_logarithm_in_binary(
     x: BigDecimal, precision: Int
-) raises -> BigDecimal:
+) raises BaseError -> BigDecimal:
     """`log10(x)` to `precision` digits, worked out in the binary layer.
 
     Args:
@@ -2406,7 +2413,7 @@ def _common_logarithm_in_binary(
 
     Raises:
         ValueError: If the argument is negative or nought.
-        Error: Propagated from the conversions or the binary logarithm.
+        BaseError: Propagated from the conversions or the binary logarithm.
 
     Notes:
 
@@ -2442,7 +2449,7 @@ def _common_logarithm_in_binary(
 
 def _exponential_less_one_in_binary(
     x: BigDecimal, precision: Int
-) raises -> BigDecimal:
+) raises BaseError -> BigDecimal:
     """`exp(x) - 1` to `precision` digits, worked out in the binary layer.
 
     Args:
@@ -2454,7 +2461,7 @@ def _exponential_less_one_in_binary(
 
     Raises:
         OverflowError: If the answer is too large to represent.
-        Error: Propagated from the conversions or the binary function.
+        BaseError: Propagated from the conversions or the binary function.
 
     Notes:
 
@@ -2482,7 +2489,7 @@ def _exponential_less_one_in_binary(
 
 def _logarithm_of_one_plus_in_binary(
     x: BigDecimal, precision: Int
-) raises -> BigDecimal:
+) raises BaseError -> BigDecimal:
     """`ln(1 + x)` to `precision` digits, worked out in the binary layer.
 
     Args:
@@ -2494,7 +2501,7 @@ def _logarithm_of_one_plus_in_binary(
 
     Raises:
         ValueError: If the argument is at or below `-1`.
-        Error: Propagated from the conversions or the binary function.
+        BaseError: Propagated from the conversions or the binary function.
 
     Notes:
 
@@ -2533,10 +2540,10 @@ def _logarithm_of_one_plus_in_binary(
 
 
 def _round_by_deciding[
-    kernel: def(BigDecimal, Int) thin raises -> BigDecimal, slack: Int
+    kernel: def(BigDecimal, Int) thin raises BaseError -> BigDecimal, slack: Int
 ](
     x: BigDecimal, precision: Int, rounding_mode: RoundingMode
-) raises -> BigDecimal:
+) raises BaseError -> BigDecimal:
     """Returns `kernel(x)` rounded to `precision` digits, decided not assumed.
 
     Parameters:
@@ -2553,7 +2560,7 @@ def _round_by_deciding[
         The correctly rounded value.
 
     Raises:
-        Error: If the kernel raises, or if the width passes
+        BaseError: If the kernel raises, or if the width passes
             `_deciding_limit()` without settling, which would mean the kernel
             is further off than `slack` allows.
     """
@@ -2615,7 +2622,7 @@ def _significant_digits(x: BigDecimal) -> Int:
     return x.number_of_digits() - x.number_of_trailing_zeros()
 
 
-def _tightened(x: BigDecimal) raises -> BigDecimal:
+def _tightened(x: BigDecimal) raises BaseError -> BigDecimal:
     """The same value with its trailing zeros dropped.
 
     Args:
@@ -2626,7 +2633,7 @@ def _tightened(x: BigDecimal) raises -> BigDecimal:
         zero, so that its last place is the last place that carries a digit.
 
     Raises:
-        Error: Propagated from the construction.
+        BaseError: Propagated from the construction.
     """
     var dropped = x.number_of_trailing_zeros()
     if dropped == 0:
@@ -2661,7 +2668,7 @@ def _rounded_beside(
     precision: Int,
     rounding_mode: RoundingMode,
     toward_zero: Bool,
-) raises -> BigDecimal:
+) raises BaseError -> BigDecimal:
     """Rounds the value a hair to one side of `x`, by one guard unit.
 
     Args:
@@ -2676,7 +2683,7 @@ def _rounded_beside(
     Raises:
         OverflowError: If the rounded value is too large or too small to
             represent.
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
 
     Notes:
 
@@ -2815,7 +2822,7 @@ def _magnitude_is_below_a_guard_unit_of_one(
 
 def _exact_reciprocal(
     x: BigDecimal, precision: Int
-) raises -> Optional[BigDecimal]:
+) raises BaseError -> Optional[BigDecimal]:
     """`1/x` when the destination holds it exactly, and nothing when it does not.
 
     Args:
@@ -2827,7 +2834,7 @@ def _exact_reciprocal(
         digits. Otherwise nothing.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
 
     Notes:
 
@@ -2880,7 +2887,7 @@ def _reciprocal_correction_is_below_a_guard_unit(
 
 def exp_rounded(
     x: BigDecimal, precision: Int, rounding_mode: RoundingMode
-) raises -> BigDecimal:
+) raises BaseError -> BigDecimal:
     """Returns `exp(x)` rounded to `precision` digits, decided not assumed.
 
     Args:
@@ -2893,7 +2900,7 @@ def exp_rounded(
 
     Raises:
         OverflowError: If the result is too large or too small to represent.
-        Error: Propagated from `exp()`.
+        BaseError: Propagated from `exp()`.
 
     Notes:
 
@@ -2916,7 +2923,7 @@ def exp_rounded(
 
 def ln_rounded(
     x: BigDecimal, precision: Int, rounding_mode: RoundingMode
-) raises -> BigDecimal:
+) raises BaseError -> BigDecimal:
     """Returns `ln(x)` rounded to `precision` digits, decided not assumed.
 
     Args:
@@ -2928,7 +2935,7 @@ def ln_rounded(
         The correctly rounded value.
 
     Raises:
-        Error: Propagated from `ln()`.
+        BaseError: Propagated from `ln()`.
 
     Notes:
 
@@ -2963,7 +2970,7 @@ def ln_rounded(
 
 def _common_logarithm_beside_a_power(
     x: BigDecimal, precision: Int, rounding_mode: RoundingMode
-) raises -> Optional[BigDecimal]:
+) raises BaseError -> Optional[BigDecimal]:
     """`log10(x)` for an argument a hair off a power of ten.
 
     Args:
@@ -2976,7 +2983,7 @@ def _common_logarithm_beside_a_power(
         loop should have it.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
 
     Notes:
 
@@ -3035,7 +3042,7 @@ def _common_logarithm_beside_a_power(
 
 def log10_rounded(
     x: BigDecimal, precision: Int, rounding_mode: RoundingMode
-) raises -> BigDecimal:
+) raises BaseError -> BigDecimal:
     """Returns `log10(x)` rounded to `precision` digits, decided not assumed.
 
     Args:
@@ -3047,7 +3054,7 @@ def log10_rounded(
         The correctly rounded value.
 
     Raises:
-        Error: Propagated from `log10()`.
+        BaseError: Propagated from `log10()`.
     """
     if _is_power_of_ten(x):
         # `log10(10^k)` is exactly `k`, the only argument where it is
@@ -3083,7 +3090,7 @@ of a unit. Four is a bound on that rounding, not on the squaring.
 """
 
 
-def _whole_exponent(exponent: BigDecimal) raises -> Optional[Int]:
+def _whole_exponent(exponent: BigDecimal) raises BaseError -> Optional[Int]:
     """The magnitude of a whole exponent as an `Int`.
 
     Args:
@@ -3093,7 +3100,7 @@ def _whole_exponent(exponent: BigDecimal) raises -> Optional[Int]:
         `|exponent|` as an `Int`, or nothing when it is too large to be one.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
 
     Notes:
 
@@ -3120,7 +3127,7 @@ def _whole_exponent(exponent: BigDecimal) raises -> Optional[Int]:
 
 def _exact_integer_power(
     base: BigDecimal, degree: Int, precision: Int
-) raises -> Optional[BigDecimal]:
+) raises BaseError -> Optional[BigDecimal]:
     """`base` raised to a whole `degree`, exactly, when that is worth forming.
 
     Args:
@@ -3134,7 +3141,7 @@ def _exact_integer_power(
         answer at `precision` could need.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
 
     Notes:
 
@@ -3209,7 +3216,9 @@ def _exact_integer_power(
     return BigDecimal(coefficient^, scale * degree, negative)
 
 
-def _fractional_denominator(exponent: BigDecimal, most: Int) raises -> Int:
+def _fractional_denominator(
+    exponent: BigDecimal, most: Int
+) raises BaseError -> Int:
     """The smallest `q` that makes `q * exponent` a whole number.
 
     Args:
@@ -3221,7 +3230,7 @@ def _fractional_denominator(exponent: BigDecimal, most: Int) raises -> Int:
         above `most`.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
 
     Notes:
 
@@ -3262,7 +3271,7 @@ def _exact_fractional_power(
     exponent: BigDecimal,
     precision: Int,
     rounding_mode: RoundingMode,
-) raises -> Optional[BigDecimal]:
+) raises BaseError -> Optional[BigDecimal]:
     """`base ** exponent` for a fractional exponent, when the answer is exact.
 
     Args:
@@ -3277,7 +3286,7 @@ def _exact_fractional_power(
         nothing when it is not.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
 
     Notes:
 
@@ -3342,7 +3351,7 @@ def _fractional_power_beside_one_or_a_power_of_ten(
     exponent: BigDecimal,
     precision: Int,
     rounding_mode: RoundingMode,
-) raises -> Optional[BigDecimal]:
+) raises BaseError -> Optional[BigDecimal]:
     """A fractional power whose answer is one, a power of ten, or a hair
     from one.
 
@@ -3357,7 +3366,7 @@ def _fractional_power_beside_one_or_a_power_of_ten(
         or nothing when the base and exponent are none of these cases.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
 
     Notes:
 
@@ -3397,7 +3406,7 @@ def _fractional_power_beside_one_or_a_power_of_ten(
     return _rounded_beside(one, precision, rounding_mode, below_one)
 
 
-def _ten_to_the(whole: BigDecimal) raises -> BigDecimal:
+def _ten_to_the(whole: BigDecimal) raises BaseError -> BigDecimal:
     """`10^whole`, exactly, as a one with a scale.
 
     Args:
@@ -3409,7 +3418,7 @@ def _ten_to_the(whole: BigDecimal) raises -> BigDecimal:
 
     Raises:
         OverflowError: If it is too large or too small to represent.
-        Error: Propagated from the conversion.
+        BaseError: Propagated from the conversion.
     """
     var magnitude = whole.coefficient.copy()
     if whole.scale > 0:
@@ -3444,7 +3453,7 @@ def power_rounded(
     exponent: BigDecimal,
     precision: Int,
     rounding_mode: RoundingMode,
-) raises -> BigDecimal:
+) raises BaseError -> BigDecimal:
     """Returns `base ** exponent` rounded, decided not assumed.
 
     Args:
@@ -3457,7 +3466,7 @@ def power_rounded(
         The correctly rounded value.
 
     Raises:
-        Error: Propagated from `power()`, and if the width passes
+        BaseError: Propagated from `power()`, and if the width passes
             `_deciding_limit()` without settling.
 
     Notes:
@@ -3603,7 +3612,7 @@ def _is_power_of_ten(x: BigDecimal) -> Bool:
     return True
 
 
-def _e_computed(precision: Int) raises -> BigDecimal:
+def _e_computed(precision: Int) raises BaseError -> BigDecimal:
     """Euler's number to `precision` digits, from the series.
 
     Args:
@@ -3613,7 +3622,7 @@ def _e_computed(precision: Int) raises -> BigDecimal:
         The value, within `EXP_SLACK` units of the last place.
 
     Raises:
-        Error: Propagated from `exp()`.
+        BaseError: Propagated from `exp()`.
 
     Notes:
 
@@ -3622,7 +3631,7 @@ def _e_computed(precision: Int) raises -> BigDecimal:
     return _exponential_in_binary(BigDecimal(BigUInt.one()), precision)
 
 
-def exp(x: BigDecimal, precision: Int) raises -> BigDecimal:
+def exp(x: BigDecimal, precision: Int) raises BaseError -> BigDecimal:
     """Calculate the natural exponential of x (e^x) to the specified precision.
 
     Args:
@@ -3739,7 +3748,7 @@ def exp(x: BigDecimal, precision: Int) raises -> BigDecimal:
 
 def exp_taylor_series(
     x: BigDecimal, minimum_precision: Int
-) raises -> BigDecimal:
+) raises BaseError -> BigDecimal:
     """Calculate exp(x) using Taylor series for |x| <= 1.
 
     Args:
@@ -3751,7 +3760,7 @@ def exp_taylor_series(
         extra digits to ensure accuracy.
 
     Raises:
-        Error: Propagated from arithmetic operations.
+        BaseError: Propagated from arithmetic operations.
     """
     # Theoretical number of terms needed based on precision
     # For |x| ≤ 1, error after n terms is approximately |x|^(n+1)/(n+1)!
@@ -3806,7 +3815,7 @@ def exp_taylor_series(
 # ===----------------------------------------------------------------------=== #
 
 
-def ln(x: BigDecimal, precision: Int) raises -> BigDecimal:
+def ln(x: BigDecimal, precision: Int) raises BaseError -> BigDecimal:
     """Calculate the natural logarithm of x to the specified precision.
 
     Uses the process-wide `MathCache`, so repeated calls at the same or a
@@ -3828,7 +3837,7 @@ def ln(x: BigDecimal, precision: Int) raises -> BigDecimal:
 
 def ln(
     x: BigDecimal, precision: Int, mut cache: MathCache
-) raises -> BigDecimal:
+) raises BaseError -> BigDecimal:
     """Calculate the natural logarithm of x to the specified precision.
 
     This overload accepts a `MathCache` to reuse cached values of ln(2) and
@@ -3932,7 +3941,9 @@ def ln(
     return result^
 
 
-def log(x: BigDecimal, base: BigDecimal, precision: Int) raises -> BigDecimal:
+def log(
+    x: BigDecimal, base: BigDecimal, precision: Int
+) raises BaseError -> BigDecimal:
     """Calculates the logarithm of x with respect to an arbitrary base.
 
     Args:
@@ -4000,7 +4011,7 @@ def log(x: BigDecimal, base: BigDecimal, precision: Int) raises -> BigDecimal:
     return result^
 
 
-def log10(x: BigDecimal, precision: Int) raises -> BigDecimal:
+def log10(x: BigDecimal, precision: Int) raises BaseError -> BigDecimal:
     """Calculates the base-10 logarithm of a BigDecimal value.
 
     Args:
@@ -4045,7 +4056,7 @@ def log10(x: BigDecimal, precision: Int) raises -> BigDecimal:
 
 def ln_series_expansion(
     z: BigDecimal, working_precision: Int
-) raises -> BigDecimal:
+) raises BaseError -> BigDecimal:
     """Calculate ln(1+z) using a hybrid Taylor / atanh series.
 
     For small |z| (few significant digits), uses the direct Taylor series:
@@ -4066,7 +4077,7 @@ def ln_series_expansion(
         The ln(1+z) computed to the specified working precision.
 
     Raises:
-        Error: Propagated from arithmetic operations.
+        BaseError: Propagated from arithmetic operations.
 
     Notes:
         The last few digits of result are not accurate as there is no buffer
@@ -4254,7 +4265,7 @@ comptime TABLE_DIGITS = 1100
 """Digits held by `LN2_1100` and `LN1D25_1100`."""
 
 
-def compute_ln2(working_precision: Int) raises -> BigDecimal:
+def compute_ln2(working_precision: Int) raises BaseError -> BigDecimal:
     """Compute ln(2) to the specified working precision.
 
     Args:
@@ -4264,7 +4275,7 @@ def compute_ln2(working_precision: Int) raises -> BigDecimal:
         The ln(2) computed to the specified precision.
 
     Raises:
-        Error: Propagated from underlying arithmetic operations.
+        BaseError: Propagated from underlying arithmetic operations.
 
     Notes:
 
@@ -4350,7 +4361,7 @@ def compute_ln2(working_precision: Int) raises -> BigDecimal:
     return result^
 
 
-def compute_ln1d25(precision: Int) raises -> BigDecimal:
+def compute_ln1d25(precision: Int) raises BaseError -> BigDecimal:
     """Compute ln(1.25) to the specified precision.
 
     Args:
@@ -4360,7 +4371,7 @@ def compute_ln1d25(precision: Int) raises -> BigDecimal:
         The ln(1.25) computed to the specified precision.
 
     Raises:
-        Error: Propagated from underlying arithmetic operations.
+        BaseError: Propagated from underlying arithmetic operations.
 
     Notes:
 
@@ -4464,7 +4475,7 @@ The sum of squares is exact, so the only rounding is the square root's.
 """
 
 
-def expm1(x: BigDecimal, precision: Int) raises -> BigDecimal:
+def expm1(x: BigDecimal, precision: Int) raises BaseError -> BigDecimal:
     """Calculates `exp(x) - 1` without losing the answer near zero.
 
     Args:
@@ -4476,7 +4487,7 @@ def expm1(x: BigDecimal, precision: Int) raises -> BigDecimal:
         itself rather than of `exp(x)`.
 
     Raises:
-        Error: Propagated from underlying arithmetic operations.
+        BaseError: Propagated from underlying arithmetic operations.
 
     Notes:
 
@@ -4516,7 +4527,9 @@ def expm1(x: BigDecimal, precision: Int) raises -> BigDecimal:
     return result^
 
 
-def _expm1_series(x: BigDecimal, working_precision: Int) raises -> BigDecimal:
+def _expm1_series(
+    x: BigDecimal, working_precision: Int
+) raises BaseError -> BigDecimal:
     """Sums `x + x^2/2! + x^3/3! + ...`, which is `exp(x) - 1`.
 
     Args:
@@ -4527,7 +4540,7 @@ def _expm1_series(x: BigDecimal, working_precision: Int) raises -> BigDecimal:
         The sum, accurate to `working_precision` less the last few digits.
 
     Raises:
-        Error: Propagated from underlying arithmetic operations.
+        BaseError: Propagated from underlying arithmetic operations.
 
     Notes:
 
@@ -4566,7 +4579,7 @@ def _expm1_series(x: BigDecimal, working_precision: Int) raises -> BigDecimal:
     return result^
 
 
-def log1p(x: BigDecimal, precision: Int) raises -> BigDecimal:
+def log1p(x: BigDecimal, precision: Int) raises BaseError -> BigDecimal:
     """Calculates `ln(1 + x)` without losing the answer near zero.
 
     Args:
@@ -4578,7 +4591,7 @@ def log1p(x: BigDecimal, precision: Int) raises -> BigDecimal:
 
     Raises:
         ValueError: If `x <= -1`, where the logarithm is not real.
-        Error: Propagated from underlying arithmetic operations.
+        BaseError: Propagated from underlying arithmetic operations.
 
     Notes:
 
@@ -4628,7 +4641,9 @@ def log1p(x: BigDecimal, precision: Int) raises -> BigDecimal:
     return result^
 
 
-def _rounded_magnitude(x: BigDecimal, precision: Int) raises -> BigDecimal:
+def _rounded_magnitude(
+    x: BigDecimal, precision: Int
+) raises BaseError -> BigDecimal:
     """Returns `|x|` rounded half-even to `precision` digits."""
     var result = abs(x)
     result.round_to_precision_inplace(
@@ -4640,7 +4655,9 @@ def _rounded_magnitude(x: BigDecimal, precision: Int) raises -> BigDecimal:
     return result^
 
 
-def hypot(x: BigDecimal, y: BigDecimal, precision: Int) raises -> BigDecimal:
+def hypot(
+    x: BigDecimal, y: BigDecimal, precision: Int
+) raises BaseError -> BigDecimal:
     """Calculates `sqrt(x^2 + y^2)`, the hypotenuse of the two legs.
 
     Args:
@@ -4652,7 +4669,7 @@ def hypot(x: BigDecimal, y: BigDecimal, precision: Int) raises -> BigDecimal:
         The hypotenuse, which is never negative.
 
     Raises:
-        Error: Propagated from underlying arithmetic operations.
+        BaseError: Propagated from underlying arithmetic operations.
 
     Notes:
 
@@ -4686,7 +4703,7 @@ def hypot(x: BigDecimal, y: BigDecimal, precision: Int) raises -> BigDecimal:
 
 def expm1_rounded(
     x: BigDecimal, precision: Int, rounding_mode: RoundingMode
-) raises -> BigDecimal:
+) raises BaseError -> BigDecimal:
     """Returns `expm1(x)` rounded to `precision` digits, decided not assumed.
 
     Args:
@@ -4698,7 +4715,7 @@ def expm1_rounded(
         The correctly rounded value.
 
     Raises:
-        Error: Propagated from `expm1()`.
+        BaseError: Propagated from `expm1()`.
 
     Notes:
 
@@ -4734,7 +4751,7 @@ def expm1_rounded(
 
 def log1p_rounded(
     x: BigDecimal, precision: Int, rounding_mode: RoundingMode
-) raises -> BigDecimal:
+) raises BaseError -> BigDecimal:
     """Returns `log1p(x)` rounded to `precision` digits, decided not assumed.
 
     Args:
@@ -4746,7 +4763,7 @@ def log1p_rounded(
         The correctly rounded value.
 
     Raises:
-        Error: Propagated from `log1p()`.
+        BaseError: Propagated from `log1p()`.
 
     Notes:
 
@@ -4769,7 +4786,7 @@ def hypot_rounded(
     y: BigDecimal,
     precision: Int,
     rounding_mode: RoundingMode,
-) raises -> BigDecimal:
+) raises BaseError -> BigDecimal:
     """Returns `hypot(x, y)` rounded to `precision` digits, decided.
 
     Args:
@@ -4782,7 +4799,7 @@ def hypot_rounded(
         The correctly rounded value.
 
     Raises:
-        Error: Propagated from `sqrt()`.
+        BaseError: Propagated from `sqrt()`.
 
     Notes:
 

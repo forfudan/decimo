@@ -19,7 +19,7 @@ Implements functions for comparison operations on BigInt objects.
 """
 
 from decimo.bigint.bigint import BigInt
-from decimo.errors import ValueError
+from decimo.errors import BaseError, ValueError
 
 
 def compare_magnitudes(x1: BigInt, x2: BigInt) -> Int8:
@@ -162,7 +162,7 @@ def not_equal(x1: BigInt, x2: BigInt) -> Bool:
     return compare(x1, x2) != 0
 
 
-def clamp(x: BigInt, lower: BigInt, upper: BigInt) raises -> BigInt:
+def clamp(x: BigInt, lower: BigInt, upper: BigInt) raises BaseError -> BigInt:
     """Clamps `x` into the closed interval `[lower, upper]`.
 
     Args:

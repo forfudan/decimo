@@ -24,7 +24,7 @@ from decimo.bigdecimal.bigdecimal import BigDecimal
 from decimo.bigdecimal.rounding import round_to_precision_inplace
 import decimo.biguint.arithmetics as biguint_arithmetics
 from decimo.biguint.biguint import BigUInt
-from decimo.errors import OverflowError, ZeroDivisionError
+from decimo.errors import BaseError, OverflowError, ZeroDivisionError
 from decimo.rounding_mode import RoundingMode
 from decimo.str import MAX_SCALE
 
@@ -36,7 +36,9 @@ comptime MAX_ADDED_ZEROS = 100_000_000
 limit the process ends instead of raising."""
 
 
-def check_added_zeros(count: Int, digits: Int, function: String) raises:
+def check_added_zeros(
+    count: Int, digits: Int, function: String
+) raises BaseError:
     """Raises if a result needs far more zeros than its operands have digits.
 
     Args:
@@ -55,7 +57,9 @@ def check_added_zeros(count: Int, digits: Int, function: String) raises:
         )
 
 
-def _check_exact_sum(x1: BigDecimal, x2: BigDecimal, function: String) raises:
+def _check_exact_sum(
+    x1: BigDecimal, x2: BigDecimal, function: String
+) raises BaseError:
     """Raises if the exact sum of two numbers far apart is too long to write.
 
     The operand with the smaller scale is filled with zeros, unless it is zero
@@ -72,7 +76,7 @@ def _check_exact_sum(x1: BigDecimal, x2: BigDecimal, function: String) raises:
         )
 
 
-def checked_scale(scale: Int, function: String) raises -> Int:
+def checked_scale(scale: Int, function: String) raises BaseError -> Int:
     """Returns a result's scale, or raises if it is out of range.
 
     Operands' scales are within `MAX_SCALE`, which is a quarter of `Int.MAX`,
@@ -133,7 +137,7 @@ def add(
     x2: BigDecimal,
     precision: Int = 0,
     rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
-) raises -> BigDecimal:
+) raises BaseError -> BigDecimal:
     """Returns the sum of two numbers.
 
     Args:
@@ -162,7 +166,7 @@ def add(
     Raises:
         OverflowError: If an exact result has far more digits than the
             operands.
-        Error: If an arithmetic error occurs during computation.
+        BaseError: If an arithmetic error occurs during computation.
     """
     if precision > 0:
         var shortcut = _rounded_sum_beside_a_far_operand(
@@ -239,7 +243,7 @@ def _rounded_sum_beside_a_far_operand(
     x2_sign: Bool,
     precision: Int,
     rounding_mode: RoundingMode,
-) raises -> Optional[BigDecimal]:
+) raises BaseError -> Optional[BigDecimal]:
     """Rounds `x1 + x2` without the digits that lie between the two.
 
     An exact sum holds every digit from the top of one operand to the bottom
@@ -261,7 +265,7 @@ def _rounded_sum_beside_a_far_operand(
         together.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
 
     Notes:
 
@@ -329,7 +333,7 @@ def _rounded_beside_a_far_zero(
     zero_scale: Int,
     precision: Int,
     rounding_mode: RoundingMode,
-) raises -> Optional[BigDecimal]:
+) raises BaseError -> Optional[BigDecimal]:
     """Rounds `value + 0` when the zero's scale is far below `value`'s.
 
     Args:
@@ -344,7 +348,7 @@ def _rounded_beside_a_far_zero(
         `value` and the precision together.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
     """
     var room = max(precision - value.coefficient.number_of_digits(), 0)
     if zero_scale - value.scale <= room:
@@ -372,7 +376,7 @@ def _combine_scaled_coefficients(
     other_sign: Bool,
     scale: Int,
     rounding_mode: RoundingMode,
-) raises -> BigDecimal:
+) raises BaseError -> BigDecimal:
     """Combines a coefficient we own with one we only borrow.
 
     Both coefficients are already at `scale`. `scaled` is owned, so the
@@ -419,7 +423,7 @@ def subtract(
     x2: BigDecimal,
     precision: Int = 0,
     rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
-) raises -> BigDecimal:
+) raises BaseError -> BigDecimal:
     """Returns the difference of two numbers.
 
     Args:
@@ -448,7 +452,7 @@ def subtract(
     Raises:
         OverflowError: If an exact result has far more digits than the
             operands.
-        Error: If an arithmetic error occurs during computation.
+        BaseError: If an arithmetic error occurs during computation.
     """
     if precision > 0:
         var shortcut = _rounded_sum_beside_a_far_operand(
@@ -549,7 +553,7 @@ def multiply(
     x2: BigDecimal,
     precision: Int = 0,
     rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
-) raises -> BigDecimal:
+) raises BaseError -> BigDecimal:
     """Returns the product of two numbers.
 
     Args:
@@ -574,7 +578,7 @@ def multiply(
 
     Raises:
         OverflowError: If the scale of the product is out of range.
-        Error: If an arithmetic error occurs during computation.
+        BaseError: If an arithmetic error occurs during computation.
     """
     # Always compute the exact coefficient product first and then round.
     # If we first round the operands to the target precision and then multiply,
@@ -604,7 +608,7 @@ def multiply_inplace(
     x2: BigDecimal,
     precision: Int = 0,
     rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
-) raises:
+) raises BaseError:
     """Multiplies x1 by x2 in place, avoiding full BigDecimal construction.
 
     This computes the product and moves the result words into x1,
@@ -622,7 +626,7 @@ def multiply_inplace(
 
     Raises:
         OverflowError: If the scale of the product is out of range.
-        Error: If an arithmetic error occurs during computation.
+        BaseError: If an arithmetic error occurs during computation.
     """
     # `x1` is replaced only once the product is known to be in range.
     var result = BigDecimal(
@@ -649,7 +653,7 @@ def add_inplace(
     x2: BigDecimal,
     precision: Int = 0,
     rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
-) raises:
+) raises BaseError:
     """Adds x2 to x1 in place.
 
     This avoids constructing a new BigDecimal for the result.
@@ -666,7 +670,7 @@ def add_inplace(
             default. It also decides the sign of a zero result.
 
     Raises:
-        Error: If an arithmetic error occurs during computation.
+        BaseError: If an arithmetic error occurs during computation.
     """
     add_inplace_signed(x1, x2, x2.sign, precision, rounding_mode)
 
@@ -677,7 +681,7 @@ def add_inplace_signed(
     x2_sign: Bool,
     precision: Int = 0,
     rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
-) raises:
+) raises BaseError:
     """Adds `x2` to `x1` in place, reading `x2`'s sign from `x2_sign`.
 
     The sign is an argument so that subtraction does not have to build a
@@ -698,7 +702,7 @@ def add_inplace_signed(
     Raises:
         OverflowError: If an exact result has far more digits than the
             operands.
-        Error: If an arithmetic error occurs during computation.
+        BaseError: If an arithmetic error occurs during computation.
     """
     if precision > 0:
         var shortcut = _rounded_sum_beside_a_far_operand(
@@ -781,7 +785,7 @@ def subtract_inplace(
     x2: BigDecimal,
     precision: Int = 0,
     rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
-) raises:
+) raises BaseError:
     """Subtracts x2 from x1 in place.
 
     This avoids constructing a new BigDecimal for the result.
@@ -798,7 +802,7 @@ def subtract_inplace(
             default. It also decides the sign of a zero result.
 
     Raises:
-        Error: If an arithmetic error occurs during computation.
+        BaseError: If an arithmetic error occurs during computation.
     """
     # Subtracting is adding with the other sign, and the sign travels as an
     # argument rather than as a negated copy of `x2`.
@@ -810,7 +814,7 @@ def true_divide(
     y: BigDecimal,
     precision: Int,
     rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
-) raises -> BigDecimal:
+) raises BaseError -> BigDecimal:
     """Returns the quotient of two numbers with specified precision.
 
     Args:
@@ -874,7 +878,7 @@ def true_divide_general(
     y: BigDecimal,
     precision: Int,
     rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
-) raises -> BigDecimal:
+) raises BaseError -> BigDecimal:
     """Returns the quotient of two numbers with the specified precision.
 
     Args:
@@ -898,7 +902,7 @@ def true_divide_general(
     check its own result. Everything else calls `true_divide()`.
 
     Raises:
-        Error: If an arithmetic error occurs during computation.
+        BaseError: If an arithmetic error occurs during computation.
     """
 
     # Yuhao Zhu:
@@ -954,7 +958,7 @@ def true_divide_general(
 
 def _true_divide_general_standard(
     x: BigDecimal, y: BigDecimal, precision: Int, rounding_mode: RoundingMode
-) raises -> BigDecimal:
+) raises BaseError -> BigDecimal:
     """Internal: division on the full operands, no truncation."""
     #
     # How far to pad the dividend. Dividing a `dx`-digit number by a
@@ -1077,7 +1081,7 @@ def _true_divide_general_truncated(
     precision: Int,
     needed_divisor_words: Int,
     rounding_mode: RoundingMode,
-) raises -> BigDecimal:
+) raises BaseError -> BigDecimal:
     """Internal: division with truncated oversized operands."""
     var total_y_remove = len(y.coefficient.words) - needed_divisor_words
 
@@ -1255,7 +1259,7 @@ def _true_divide_general_truncated(
 
 def true_divide_inexact(
     x1: BigDecimal, x2: BigDecimal, number_of_significant_digits: Int
-) raises -> BigDecimal:
+) raises BaseError -> BigDecimal:
     """Returns the quotient of two numbers with number of significant digits.
     This function is a faster version of true_divide, but it does not
     return the exact result of the division since no extra buffer digits are
@@ -1361,7 +1365,7 @@ def _true_divide_inexact_truncated(
     x2: BigDecimal,
     number_of_significant_digits: Int,
     needed_divisor_words: Int,
-) raises -> BigDecimal:
+) raises BaseError -> BigDecimal:
     """Internal: inexact division with truncated oversized operands."""
     var total_y_remove = len(x2.coefficient.words) - needed_divisor_words
 
@@ -1422,7 +1426,7 @@ def _true_divide_inexact_truncated(
 
 def true_divide_inexact_by_word(
     x1: BigDecimal, y: BigUInt.Word, number_of_significant_digits: Int
-) raises -> BigDecimal:
+) raises BaseError -> BigDecimal:
     """Returns the quotient of a BigDecimal divided by a small UInt32 integer.
 
     This is much faster than full BigDecimal division for small divisors,
@@ -1440,7 +1444,7 @@ def true_divide_inexact_by_word(
         The quotient x1 / y with the specified precision.
 
     Raises:
-        Error: If an arithmetic error occurs during computation.
+        BaseError: If an arithmetic error occurs during computation.
     """
     debug_assert[assert_mode="none"](
         y != 0,
@@ -1497,7 +1501,9 @@ def true_divide_inexact_by_word(
     )
 
 
-def truncate_divide(x1: BigDecimal, x2: BigDecimal) raises -> BigDecimal:
+def truncate_divide(
+    x1: BigDecimal, x2: BigDecimal
+) raises BaseError -> BigDecimal:
     """Returns the quotient of two numbers truncated to zeros.
 
     Args:
@@ -1556,7 +1562,7 @@ def truncate_divide(x1: BigDecimal, x2: BigDecimal) raises -> BigDecimal:
 
 def truncate_modulo(
     x1: BigDecimal, x2: BigDecimal, precision: Int
-) raises -> BigDecimal:
+) raises BaseError -> BigDecimal:
     """Returns the trucated modulo of two numbers.
 
     Args:

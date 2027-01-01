@@ -85,6 +85,7 @@ from decimo.bigfloat.exponential import expm1_at_width
 from decimo.bigfloat.rounding import tightened
 from decimo.bigfloat.trigonometric import _cos_kernel, _sin_kernel
 from decimo.bigint.bigint import BigInt
+from decimo.errors import BaseError
 from decimo.rounding_mode import RoundingMode
 
 
@@ -103,7 +104,7 @@ still above `_FLOOR` of `gamma`.
 
 def digamma(
     z: BigComplex, precision: Int, rounding_mode: RoundingMode
-) raises -> BigComplex:
+) raises BaseError -> BigComplex:
     """Returns the digamma function, each part correctly rounded.
 
     For a real `z` the imaginary part is a zero with the sign of that of `z`,
@@ -121,7 +122,7 @@ def digamma(
         ValueError: If `z` is zero or a negative integer, or the precision is
             not positive.
         OverflowError: If a part is too large or too small to hold.
-        Error: If the rounding of a part could not be decided.
+        BaseError: If the rounding of a part could not be decided.
     """
     _check_precision(precision, "BigComplex.digamma()")
     if z.imag.is_zero():
@@ -169,7 +170,7 @@ def _wide_digamma(
     most: Int,
     want_real: Bool,
     want_imag: Bool,
-) raises -> BigComplex:
+) raises BaseError -> BigComplex:
     """Returns `psi(a + bi)` with each part within `GAMMA_SLACK` units.
 
     Close to the real axis the parts are `psi(a)` and `b psi'(a)`.
@@ -187,7 +188,7 @@ def _wide_digamma(
 
     Raises:
         OverflowError: If a part is too large or too small to hold.
-        Error: If a part is too close to zero for `most`.
+        BaseError: If a part is too close to zero for `most`.
     """
     var real = BigDecimal()
     var imag = BigDecimal()
@@ -219,7 +220,7 @@ def _wide_digamma(
 
 def _slope(
     a: BigDecimal, room: BigDecimal, width: Int, most: Int
-) raises -> BigDecimal:
+) raises BaseError -> BigDecimal:
     """Returns `psi'(a)`, within `GAMMA_SLACK` units.
 
     It is the imaginary part of `psi(a + hi) / h` for a small enough `h`.
@@ -234,7 +235,7 @@ def _slope(
         The value.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
     """
     # `(h / room)^2` is below `10^-(width + 3)`.
     var place = room.adjusted() - width // 2 - 2
@@ -252,7 +253,7 @@ def _from_binary(
     most: Int,
     want_real: Bool,
     want_imag: Bool,
-) raises -> BigComplex:
+) raises BaseError -> BigComplex:
     """Returns `psi(a + bi)`, worked out in the binary layer.
 
     Args:
@@ -270,7 +271,7 @@ def _from_binary(
 
     Raises:
         OverflowError: If a part is too large or too small to hold.
-        Error: If a part is too close to zero for `most`.
+        BaseError: If a part is too close to zero for `most`.
     """
     var target = _bits_for_digits(width)
     # The imaginary part is about `b psi'(a)`, with `psi'(a)` at least about
@@ -342,7 +343,7 @@ struct _Parts(Movable):
 
     def add(
         mut self, real: BigFloat, imag: BigFloat, top: Int, working: Int
-    ) raises:
+    ) raises BaseError:
         """Adds a number to the sum.
 
         Args:
@@ -353,7 +354,7 @@ struct _Parts(Movable):
             working: The bits to work in.
 
         Raises:
-            Error: Propagated from the arithmetic.
+            BaseError: Propagated from the arithmetic.
         """
         self.real_top = max(self.real_top, top, _leading(real))
         self.imag_top = max(self.imag_top, top, _leading(imag))
@@ -363,7 +364,7 @@ struct _Parts(Movable):
 
 def _digamma_in_bits(
     a: BigDecimal, b: BigDecimal, working: Int
-) raises -> _Parts:
+) raises BaseError -> _Parts:
     """Returns `psi(a + bi)`, worked out in `working` bits.
 
     Args:
@@ -375,7 +376,7 @@ def _digamma_in_bits(
         The value.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
     """
     var x = _to_binary(a, working)
     var y = _to_binary(b, working)
@@ -398,7 +399,7 @@ def _digamma_in_bits(
 
 def _digamma_on_the_right(
     a: BigFloat, b: BigFloat, working: Int
-) raises -> _Parts:
+) raises BaseError -> _Parts:
     """Returns `psi(a + bi)` for an `a` that is not negative.
 
     Args:
@@ -410,7 +411,7 @@ def _digamma_on_the_right(
         The value.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
     """
     var steps = _steps_to_the_right(a, b, working)
     var moved = a.copy()
@@ -448,7 +449,9 @@ def _digamma_on_the_right(
     return value^
 
 
-def _reciprocal(a: BigFloat, b: BigFloat, working: Int) raises -> _Parts:
+def _reciprocal(
+    a: BigFloat, b: BigFloat, working: Int
+) raises BaseError -> _Parts:
     """Returns `1 / (a + bi)`, each part good to its own last place.
 
     Args:
@@ -461,7 +464,7 @@ def _reciprocal(a: BigFloat, b: BigFloat, working: Int) raises -> _Parts:
         The reciprocal.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
     """
     var place = max(_leading(a), _leading(b))
     var x = _nudged(a, place, working)
@@ -487,7 +490,9 @@ def _reciprocal(a: BigFloat, b: BigFloat, working: Int) raises -> _Parts:
     return _Parts(real^, imag^, real_top, imag_top)
 
 
-def _pi_cotangent(f: BigFloat, b: BigFloat, working: Int) raises -> _Parts:
+def _pi_cotangent(
+    f: BigFloat, b: BigFloat, working: Int
+) raises BaseError -> _Parts:
     """Returns `pi cot(pi (f + bi))`.
 
     With `E = e^(-2 pi b)`, `q = 1 - E`, and `s` and `c` the sine and the cosine
@@ -507,7 +512,7 @@ def _pi_cotangent(f: BigFloat, b: BigFloat, working: Int) raises -> _Parts:
         close to zero at `f = 1/2`.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
     """
     if max(_leading(f), _leading(b)) < -working:
         # What is left out is `(pi w)^2 / 3` times as much.
@@ -561,7 +566,7 @@ def _pi_cotangent(f: BigFloat, b: BigFloat, working: Int) raises -> _Parts:
 
 def _sum_of_reciprocals(
     a: BigFloat, b: BigFloat, blocks: Int, working: Int
-) raises -> _Parts:
+) raises BaseError -> _Parts:
     """Returns `1/(z + 1) + 1/(z + 2) + ...` for `z = a + bi`, with eight terms
     for each block.
 
@@ -578,7 +583,7 @@ def _sum_of_reciprocals(
         The sum. The error of both parts goes by the larger one.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
     """
     # Fewer places that hold `z` exactly keep the blocks short.
     var x = tightened(a)
@@ -616,7 +621,7 @@ def _sum_of_reciprocals(
 
 def _blocks_and_derivative(
     z: _Scaled, square: _Scaled, start: Int, stop: Int, bits: Int
-) raises -> Tuple[_Scaled, _Scaled]:
+) raises BaseError -> Tuple[_Scaled, _Scaled]:
     """Returns the product of some blocks of eight factors, and its derivative.
 
     With `t = Z (Z + 7)` the block from `Z = z + k` is `f g` for
@@ -635,7 +640,7 @@ def _blocks_and_derivative(
         The product and the derivative.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
     """
     if stop - start > 1:
         var middle = start + (stop - start) // 2
@@ -726,7 +731,7 @@ def _beside_a_pole[
     is_real: Bool
 ](
     a: BigDecimal, b: BigDecimal, precision: Int, rounding_mode: RoundingMode
-) raises -> Optional[BigDecimal]:
+) raises BaseError -> Optional[BigDecimal]:
     """Returns a part of `psi(a + bi)` close to a pole.
 
     With `w = d + bi` the distance to the pole at `-n`, and `psi` and `psi'` at
@@ -752,7 +757,7 @@ def _beside_a_pole[
 
     Raises:
         OverflowError: If the part is too large or too small to hold.
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
     """
     if _size(b) > _CLOSE or (not a.sign and _size(a) > _CLOSE):
         return None
@@ -803,7 +808,9 @@ def _beside_a_pole[
     )
 
 
-def _trigamma_of_an_integer(m: BigDecimal, width: Int) raises -> BigDecimal:
+def _trigamma_of_an_integer(
+    m: BigDecimal, width: Int
+) raises BaseError -> BigDecimal:
     """Returns `psi'(m)`.
 
     Args:
@@ -814,7 +821,7 @@ def _trigamma_of_an_integer(m: BigDecimal, width: Int) raises -> BigDecimal:
         The value, good to about `width` places.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
     """
     if m <= BigDecimal(100):
         return _trigamma(Int(m), width)
@@ -823,7 +830,7 @@ def _trigamma_of_an_integer(m: BigDecimal, width: Int) raises -> BigDecimal:
 
 def _angle_far_to_the_right(
     a: BigDecimal, b: BigDecimal, precision: Int, rounding_mode: RoundingMode
-) raises -> Optional[BigDecimal]:
+) raises BaseError -> Optional[BigDecimal]:
     """Returns the imaginary part of `psi(a + bi)` for a large `a` and a much
     smaller `b`.
 
@@ -846,7 +853,7 @@ def _angle_far_to_the_right(
 
     Raises:
         OverflowError: If the part is too small to hold.
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
     """
     if a.sign or a.is_zero() or a.adjusted() < 1:
         return None

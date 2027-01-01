@@ -41,7 +41,7 @@ import decimo.bigint.radix as bigint_radix
 import decimo.bigint.random as bigint_random
 import decimo.bigint.special as bigint_special
 from decimo.biguint.biguint import BigUInt
-from decimo.errors import OverflowError, ValueError
+from decimo.errors import BaseError, OverflowError, ValueError
 from decimo.numerals.chinese import ChineseNumeralStyle
 import decimo.numerals.chinese as decimo_chinese
 import decimo.str as decimo_str
@@ -147,6 +147,9 @@ struct BigInt(
     so it costs nothing in a normal build and fires in the test suite.
     """
 
+    comptime Failure = BaseError
+    """What an operation raises."""
+
     var words: Magnitude
     """A list of UInt64 words representing the magnitude in little-endian order.
     Each word uses the full [0, 2^64 - 1] range."""
@@ -237,7 +240,7 @@ struct BigInt(
             self.words = raw_words^
             self.sign = sign
 
-    def __init__(out self, value: String) raises:
+    def __init__(out self, value: String) raises BaseError:
         """Initializes a BigInt from a decimal string representation.
 
         Args:
@@ -249,7 +252,7 @@ struct BigInt(
         """
         self = Self.from_string(value)
 
-    def __init__(out self, value: String, *, base: Int) raises:
+    def __init__(out self, value: String, *, base: Int) raises BaseError:
         """Initializes a BigInt from text in a base from 2 to 36.
 
         `BigInt("ff", base=16)` is Python's `int("ff", 16)`; see
@@ -567,7 +570,7 @@ struct BigInt(
         return Self(raw_words=words^, sign=sign)
 
     @staticmethod
-    def from_string(value: StringSpan) raises -> Self:
+    def from_string(value: StringSpan) raises BaseError -> Self:
         """Creates a BigInt from a string representation.
         The string is normalized with `decimo.str.parse_numeric_string()`.
 
@@ -652,7 +655,7 @@ struct BigInt(
         return result^
 
     @staticmethod
-    def from_string(value: StringSpan, *, base: Int) raises -> Self:
+    def from_string(value: StringSpan, *, base: Int) raises BaseError -> Self:
         """Creates a BigInt from text in a base from 2 to 36.
 
         Reads what Python's `int(value, base)` reads, limited to ASCII:
@@ -702,7 +705,7 @@ struct BigInt(
         return bigint_radix.parse(value, base)
 
     @staticmethod
-    def random_bits(bits: Int) raises -> Self:
+    def random_bits(bits: Int) raises BaseError -> Self:
         """Returns a random number of at most this many bits.
 
         It starts from the random source of the system each time. For many
@@ -717,13 +720,13 @@ struct BigInt(
 
         Raises:
             ValueError: If `bits` is negative.
-            Error: If the system's random source cannot be read.
+            BaseError: If the system's random source cannot be read.
         """
         var rng = bigint_random.RandomState()
         return rng.random_bits(bits)
 
     @staticmethod
-    def random_below(bound: Self) raises -> Self:
+    def random_below(bound: Self) raises BaseError -> Self:
         """Returns a random number below a bound.
 
         See `random_bits()` for where the numbers come from.
@@ -736,7 +739,7 @@ struct BigInt(
 
         Raises:
             ValueError: If `bound` is not above zero.
-            Error: If the system's random source cannot be read.
+            BaseError: If the system's random source cannot be read.
         """
         var rng = bigint_random.RandomState()
         return rng.random_below(bound)
@@ -853,7 +856,7 @@ struct BigInt(
             The value as a Float64.
 
         Raises:
-            Error: Propagated from Float64 conversion.
+            BaseError: Propagated from Float64 conversion.
         """
         return Float64(self.to_string())
 
@@ -883,7 +886,7 @@ struct BigInt(
     # Type-transfer or output methods that are not dunders
     # ===------------------------------------------------------------------=== #
 
-    def to_int(self) raises -> Int:
+    def to_int(self) raises BaseError -> Int:
         """Returns the number as Int.
 
         Returns:
@@ -1064,7 +1067,7 @@ struct BigInt(
         self,
         style: ChineseNumeralStyle = ChineseNumeralStyle.simplified(),
         max_digits: Int = decimo_chinese.MAX_CHINESE_NUMERAL_DIGITS,
-    ) raises -> String:
+    ) raises BaseError -> String:
         """Returns the number written in Chinese numerals.
 
         The digits are read with the 十/百/千/万 units within each section of
@@ -1191,7 +1194,7 @@ struct BigInt(
         *,
         little_endian: Bool = False,
         signed: Bool = False,
-    ) raises -> List[UInt8]:
+    ) raises BaseError -> List[UInt8]:
         """Returns the bytes of the BigInt, as Python's `int.to_bytes()` does.
 
         Without a length it returns as few bytes as hold the number, but at
@@ -1225,7 +1228,7 @@ struct BigInt(
         """
         return bigint_bytes.to_bytes(self, length, little_endian, signed)
 
-    def to_string_in_base(self, base: Int) raises -> String:
+    def to_string_in_base(self, base: Int) raises BaseError -> String:
         """Returns the BigInt written in a base from 2 to 36.
 
         The digits are `0` to `9` and then `a` to `z`, with a leading `-` for
@@ -1380,7 +1383,7 @@ struct BigInt(
         return bigint_arithmetics.multiply(self, other)
 
     @always_inline
-    def __truediv__(self, other: Self) raises -> Self:
+    def __truediv__(self, other: Self) raises BaseError -> Self:
         """Divides two values, truncating toward zero.
 
         `/` on integers is closed and truncating, matching Mojo's own `Int`:
@@ -1401,7 +1404,7 @@ struct BigInt(
         return bigint_arithmetics.truncate_divide(self, other)
 
     @always_inline
-    def __floordiv__(self, other: Self) raises -> Self:
+    def __floordiv__(self, other: Self) raises BaseError -> Self:
         """Divides two values using floor division.
 
         Args:
@@ -1416,7 +1419,7 @@ struct BigInt(
         return bigint_arithmetics.floor_divide(self, other)
 
     @always_inline
-    def __mod__(self, other: Self) raises -> Self:
+    def __mod__(self, other: Self) raises BaseError -> Self:
         """Returns the remainder of division.
 
         Args:
@@ -1431,7 +1434,7 @@ struct BigInt(
         return bigint_arithmetics.floor_modulo(self, other)
 
     @always_inline
-    def __divmod__(self, other: Self) raises -> Tuple[Self, Self]:
+    def __divmod__(self, other: Self) raises BaseError -> Tuple[Self, Self]:
         """Returns the quotient and remainder of division.
 
         Args:
@@ -1446,7 +1449,7 @@ struct BigInt(
         return bigint_arithmetics.floor_divmod(self, other)
 
     @always_inline
-    def __pow__(self, exponent: Self) raises -> Self:
+    def __pow__(self, exponent: Self) raises BaseError -> Self:
         """Raises to a power.
 
         Args:
@@ -1462,7 +1465,7 @@ struct BigInt(
         return self.power(exponent)
 
     @always_inline
-    def __pow__(self, exponent: Int) raises -> Self:
+    def __pow__(self, exponent: Int) raises BaseError -> Self:
         """Raises to a power.
 
         Args:
@@ -1542,7 +1545,7 @@ struct BigInt(
         return bigint_arithmetics.multiply(self, other)
 
     @always_inline
-    def __rfloordiv__(self, other: Self) raises -> Self:
+    def __rfloordiv__(self, other: Self) raises BaseError -> Self:
         """Divides two values using floor division (reflected).
 
         Args:
@@ -1557,7 +1560,7 @@ struct BigInt(
         return bigint_arithmetics.floor_divide(other, self)
 
     @always_inline
-    def __rmod__(self, other: Self) raises -> Self:
+    def __rmod__(self, other: Self) raises BaseError -> Self:
         """Returns the remainder of division (reflected).
 
         Args:
@@ -1572,7 +1575,7 @@ struct BigInt(
         return bigint_arithmetics.floor_modulo(other, self)
 
     @always_inline
-    def __rdivmod__(self, other: Self) raises -> Tuple[Self, Self]:
+    def __rdivmod__(self, other: Self) raises BaseError -> Tuple[Self, Self]:
         """Returns the quotient and remainder of division (reflected).
 
         Args:
@@ -1587,7 +1590,7 @@ struct BigInt(
         return bigint_arithmetics.floor_divmod(other, self)
 
     @always_inline
-    def __rpow__(self, base: Self) raises -> Self:
+    def __rpow__(self, base: Self) raises BaseError -> Self:
         """Raises to a power (reflected).
 
         Args:
@@ -1643,7 +1646,7 @@ struct BigInt(
         bigint_arithmetics.multiply_inplace(self, other)
 
     @always_inline
-    def __ifloordiv__(mut self, other: Self) raises:
+    def __ifloordiv__(mut self, other: Self) raises BaseError:
         """True in-place floor division: moves quotient into self.words.
 
         Args:
@@ -1655,7 +1658,7 @@ struct BigInt(
         bigint_arithmetics.floor_divide_inplace(self, other)
 
     @always_inline
-    def __imod__(mut self, other: Self) raises:
+    def __imod__(mut self, other: Self) raises BaseError:
         """True in-place modulo: moves remainder into self.words.
 
         Args:
@@ -1867,7 +1870,7 @@ struct BigInt(
     # ===------------------------------------------------------------------=== #
 
     @always_inline
-    def truncate_divide(self, other: Self) raises -> Self:
+    def truncate_divide(self, other: Self) raises BaseError -> Self:
         """Performs a truncated division of two BigInt numbers.
         See `truncate_divide()` for more information.
 
@@ -1883,7 +1886,7 @@ struct BigInt(
         return bigint_arithmetics.truncate_divide(self, other)
 
     @always_inline
-    def ceil_divide(self, other: Self) raises -> Self:
+    def ceil_divide(self, other: Self) raises BaseError -> Self:
         """Divides this number by `other`, rounding the quotient up.
         See `ceil_divide()` for more information.
 
@@ -1899,7 +1902,7 @@ struct BigInt(
         return bigint_arithmetics.ceil_divide(self, other)
 
     @always_inline
-    def floor_modulo(self, other: Self) raises -> Self:
+    def floor_modulo(self, other: Self) raises BaseError -> Self:
         """Performs a floor modulo of two BigInt numbers.
         See `floor_modulo()` for more information.
 
@@ -1915,7 +1918,7 @@ struct BigInt(
         return bigint_arithmetics.floor_modulo(self, other)
 
     @always_inline
-    def truncate_modulo(self, other: Self) raises -> Self:
+    def truncate_modulo(self, other: Self) raises BaseError -> Self:
         """Performs a truncated modulo of two BigInt numbers.
         See `truncate_modulo()` for more information.
 
@@ -1930,7 +1933,7 @@ struct BigInt(
         """
         return bigint_arithmetics.truncate_modulo(self, other)
 
-    def power(self, exponent: Int) raises -> Self:
+    def power(self, exponent: Int) raises BaseError -> Self:
         """Raises the BigInt to the power of an integer exponent.
 
         Args:
@@ -1945,7 +1948,7 @@ struct BigInt(
         """
         return bigint_arithmetics.power(self, exponent)
 
-    def power(self, exponent: Self) raises -> Self:
+    def power(self, exponent: Self) raises BaseError -> Self:
         """Raises the BigInt to the power of another BigInt.
 
         Args:
@@ -1973,7 +1976,7 @@ struct BigInt(
             )
         return self.power(exp_int)
 
-    def sqrt(self) raises -> Self:
+    def sqrt(self) raises BaseError -> Self:
         """Returns the integer square root of this BigInt.
 
         The result is the largest integer y such that y * y <= self
@@ -1983,11 +1986,11 @@ struct BigInt(
             The integer square root.
 
         Raises:
-            Error: If the value is negative.
+            BaseError: If the value is negative.
         """
         return bigint_exponential.sqrt(self)
 
-    def isqrt(self) raises -> Self:
+    def isqrt(self) raises BaseError -> Self:
         """Returns the integer square root of this BigInt.
         It is equal to `sqrt()`.
 
@@ -1995,11 +1998,11 @@ struct BigInt(
             The integer square root.
 
         Raises:
-            Error: If the value is negative.
+            BaseError: If the value is negative.
         """
         return bigint_exponential.sqrt(self)
 
-    def root(self, n: Int) raises -> Self:
+    def root(self, n: Int) raises BaseError -> Self:
         """Returns the integer `n`-th root of this BigInt.
         See `root()` for more information.
 
@@ -2016,7 +2019,7 @@ struct BigInt(
         """
         return bigint_exponential.root(self, n)
 
-    def sqrt_rem(self) raises -> Tuple[Self, Self]:
+    def sqrt_rem(self) raises BaseError -> Tuple[Self, Self]:
         """Returns the integer square root of this BigInt and the remainder.
         See `sqrt_rem()` for more information.
 
@@ -2028,7 +2031,7 @@ struct BigInt(
         """
         return bigint_exponential.sqrt_rem(self)
 
-    def is_perfect_square(self) raises -> Bool:
+    def is_perfect_square(self) raises BaseError -> Bool:
         """Returns whether this value is the square of an integer.
         See `is_perfect_square()` for more information.
 
@@ -2037,11 +2040,11 @@ struct BigInt(
             is not a square.
 
         Raises:
-            Error: Propagated from the square root.
+            BaseError: Propagated from the square root.
         """
         return bigint_exponential.is_perfect_square(self)
 
-    def is_perfect_power(self) raises -> Bool:
+    def is_perfect_power(self) raises BaseError -> Bool:
         """Returns whether this value is an integer power above the first.
         See `is_perfect_power()` for more information.
 
@@ -2050,11 +2053,11 @@ struct BigInt(
             least two.
 
         Raises:
-            Error: Propagated from the roots.
+            BaseError: Propagated from the roots.
         """
         return bigint_exponential.is_perfect_power(self)
 
-    def perfect_power(self) raises -> Tuple[Self, Int]:
+    def perfect_power(self) raises BaseError -> Tuple[Self, Int]:
         """Writes this value as a power with the largest exponent it has.
         See `perfect_power()` for more information.
 
@@ -2064,11 +2067,11 @@ struct BigInt(
             exponent above one.
 
         Raises:
-            Error: Propagated from the roots.
+            BaseError: Propagated from the roots.
         """
         return bigint_exponential.perfect_power(self)
 
-    def binomial(self, k: Int) raises -> Self:
+    def binomial(self, k: Int) raises BaseError -> Self:
         """Returns the number of `k`-combinations of this many items.
         See `binomial()` for more information.
 
@@ -2084,7 +2087,7 @@ struct BigInt(
         """
         return bigint_special.binomial(self, k)
 
-    def factorial(self) raises -> Self:
+    def factorial(self) raises BaseError -> Self:
         """Returns the factorial of this value.
 
         Returns:
@@ -2096,7 +2099,7 @@ struct BigInt(
         """
         return bigint_special.factorial(self)
 
-    def double_factorial(self) raises -> Self:
+    def double_factorial(self) raises BaseError -> Self:
         """Returns the double factorial of this value.
         See `double_factorial()` for more information.
 
@@ -2110,7 +2113,7 @@ struct BigInt(
         """
         return bigint_special.double_factorial(self)
 
-    def fibonacci(self) raises -> Self:
+    def fibonacci(self) raises BaseError -> Self:
         """Returns the Fibonacci number at this index.
         See `fibonacci()` for more information.
 
@@ -2122,7 +2125,7 @@ struct BigInt(
         """
         return bigint_special.fibonacci(self)
 
-    def lucas(self) raises -> Self:
+    def lucas(self) raises BaseError -> Self:
         """Returns the Lucas number at this index.
         See `lucas()` for more information.
 
@@ -2134,7 +2137,7 @@ struct BigInt(
         """
         return bigint_special.lucas(self)
 
-    def permutation(self, k: Int) raises -> Self:
+    def permutation(self, k: Int) raises BaseError -> Self:
         """Returns the number of `k`-permutations of `self` items.
 
         `P(n, k) = n! / (n - k)!`, where `n = self`.
@@ -2178,7 +2181,7 @@ struct BigInt(
         """
         return bigint_comparison.compare(self, other)
 
-    def clamp(self, lower: Self, upper: Self) raises -> Self:
+    def clamp(self, lower: Self, upper: Self) raises BaseError -> Self:
         """Clamps this value into the closed interval `[lower, upper]`.
         See `clamp()` for more information.
 
@@ -2312,7 +2315,7 @@ struct BigInt(
     # ===------------------------------------------------------------------=== #
 
     @always_inline
-    def gcd(self, other: Self) raises -> Self:
+    def gcd(self, other: Self) raises BaseError -> Self:
         """Returns the greatest common divisor of self and other.
 
         Args:
@@ -2322,12 +2325,14 @@ struct BigInt(
             The greatest common divisor of the two values.
 
         Raises:
-            Error: Propagated from underlying BigInt arithmetic.
+            BaseError: Propagated from underlying BigInt arithmetic.
         """
         return bigint_number_theory.gcd(self, other)
 
     @always_inline
-    def extended_gcd(self, other: Self) raises -> Tuple[Self, Self, Self]:
+    def extended_gcd(
+        self, other: Self
+    ) raises BaseError -> Tuple[Self, Self, Self]:
         """Returns a tuple (g, x, y) such that g = gcd(self, other) and
         self*x + other*y = g.
 
@@ -2342,12 +2347,12 @@ struct BigInt(
             other: The second value for the extended GCD computation.
 
         Raises:
-            Error: Propagated from underlying arithmetic operations.
+            BaseError: Propagated from underlying arithmetic operations.
         """
         return bigint_number_theory.extended_gcd(self, other)
 
     @always_inline
-    def lcm(self, other: Self) raises -> Self:
+    def lcm(self, other: Self) raises BaseError -> Self:
         """Returns the least common multiple of self and other.
 
         Args:
@@ -2357,12 +2362,12 @@ struct BigInt(
             The least common multiple of the two values.
 
         Raises:
-            Error: Propagated from underlying arithmetic operations.
+            BaseError: Propagated from underlying arithmetic operations.
         """
         return bigint_number_theory.lcm(self, other)
 
     @always_inline
-    def mod_pow(self, exponent: Self, modulus: Self) raises -> Self:
+    def mod_pow(self, exponent: Self, modulus: Self) raises BaseError -> Self:
         """Returns (self ** exponent) % modulus efficiently using modular
         exponentiation.
 
@@ -2379,7 +2384,7 @@ struct BigInt(
         return bigint_number_theory.mod_pow(self, exponent, modulus)
 
     @always_inline
-    def mod_pow(self, exponent: Int, modulus: Self) raises -> Self:
+    def mod_pow(self, exponent: Int, modulus: Self) raises BaseError -> Self:
         """Returns (self ** exponent) % modulus efficiently using modular
         exponentiation.
 
@@ -2398,7 +2403,7 @@ struct BigInt(
         )
 
     @always_inline
-    def mod_inverse(self, modulus: Self) raises -> Self:
+    def mod_inverse(self, modulus: Self) raises BaseError -> Self:
         """Returns the modular inverse of self modulo modulus, i.e. a number x
         such that (self * x) % modulus == 1.
 
@@ -2414,7 +2419,7 @@ struct BigInt(
         return bigint_number_theory.mod_inverse(self, modulus)
 
     @always_inline
-    def jacobi(self, denominator: Self) raises -> Int:
+    def jacobi(self, denominator: Self) raises BaseError -> Int:
         """Returns the Jacobi symbol of self over denominator.
 
         Args:
@@ -2425,12 +2430,12 @@ struct BigInt(
 
         Raises:
             ValueError: If the denominator is not odd and positive.
-            Error: Propagated from underlying arithmetic operations.
+            BaseError: Propagated from underlying arithmetic operations.
         """
         return bigint_number_theory.jacobi(self, denominator)
 
     @always_inline
-    def legendre(self, denominator: Self) raises -> Int:
+    def legendre(self, denominator: Self) raises BaseError -> Int:
         """Returns the Legendre symbol of self over an odd prime denominator.
 
         Args:
@@ -2442,12 +2447,12 @@ struct BigInt(
 
         Raises:
             ValueError: If the denominator is not odd and greater than two.
-            Error: Propagated from underlying arithmetic operations.
+            BaseError: Propagated from underlying arithmetic operations.
         """
         return bigint_number_theory.legendre(self, denominator)
 
     @always_inline
-    def kronecker(self, denominator: Self) raises -> Int:
+    def kronecker(self, denominator: Self) raises BaseError -> Int:
         """Returns the Kronecker symbol of self over any integer denominator.
 
         Args:
@@ -2458,12 +2463,12 @@ struct BigInt(
             `0`, `1` or `-1`.
 
         Raises:
-            Error: Propagated from underlying arithmetic operations.
+            BaseError: Propagated from underlying arithmetic operations.
         """
         return bigint_number_theory.kronecker(self, denominator)
 
     @always_inline
-    def sqrt_mod(self, modulus: Self) raises -> Optional[Self]:
+    def sqrt_mod(self, modulus: Self) raises BaseError -> Optional[Self]:
         """Returns a square root of self modulo a prime.
 
         Args:
@@ -2476,11 +2481,11 @@ struct BigInt(
 
         Raises:
             ValueError: If the modulus is less than two.
-            Error: Propagated from underlying arithmetic operations.
+            BaseError: Propagated from underlying arithmetic operations.
         """
         return bigint_number_theory.sqrt_mod(self, modulus)
 
-    def divisible_by(self, divisor: Self) raises -> Bool:
+    def divisible_by(self, divisor: Self) raises BaseError -> Bool:
         """Returns whether `divisor` divides this value exactly.
         See `divisible_by()` for more information.
 
@@ -2492,11 +2497,11 @@ struct BigInt(
             divides zero alone.
 
         Raises:
-            Error: Propagated from the division.
+            BaseError: Propagated from the division.
         """
         return bigint_number_theory.divisible_by(self, divisor)
 
-    def congruent(self, other: Self, modulus: Self) raises -> Bool:
+    def congruent(self, other: Self, modulus: Self) raises BaseError -> Bool:
         """Returns whether this value and `other` agree modulo `modulus`.
         See `congruent()` for more information.
 
@@ -2508,7 +2513,7 @@ struct BigInt(
             True if the modulus divides the difference of the two.
 
         Raises:
-            Error: Propagated from the arithmetic.
+            BaseError: Propagated from the arithmetic.
         """
         return bigint_number_theory.congruent(self, other, modulus)
 
@@ -2631,7 +2636,7 @@ struct BigInt(
         # bit-at-a-time probe loop.
         return (n_words - 1) * 64 + Int(bit_width(msw))
 
-    def test_bit(self, index: Int) raises -> Bool:
+    def test_bit(self, index: Int) raises BaseError -> Bool:
         """Returns whether bit `index` of this BigInt is set.
         See `test_bit()` for more information.
 
@@ -2647,7 +2652,7 @@ struct BigInt(
         """
         return bigint_bitwise.test_bit(self, index)
 
-    def set_bit(self, index: Int) raises -> Self:
+    def set_bit(self, index: Int) raises BaseError -> Self:
         """Returns this BigInt with bit `index` set.
         See `set_bit()` for more information.
 
@@ -2662,7 +2667,7 @@ struct BigInt(
         """
         return bigint_bitwise.set_bit(self, index)
 
-    def clear_bit(self, index: Int) raises -> Self:
+    def clear_bit(self, index: Int) raises BaseError -> Self:
         """Returns this BigInt with bit `index` cleared.
         See `clear_bit()` for more information.
 
@@ -2677,7 +2682,7 @@ struct BigInt(
         """
         return bigint_bitwise.clear_bit(self, index)
 
-    def flip_bit(self, index: Int) raises -> Self:
+    def flip_bit(self, index: Int) raises BaseError -> Self:
         """Returns this BigInt with bit `index` inverted.
         See `flip_bit()` for more information.
 
@@ -2701,7 +2706,7 @@ struct BigInt(
         """
         return bigint_bitwise.trailing_zeros(self)
 
-    def bit_scan1(self, start: Int = 0) raises -> Int:
+    def bit_scan1(self, start: Int = 0) raises BaseError -> Int:
         """Returns the index of the first set bit at or above `start`.
         See `bit_scan1()` for more information.
 
@@ -2716,7 +2721,7 @@ struct BigInt(
         """
         return bigint_bitwise.bit_scan1(self, start)
 
-    def bit_scan0(self, start: Int = 0) raises -> Int:
+    def bit_scan0(self, start: Int = 0) raises BaseError -> Int:
         """Returns the index of the first clear bit at or above `start`.
         See `bit_scan0()` for more information.
 
@@ -2731,7 +2736,7 @@ struct BigInt(
         """
         return bigint_bitwise.bit_scan0(self, start)
 
-    def hamming_distance(self, other: Self) raises -> Int:
+    def hamming_distance(self, other: Self) raises BaseError -> Int:
         """Returns the number of bits where this BigInt and `other` differ.
         See `hamming_distance()` for more information.
 
@@ -3023,7 +3028,7 @@ def _from_decimal_digits_simple(
 
 def _from_decimal_digits_dc(
     digits: List[UInt8], start: Int, end: Int
-) raises -> BigInt:
+) raises BaseError -> BigInt:
     """Converts a range of digit values to a BigInt using
     divide-and-conquer base conversion. Complexity: O(M(n) · log n)
     where M(n) is the multiplication cost.
@@ -3080,7 +3085,7 @@ def _dc_from_str_recursive(
     end: Int,
     power_table: List[BigInt],
     max_level: Int,
-) raises -> BigInt:
+) raises BaseError -> BigInt:
     """Recursively converts a range of digit values to BigInt
     using the precomputed power table with balanced splitting.
 
@@ -3332,7 +3337,7 @@ def _magnitude_to_chunks_simple(
 
 def _magnitude_to_chunks_dc(
     words: Magnitude, eff_words: Int
-) raises -> List[UInt64]:
+) raises BaseError -> List[UInt64]:
     """Converts a magnitude from base 2^64 to base 10^18, divide and conquer.
 
     Same recursion as `_magnitude_to_decimal_dc()`, but splitting on powers of
@@ -3353,7 +3358,7 @@ def _magnitude_to_chunks_dc(
         word except for the value zero itself.
 
     Raises:
-        Error: If an arithmetic error occurs during the internal divisions.
+        BaseError: If an arithmetic error occurs during the internal divisions.
     """
     # Estimate the output length from the bit length, rounding up throughout.
     var top_word = words[eff_words - 1]
@@ -3411,7 +3416,7 @@ def _dc_to_chunks_recursive(
     max_level: Int,
     mut out: List[UInt64],
     offset: Int,
-) raises:
+) raises BaseError:
     """Writes the base-10^18 words of `n` into `out` starting at `offset`.
 
     The caller guarantees that `out` is zero-filled and long enough, so a
@@ -3425,7 +3430,7 @@ def _dc_to_chunks_recursive(
         offset: Index in `out` at which this subproblem's words begin.
 
     Raises:
-        Error: If an arithmetic error occurs during the internal divisions.
+        BaseError: If an arithmetic error occurs during the internal divisions.
     """
     var eff = len(n.words)
     while eff > 1 and n.words[eff - 1] == 0:
@@ -3461,7 +3466,9 @@ def _dc_to_chunks_recursive(
     )
 
 
-def _magnitude_to_decimal_dc(words: Magnitude, eff_words: Int) raises -> String:
+def _magnitude_to_decimal_dc(
+    words: Magnitude, eff_words: Int
+) raises BaseError -> String:
     """Converts a magnitude to a decimal string using divide-and-conquer
     base conversion. Complexity: O(M(n) · log n) where M(n) is the
     multiplication cost.
@@ -3525,7 +3532,7 @@ def _dc_to_str_recursive(
     n: BigInt,
     power_table: List[BigInt],
     max_level: Int,
-) raises -> String:
+) raises BaseError -> String:
     """Recursively converts a non-negative BigInt to decimal string
     using the precomputed power table.
 

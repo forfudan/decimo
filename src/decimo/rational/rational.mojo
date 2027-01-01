@@ -36,7 +36,7 @@ from decimo.bigfloat.bigfloat import PRECISION as BIGFLOAT_PRECISION, BigFloat
 from decimo.bigint.bigint import BigInt
 from decimo.bigint.bitwise import test_bit
 from decimo.bigint.number_theory import gcd
-from decimo.errors import ValueError, ZeroDivisionError
+from decimo.errors import BaseError, ValueError, ZeroDivisionError
 from decimo.rounding_mode import RoundingMode
 from decimo.traits import Numeric, Parsable
 
@@ -61,6 +61,9 @@ struct Rational(
 
     The fraction is always stored in lowest terms with a positive denominator.
     """
+
+    comptime Failure = BaseError
+    """What an operation raises."""
 
     var numerator: BigInt
     """The numerator of the rational number."""
@@ -141,7 +144,9 @@ struct Rational(
     # Constructors
     # ===------------------------------------------------------------------=== #
 
-    def __init__(out self, numerator: BigInt, denominator: BigInt) raises:
+    def __init__(
+        out self, numerator: BigInt, denominator: BigInt
+    ) raises BaseError:
         """Initializes a rational number from a numerator and denominator.
 
         The result is automatically normalized to lowest terms with a
@@ -239,7 +244,7 @@ struct Rational(
         self.numerator = numerator^
         self.denominator = denominator^
 
-    def __init__(out self, value: String) raises:
+    def __init__(out self, value: String) raises BaseError:
         """Initializes a rational number from a string representation.
         See `from_string()` for the accepted formats.
 
@@ -254,14 +259,14 @@ struct Rational(
         """
         self = Self.from_string(value)
 
-    def __init__(out self, value: BigDecimal) raises:
+    def __init__(out self, value: BigDecimal) raises BaseError:
         """Initializes a rational number from a decimal, losslessly.
 
         Args:
             value: The decimal value to convert.
 
         Raises:
-            Error: If the conversion fails.
+            BaseError: If the conversion fails.
         """
         self = Self.from_bigdecimal(value)
 
@@ -294,7 +299,7 @@ struct Rational(
         return Self(BigInt.from_integral_scalar(value))
 
     @staticmethod
-    def from_string(value: StringSpan) raises -> Self:
+    def from_string(value: StringSpan) raises BaseError -> Self:
         """Creates a Rational from a string representation.
 
         Two forms are accepted:
@@ -360,7 +365,7 @@ struct Rational(
         return numerator / denominator
 
     @staticmethod
-    def _from_decimal_literal(value: StringSpan) raises -> Self:
+    def _from_decimal_literal(value: StringSpan) raises BaseError -> Self:
         """Reads one decimal literal exactly, as a Rational.
 
         Args:
@@ -376,7 +381,7 @@ struct Rational(
         return Self.from_bigdecimal(BigDecimal(value))
 
     @staticmethod
-    def from_bigdecimal(value: BigDecimal) raises -> Self:
+    def from_bigdecimal(value: BigDecimal) raises BaseError -> Self:
         """Creates a Rational from a BigDecimal, losslessly.
 
         A decimal is `coefficient * 10^(-scale)`, which is already a
@@ -389,7 +394,7 @@ struct Rational(
             The same value as a Rational in lowest terms.
 
         Raises:
-            Error: If the underlying integer arithmetic fails.
+            BaseError: If the underlying integer arithmetic fails.
         """
         var numerator = BigInt.from_biguint(value.coefficient, value.sign)
 
@@ -405,7 +410,9 @@ struct Rational(
     @staticmethod
     def from_float_scalar[
         dtype: DType, //
-    ](value: Scalar[dtype]) raises -> Self where dtype.is_floating_point():
+    ](
+        value: Scalar[dtype]
+    ) raises BaseError -> Self where dtype.is_floating_point():
         """Creates a Rational from a floating-point scalar, losslessly.
         This includes all SIMD floating-point types, such as Float16,
         BFloat16, Float32, Float64, and the 8-bit formats.
@@ -480,7 +487,7 @@ struct Rational(
     # Normalization
     # ===------------------------------------------------------------------=== #
 
-    def _normalize(mut self) raises:
+    def _normalize(mut self) raises BaseError:
         """Normalizes the fraction to lowest terms with positive denominator.
 
         Ensures:
@@ -573,7 +580,7 @@ struct Rational(
             The nearest Float64 to this value.
 
         Raises:
-            Error: If the underlying arithmetic fails.
+            BaseError: If the underlying arithmetic fails.
         """
         return self.to_float()
 
@@ -589,7 +596,7 @@ struct Rational(
         """
         return self.to_int()
 
-    def to_float(self) raises -> Float64:
+    def to_float(self) raises BaseError -> Float64:
         """Returns the nearest Float64 to this value.
 
         The result is correctly rounded. The division is carried out on the
@@ -602,7 +609,7 @@ struct Rational(
             The nearest Float64, ties to even.
 
         Raises:
-            Error: If the underlying arithmetic fails.
+            BaseError: If the underlying arithmetic fails.
         """
         if self.numerator.is_zero():
             return Float64(0)
@@ -671,7 +678,7 @@ struct Rational(
     @staticmethod
     def _shifted_divmod(
         dividend: BigInt, divisor: BigInt, shift: Int
-    ) raises -> Tuple[BigInt, BigInt, BigInt]:
+    ) raises BaseError -> Tuple[BigInt, BigInt, BigInt]:
         """Divides `dividend * 2^shift` by `divisor`, exactly.
 
         A negative `shift` scales the divisor instead, which is the same
@@ -687,7 +694,7 @@ struct Rational(
             caller needs in order to weigh the remainder against it.
 
         Raises:
-            Error: If the underlying division fails.
+            BaseError: If the underlying division fails.
         """
         var scaled_dividend = dividend.copy()
         var scaled_divisor = divisor.copy()
@@ -699,7 +706,7 @@ struct Rational(
         var division = scaled_dividend.__divmod__(scaled_divisor)
         return (division[0].copy(), division[1].copy(), scaled_divisor^)
 
-    def to_integer(self) raises -> BigInt:
+    def to_integer(self) raises BaseError -> BigInt:
         """Returns the value truncated toward zero, as a BigInt.
 
         Truncation, not flooring: `(-7/2).to_integer()` is -3, as
@@ -709,11 +716,11 @@ struct Rational(
             The integer part of this value.
 
         Raises:
-            Error: If the underlying division fails.
+            BaseError: If the underlying division fails.
         """
         return self.numerator.truncate_divide(self.denominator)
 
-    def to_int(self) raises -> Int:
+    def to_int(self) raises BaseError -> Int:
         """Returns the value truncated toward zero, as an Int.
 
         Returns:
@@ -728,7 +735,7 @@ struct Rational(
         self,
         precision: Int = PRECISION,
         rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
-    ) raises -> BigDecimal:
+    ) raises BaseError -> BigDecimal:
         """Returns this value as a BigDecimal of at most `precision` digits.
 
         The division is carried out on the exact integers and rounded once,
@@ -748,7 +755,7 @@ struct Rational(
 
         Raises:
             ValueError: If `precision` is not positive.
-            Error: If the underlying integer arithmetic fails.
+            BaseError: If the underlying integer arithmetic fails.
         """
         return BigDecimal.from_fraction(
             self.numerator, self.denominator, precision, rounding_mode
@@ -758,7 +765,7 @@ struct Rational(
         self,
         precision: Int = BIGFLOAT_PRECISION,
         rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
-    ) raises -> BigFloat:
+    ) raises BaseError -> BigFloat:
         """Returns the nearest BigFloat of `precision` bits to this value.
 
         The quotient is rounded once, from the exact integers. See
@@ -773,7 +780,7 @@ struct Rational(
 
         Raises:
             ValueError: If `precision` is not positive.
-            Error: If the underlying arithmetic fails.
+            BaseError: If the underlying arithmetic fails.
         """
         return BigFloat.from_fraction(
             self.numerator, self.denominator, precision, rounding_mode
@@ -902,7 +909,7 @@ struct Rational(
     # Arithmetic operators
     # ===------------------------------------------------------------------=== #
 
-    def __add__(self, other: Self) raises -> Self:
+    def __add__(self, other: Self) raises BaseError -> Self:
         """Returns self + other.
 
         Args:
@@ -912,11 +919,11 @@ struct Rational(
             The sum.
 
         Raises:
-            Error: Propagated from underlying BigInt arithmetic.
+            BaseError: Propagated from underlying BigInt arithmetic.
         """
         return Self._add_or_subtract(self, other, subtract=False)
 
-    def __sub__(self, other: Self) raises -> Self:
+    def __sub__(self, other: Self) raises BaseError -> Self:
         """Returns self - other.
 
         Args:
@@ -926,12 +933,14 @@ struct Rational(
             The difference.
 
         Raises:
-            Error: Propagated from underlying BigInt arithmetic.
+            BaseError: Propagated from underlying BigInt arithmetic.
         """
         return Self._add_or_subtract(self, other, subtract=True)
 
     @staticmethod
-    def _add_or_subtract(a: Self, b: Self, *, subtract: Bool) raises -> Self:
+    def _add_or_subtract(
+        a: Self, b: Self, *, subtract: Bool
+    ) raises BaseError -> Self:
         """Returns `a + b` or `a - b`, already in lowest terms.
 
         The obvious route - `(a.n*b.d +- b.n*a.d) / (a.d*b.d)` followed by
@@ -961,7 +970,7 @@ struct Rational(
             The sum or difference, in lowest terms with a positive denominator.
 
         Raises:
-            Error: Propagated from underlying BigInt arithmetic.
+            BaseError: Propagated from underlying BigInt arithmetic.
         """
         var common = gcd(a.denominator, b.denominator)
 
@@ -992,7 +1001,7 @@ struct Rational(
             raw=True,
         )
 
-    def __mul__(self, other: Self) raises -> Self:
+    def __mul__(self, other: Self) raises BaseError -> Self:
         """Returns self * other.
 
         Uses cross-GCD pre-reduction to keep intermediates small:
@@ -1006,7 +1015,7 @@ struct Rational(
             The product.
 
         Raises:
-            Error: Propagated from underlying BigInt arithmetic.
+            BaseError: Propagated from underlying BigInt arithmetic.
         """
         # (a/b) * (c/d) = (a*c) / (b*d) = (a/gcd_ad * c/gcd_bc) / (b/gcd_bc * d/gcd_ad)
         var gcd_ad = gcd(self.numerator, other.denominator)
@@ -1021,7 +1030,7 @@ struct Rational(
         # denominator.
         return Self(num^, den^, raw=True)
 
-    def __truediv__(self, other: Self) raises -> Self:
+    def __truediv__(self, other: Self) raises BaseError -> Self:
         """Returns self / other.
 
         Uses cross-GCD pre-reduction: reduce self.numerator with
@@ -1053,7 +1062,7 @@ struct Rational(
             return Self(-num, -den, raw=True)
         return Self(num^, den^, raw=True)
 
-    def __floordiv__(self, other: Self) raises -> Self:
+    def __floordiv__(self, other: Self) raises BaseError -> Self:
         """Returns the largest whole value at most `self / other`.
 
         Equivalent to `//` on Python's `Fraction`, except that the result is
@@ -1072,7 +1081,7 @@ struct Rational(
         var division = self._floor_divmod(other)
         return Self(division[0].copy())
 
-    def __mod__(self, other: Self) raises -> Self:
+    def __mod__(self, other: Self) raises BaseError -> Self:
         """Returns `self - other * (self // other)`.
 
         Equivalent to `%` on Python's `Fraction`: the remainder is zero or has
@@ -1090,7 +1099,7 @@ struct Rational(
         var division = self._floor_divmod(other)
         return Self(division[1].copy(), self.denominator * other.denominator)
 
-    def __divmod__(self, other: Self) raises -> Tuple[Self, Self]:
+    def __divmod__(self, other: Self) raises BaseError -> Tuple[Self, Self]:
         """Returns `(self // other, self % other)`, from one division.
 
         Args:
@@ -1108,7 +1117,9 @@ struct Rational(
             Self(division[1].copy(), self.denominator * other.denominator),
         )
 
-    def _floor_divmod(self, other: Self) raises -> Tuple[BigInt, BigInt]:
+    def _floor_divmod(
+        self, other: Self
+    ) raises BaseError -> Tuple[BigInt, BigInt]:
         """Divides `a/b` by `c/d` as the integers `a*d` and `c*b`.
 
         `a/b = (a*d) / (b*d)` and `c/d = (c*b) / (b*d)` share a denominator,
@@ -1142,7 +1153,7 @@ struct Rational(
     # an integer literal or a `BigInt`, converted implicitly.
     # ===------------------------------------------------------------------=== #
 
-    def __radd__(self, other: Self) raises -> Self:
+    def __radd__(self, other: Self) raises BaseError -> Self:
         """Returns other + self.
 
         Args:
@@ -1152,11 +1163,11 @@ struct Rational(
             The sum.
 
         Raises:
-            Error: Propagated from underlying BigInt arithmetic.
+            BaseError: Propagated from underlying BigInt arithmetic.
         """
         return Self._add_or_subtract(other, self, subtract=False)
 
-    def __rsub__(self, other: Self) raises -> Self:
+    def __rsub__(self, other: Self) raises BaseError -> Self:
         """Returns other - self.
 
         Args:
@@ -1166,11 +1177,11 @@ struct Rational(
             The difference.
 
         Raises:
-            Error: Propagated from underlying BigInt arithmetic.
+            BaseError: Propagated from underlying BigInt arithmetic.
         """
         return Self._add_or_subtract(other, self, subtract=True)
 
-    def __rmul__(self, other: Self) raises -> Self:
+    def __rmul__(self, other: Self) raises BaseError -> Self:
         """Returns other * self.
 
         Args:
@@ -1180,11 +1191,11 @@ struct Rational(
             The product.
 
         Raises:
-            Error: Propagated from underlying BigInt arithmetic.
+            BaseError: Propagated from underlying BigInt arithmetic.
         """
         return other.__mul__(self)
 
-    def __rtruediv__(self, other: Self) raises -> Self:
+    def __rtruediv__(self, other: Self) raises BaseError -> Self:
         """Returns other / self.
 
         Args:
@@ -1198,7 +1209,7 @@ struct Rational(
         """
         return other.__truediv__(self)
 
-    def __rfloordiv__(self, other: Self) raises -> Self:
+    def __rfloordiv__(self, other: Self) raises BaseError -> Self:
         """Returns other // self.
 
         Args:
@@ -1212,7 +1223,7 @@ struct Rational(
         """
         return other.__floordiv__(self)
 
-    def __rmod__(self, other: Self) raises -> Self:
+    def __rmod__(self, other: Self) raises BaseError -> Self:
         """Returns other % self.
 
         Args:
@@ -1226,7 +1237,7 @@ struct Rational(
         """
         return other.__mod__(self)
 
-    def __rdivmod__(self, other: Self) raises -> Tuple[Self, Self]:
+    def __rdivmod__(self, other: Self) raises BaseError -> Tuple[Self, Self]:
         """Returns divmod(other, self).
 
         Args:
@@ -1288,7 +1299,7 @@ struct Rational(
             return -1
         return 1
 
-    def reciprocal(self) raises -> Self:
+    def reciprocal(self) raises BaseError -> Self:
         """Returns the reciprocal (1/self).
 
         Returns:
@@ -1312,7 +1323,7 @@ struct Rational(
     # Powers
     # ===------------------------------------------------------------------=== #
 
-    def __pow__(self, exponent: Int) raises -> Self:
+    def __pow__(self, exponent: Int) raises BaseError -> Self:
         """Returns self raised to an integer power, exactly.
 
         A negative exponent inverts: `(a/b) ** -n` is `(b/a) ** n`, which is
@@ -1326,7 +1337,7 @@ struct Rational(
 
         Raises:
             ZeroDivisionError: If self is zero and the exponent is negative.
-            Error: Propagated from underlying BigInt arithmetic.
+            BaseError: Propagated from underlying BigInt arithmetic.
         """
         if exponent == 0:
             return Self.one()
@@ -1355,7 +1366,7 @@ struct Rational(
             return Self(-num, -den, raw=True)
         return Self(num^, den^, raw=True)
 
-    def __pow__(self, exponent: BigInt) raises -> Self:
+    def __pow__(self, exponent: BigInt) raises BaseError -> Self:
         """Returns self raised to an integer power, exactly.
 
         Args:
@@ -1368,7 +1379,7 @@ struct Rational(
             ZeroDivisionError: If self is zero and the exponent is negative.
             OverflowError: If the exponent does not fit in an `Int` and the
                 answer is not one of the three the value settles by itself.
-            Error: Propagated from underlying BigInt arithmetic.
+            BaseError: Propagated from underlying BigInt arithmetic.
 
         Notes:
 
@@ -1396,7 +1407,7 @@ struct Rational(
                 return Self.one()
         return self.__pow__(exponent.to_int())
 
-    def __ipow__(mut self, exponent: Int) raises:
+    def __ipow__(mut self, exponent: Int) raises BaseError:
         """Raises this value to an integer power in place.
 
         Args:
@@ -1404,7 +1415,7 @@ struct Rational(
 
         Raises:
             ZeroDivisionError: If self is zero and the exponent is negative.
-            Error: Propagated from underlying BigInt arithmetic.
+            BaseError: Propagated from underlying BigInt arithmetic.
         """
         self = self.__pow__(exponent)
 
@@ -1458,14 +1469,14 @@ struct Rational(
         except error:
             abort(String("Rational.__trunc__(): ") + String(error))
 
-    def _rounded_half_even(self) raises -> BigInt:
+    def _rounded_half_even(self) raises BaseError -> BigInt:
         """Returns the nearest whole value, halves going to the even one.
 
         Returns:
             The nearest integer, as a BigInt.
 
         Raises:
-            Error: Propagated from underlying BigInt arithmetic.
+            BaseError: Propagated from underlying BigInt arithmetic.
 
         Notes:
 
@@ -1532,40 +1543,40 @@ struct Rational(
     # In-place operators
     # ===------------------------------------------------------------------=== #
 
-    def __iadd__(mut self, other: Self) raises:
+    def __iadd__(mut self, other: Self) raises BaseError:
         """Adds `other` to this value in place.
 
         Args:
             other: The value to add.
 
         Raises:
-            Error: Propagated from underlying BigInt arithmetic.
+            BaseError: Propagated from underlying BigInt arithmetic.
         """
         self = self + other
 
-    def __isub__(mut self, other: Self) raises:
+    def __isub__(mut self, other: Self) raises BaseError:
         """Subtracts `other` from this value in place.
 
         Args:
             other: The value to subtract.
 
         Raises:
-            Error: Propagated from underlying BigInt arithmetic.
+            BaseError: Propagated from underlying BigInt arithmetic.
         """
         self = self - other
 
-    def __imul__(mut self, other: Self) raises:
+    def __imul__(mut self, other: Self) raises BaseError:
         """Multiplies this value by `other` in place.
 
         Args:
             other: The value to multiply by.
 
         Raises:
-            Error: Propagated from underlying BigInt arithmetic.
+            BaseError: Propagated from underlying BigInt arithmetic.
         """
         self = self * other
 
-    def __itruediv__(mut self, other: Self) raises:
+    def __itruediv__(mut self, other: Self) raises BaseError:
         """Divides this value by `other` in place.
 
         Args:
@@ -1573,11 +1584,11 @@ struct Rational(
 
         Raises:
             ZeroDivisionError: If `other` is zero.
-            Error: Propagated from underlying BigInt arithmetic.
+            BaseError: Propagated from underlying BigInt arithmetic.
         """
         self = self / other
 
-    def __ifloordiv__(mut self, other: Self) raises:
+    def __ifloordiv__(mut self, other: Self) raises BaseError:
         """Floor-divides this value by `other` in place.
 
         Args:
@@ -1588,7 +1599,7 @@ struct Rational(
         """
         self = self // other
 
-    def __imod__(mut self, other: Self) raises:
+    def __imod__(mut self, other: Self) raises BaseError:
         """Replaces this value by its remainder modulo `other`.
 
         Args:
@@ -1603,7 +1614,9 @@ struct Rational(
     # Approximation
     # ===------------------------------------------------------------------=== #
 
-    def limit_denominator(self, max_denominator: BigInt) raises -> Self:
+    def limit_denominator(
+        self, max_denominator: BigInt
+    ) raises BaseError -> Self:
         """Returns the closest value whose denominator is at most the limit.
 
         Args:
@@ -1616,7 +1629,7 @@ struct Rational(
 
         Raises:
             ValueError: If `max_denominator` is below one.
-            Error: Propagated from underlying BigInt arithmetic.
+            BaseError: Propagated from underlying BigInt arithmetic.
 
         Notes:
 

@@ -54,7 +54,7 @@ from decimo.bigint.arithmetics import (
 )
 from decimo.bigint.bigint import BigInt, Magnitude
 from decimo.bigint.comparison import compare_magnitudes
-from decimo.errors import ValueError
+from decimo.errors import BaseError, ValueError
 
 
 # ===----------------------------------------------------------------------=== #
@@ -98,7 +98,7 @@ above it the remainder wins by orders of magnitude.
 """
 
 
-def gcd(a: BigInt, b: BigInt) raises -> BigInt:
+def gcd(a: BigInt, b: BigInt) raises BaseError -> BigInt:
     """Computes the greatest common divisor of two integers.
 
     Uses the binary GCD (Stein's) algorithm, which is efficient for the
@@ -119,7 +119,7 @@ def gcd(a: BigInt, b: BigInt) raises -> BigInt:
         The greatest common divisor, always >= 0.
 
     Raises:
-        Error: Propagated from underlying BigInt arithmetic.
+        BaseError: Propagated from underlying BigInt arithmetic.
     """
     # Work with absolute values — GCD is always non-negative
     var u = absolute(a)
@@ -202,7 +202,9 @@ def gcd(a: BigInt, b: BigInt) raises -> BigInt:
 # ===----------------------------------------------------------------------=== #
 
 
-def extended_gcd(a: BigInt, b: BigInt) raises -> Tuple[BigInt, BigInt, BigInt]:
+def extended_gcd(
+    a: BigInt, b: BigInt
+) raises BaseError -> Tuple[BigInt, BigInt, BigInt]:
     """Computes the extended greatest common divisor.
 
     Returns (g, x, y) such that a * x + b * y = g, where g = gcd(a, b) >= 0.
@@ -218,7 +220,7 @@ def extended_gcd(a: BigInt, b: BigInt) raises -> Tuple[BigInt, BigInt, BigInt]:
         Bézout coefficients satisfying a * x + b * y = g.
 
     Raises:
-        Error: Propagated from underlying BigInt arithmetic.
+        BaseError: Propagated from underlying BigInt arithmetic.
     """
     var a_neg = a.is_negative()
     var b_neg = b.is_negative()
@@ -264,7 +266,7 @@ def extended_gcd(a: BigInt, b: BigInt) raises -> Tuple[BigInt, BigInt, BigInt]:
 # ===----------------------------------------------------------------------=== #
 
 
-def lcm(a: BigInt, b: BigInt) raises -> BigInt:
+def lcm(a: BigInt, b: BigInt) raises BaseError -> BigInt:
     """Computes the least common multiple of two integers.
 
     Follows Python semantics:
@@ -279,7 +281,7 @@ def lcm(a: BigInt, b: BigInt) raises -> BigInt:
         The least common multiple, always >= 0.
 
     Raises:
-        Error: Propagated from underlying BigInt arithmetic.
+        BaseError: Propagated from underlying BigInt arithmetic.
     """
     if a.is_zero() or b.is_zero():
         return BigInt(0)
@@ -294,7 +296,9 @@ def lcm(a: BigInt, b: BigInt) raises -> BigInt:
 # ===----------------------------------------------------------------------=== #
 
 
-def mod_pow(base: BigInt, exponent: BigInt, modulus: BigInt) raises -> BigInt:
+def mod_pow(
+    base: BigInt, exponent: BigInt, modulus: BigInt
+) raises BaseError -> BigInt:
     """Computes (base ** exponent) mod modulus efficiently.
 
     Uses right-to-left binary exponentiation with modular reduction at
@@ -353,7 +357,9 @@ def mod_pow(base: BigInt, exponent: BigInt, modulus: BigInt) raises -> BigInt:
     return result^
 
 
-def mod_pow(base: BigInt, exponent: Int, modulus: BigInt) raises -> BigInt:
+def mod_pow(
+    base: BigInt, exponent: Int, modulus: BigInt
+) raises BaseError -> BigInt:
     """Convenience overload accepting an Int exponent.
 
     Args:
@@ -376,7 +382,7 @@ def mod_pow(base: BigInt, exponent: Int, modulus: BigInt) raises -> BigInt:
 # ===----------------------------------------------------------------------=== #
 
 
-def mod_inverse(a: BigInt, modulus: BigInt) raises -> BigInt:
+def mod_inverse(a: BigInt, modulus: BigInt) raises BaseError -> BigInt:
     """Computes the modular multiplicative inverse of a modulo modulus.
 
     Returns x in [0, modulus) such that (a * x) ≡ 1 (mod modulus).
@@ -419,7 +425,7 @@ def mod_inverse(a: BigInt, modulus: BigInt) raises -> BigInt:
 # ===----------------------------------------------------------------------=== #
 
 
-def jacobi(a: BigInt, n: BigInt) raises -> Int:
+def jacobi(a: BigInt, n: BigInt) raises BaseError -> Int:
     """Computes the Jacobi symbol of `a` over `n`.
 
     Args:
@@ -431,7 +437,7 @@ def jacobi(a: BigInt, n: BigInt) raises -> Int:
 
     Raises:
         ValueError: If `n` is not odd and positive.
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
 
     Notes:
 
@@ -492,7 +498,7 @@ def jacobi(a: BigInt, n: BigInt) raises -> Int:
     return result if denominator.is_one() else 0
 
 
-def legendre(a: BigInt, p: BigInt) raises -> Int:
+def legendre(a: BigInt, p: BigInt) raises BaseError -> Int:
     """Computes the Legendre symbol of `a` over an odd prime `p`.
 
     Args:
@@ -508,7 +514,7 @@ def legendre(a: BigInt, p: BigInt) raises -> Int:
         ValueError: If `p` is not odd and greater than two. That much is
             cheap to check and rules out the mistakes a caller is most likely
             to make, including passing `2`, for which the symbol is undefined.
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
 
     Notes:
 
@@ -539,7 +545,7 @@ def legendre(a: BigInt, p: BigInt) raises -> Int:
     return jacobi(a, p)
 
 
-def kronecker(a: BigInt, n: BigInt) raises -> Int:
+def kronecker(a: BigInt, n: BigInt) raises BaseError -> Int:
     """Computes the Kronecker symbol of `a` over any integer `n`.
 
     Args:
@@ -550,7 +556,7 @@ def kronecker(a: BigInt, n: BigInt) raises -> Int:
         `0`, `1` or `-1`.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
 
     Notes:
 
@@ -605,7 +611,7 @@ def kronecker(a: BigInt, n: BigInt) raises -> Int:
 # ===----------------------------------------------------------------------=== #
 
 
-def sqrt_mod(a: BigInt, modulus: BigInt) raises -> Optional[BigInt]:
+def sqrt_mod(a: BigInt, modulus: BigInt) raises BaseError -> Optional[BigInt]:
     """Computes a square root of `a` modulo a prime.
 
     Args:
@@ -620,7 +626,7 @@ def sqrt_mod(a: BigInt, modulus: BigInt) raises -> Optional[BigInt]:
 
     Raises:
         ValueError: If `modulus` is less than two.
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
 
     Notes:
 
@@ -707,7 +713,7 @@ def sqrt_mod(a: BigInt, modulus: BigInt) raises -> Optional[BigInt]:
     return _nearer_root(root, modulus)
 
 
-def _nearer_root(root: BigInt, modulus: BigInt) raises -> BigInt:
+def _nearer_root(root: BigInt, modulus: BigInt) raises BaseError -> BigInt:
     """Picks the smaller of the two square roots `root` and `modulus - root`.
 
     Args:
@@ -718,7 +724,7 @@ def _nearer_root(root: BigInt, modulus: BigInt) raises -> BigInt:
         Whichever of the pair is smaller.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
     """
     var other = subtract(modulus, root)
     return root.copy() if compare_magnitudes(root, other) <= 0 else other^
@@ -731,7 +737,7 @@ def _nearer_root(root: BigInt, modulus: BigInt) raises -> BigInt:
 
 def crt(
     residues: List[BigInt], moduli: List[BigInt]
-) raises -> Optional[Tuple[BigInt, BigInt]]:
+) raises BaseError -> Optional[Tuple[BigInt, BigInt]]:
     """Solves a system of simultaneous congruences.
 
     Args:
@@ -748,7 +754,7 @@ def crt(
     Raises:
         ValueError: If the two lists differ in length, or if any modulus is
             not positive.
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
 
     Notes:
 
@@ -832,7 +838,7 @@ def crt(
 # ===----------------------------------------------------------------------=== #
 
 
-def divisible_by(x: BigInt, divisor: BigInt) raises -> Bool:
+def divisible_by(x: BigInt, divisor: BigInt) raises BaseError -> Bool:
     """Returns whether `divisor` divides `x` exactly.
 
     Args:
@@ -844,7 +850,7 @@ def divisible_by(x: BigInt, divisor: BigInt) raises -> Bool:
         nothing to the answer.
 
     Raises:
-        Error: Propagated from the division.
+        BaseError: Propagated from the division.
 
     Notes:
 
@@ -860,7 +866,9 @@ def divisible_by(x: BigInt, divisor: BigInt) raises -> Bool:
     return truncate_modulo(x, divisor).is_zero()
 
 
-def congruent(x: BigInt, other: BigInt, modulus: BigInt) raises -> Bool:
+def congruent(
+    x: BigInt, other: BigInt, modulus: BigInt
+) raises BaseError -> Bool:
     """Returns whether `x` and `other` agree modulo `modulus`.
 
     Args:
@@ -873,7 +881,7 @@ def congruent(x: BigInt, other: BigInt, modulus: BigInt) raises -> Bool:
         its magnitude, since a number and its negation divide the same values.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
 
     Notes:
 

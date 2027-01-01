@@ -45,7 +45,7 @@ from decimo.bigint.bigint import BigInt
 from decimo.bigint.bitwise import test_bit, trailing_zeros
 from decimo.bigint.number_theory import jacobi, mod_pow
 from decimo.biguint.biguint import BigUInt
-from decimo.errors import ValueError
+from decimo.errors import BaseError, ValueError
 
 comptime _TRIAL_DIVISION_LIMIT = 100
 """Trial division covers the primes below this bound.
@@ -113,7 +113,7 @@ def _small_primes() -> List[Int]:
     ]
 
 
-def _trial_division(x: BigInt) raises -> Int:
+def _trial_division(x: BigInt) raises BaseError -> Int:
     """Looks for a factor of `x` among the primes below a hundred.
 
     Args:
@@ -125,7 +125,7 @@ def _trial_division(x: BigInt) raises -> Int:
         means `x` is that prime.
 
     Raises:
-        Error: Propagated from the division.
+        BaseError: Propagated from the division.
     """
     for p in _small_primes():
         var prime = BigInt(p)
@@ -141,7 +141,7 @@ def _trial_division(x: BigInt) raises -> Int:
 
 def _strong_probable_prime(
     x: BigInt, base: BigInt, odd_part: BigInt, shift: Int
-) raises -> Bool:
+) raises BaseError -> Bool:
     """Whether `x` is a strong probable prime to one base.
 
     Args:
@@ -155,7 +155,7 @@ def _strong_probable_prime(
         prime `x` is always.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
 
     Notes:
 
@@ -179,7 +179,7 @@ def _strong_probable_prime(
     return False
 
 
-def _miller_rabin(x: BigInt, bases: List[Int]) raises -> Bool:
+def _miller_rabin(x: BigInt, bases: List[Int]) raises BaseError -> Bool:
     """Runs Miller-Rabin over a list of bases.
 
     Args:
@@ -190,7 +190,7 @@ def _miller_rabin(x: BigInt, bases: List[Int]) raises -> Bool:
         True if every base failed to witness a composite.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
     """
     var one = BigInt.one()
     var even_part = x - one
@@ -207,7 +207,7 @@ def _miller_rabin(x: BigInt, bases: List[Int]) raises -> Bool:
 # ===----------------------------------------------------------------------=== #
 
 
-def _half_modulo(x: BigInt, n: BigInt) raises -> BigInt:
+def _half_modulo(x: BigInt, n: BigInt) raises BaseError -> BigInt:
     """Halves `x` modulo an odd `n`.
 
     Args:
@@ -218,7 +218,7 @@ def _half_modulo(x: BigInt, n: BigInt) raises -> BigInt:
         The residue `x / 2` modulo `n`.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
 
     Notes:
 
@@ -230,7 +230,7 @@ def _half_modulo(x: BigInt, n: BigInt) raises -> BigInt:
     return (x + n) >> 1
 
 
-def _strong_lucas_probable_prime(x: BigInt) raises -> Bool:
+def _strong_lucas_probable_prime(x: BigInt) raises BaseError -> Bool:
     """Whether `x` passes a strong Lucas test with Selfridge's parameters.
 
     Args:
@@ -241,7 +241,7 @@ def _strong_lucas_probable_prime(x: BigInt) raises -> Bool:
         True if `x` is a strong Lucas probable prime.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
 
     Notes:
 
@@ -329,7 +329,7 @@ def _strong_lucas_probable_prime(x: BigInt) raises -> Bool:
 # ===----------------------------------------------------------------------=== #
 
 
-def is_prime(x: BigInt) raises -> Bool:
+def is_prime(x: BigInt) raises BaseError -> Bool:
     """Whether `x` is prime.
 
     Args:
@@ -341,7 +341,7 @@ def is_prime(x: BigInt) raises -> Bool:
         which proves nothing: a True there means probable prime.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
 
     Notes:
 
@@ -375,7 +375,7 @@ def is_prime(x: BigInt) raises -> Bool:
     return _strong_lucas_probable_prime(x)
 
 
-def is_prime(x: BigUInt) raises -> Bool:
+def is_prime(x: BigUInt) raises BaseError -> Bool:
     """Whether `x` is prime.
 
     Args:
@@ -386,12 +386,12 @@ def is_prime(x: BigUInt) raises -> Bool:
         exact below `2^64` and Baillie-PSW's answer above it.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
     """
     return is_prime(BigInt.from_biguint(x))
 
 
-def next_prime(x: BigInt) raises -> BigInt:
+def next_prime(x: BigInt) raises BaseError -> BigInt:
     """The smallest prime above `x`.
 
     Args:
@@ -402,7 +402,7 @@ def next_prime(x: BigInt) raises -> BigInt:
         The next prime, strictly greater than `x`.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
 
     Notes:
 
@@ -431,7 +431,7 @@ def next_prime(x: BigInt) raises -> BigInt:
         candidate = candidate + step
 
 
-def prev_prime(x: BigInt) raises -> BigInt:
+def prev_prime(x: BigInt) raises BaseError -> BigInt:
     """The largest prime below `x`.
 
     Args:
@@ -445,7 +445,7 @@ def prev_prime(x: BigInt) raises -> BigInt:
             and there is nothing below it to return. An answer of zero or of
             `-1` would be a number that is not a prime, which is worse than
             refusing.
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
 
     Notes:
 
@@ -478,7 +478,7 @@ def prev_prime(x: BigInt) raises -> BigInt:
         candidate = candidate - step
 
 
-def primes_below(bound: Int) raises -> List[Int]:
+def primes_below(bound: Int) raises BaseError -> List[Int]:
     """The primes below `bound`, by sieve.
 
     Args:

@@ -27,6 +27,7 @@ needs -- each is worth 14.18 digits -- and the splitting is over that range.
 """
 
 from decimo.bigint.bigint import BigInt, Magnitude
+from decimo.errors import BaseError
 
 
 struct ChudnovskyPartialSum:
@@ -86,7 +87,7 @@ struct ChudnovskyPartialSum:
         self.t = t^
 
     @staticmethod
-    def combine(left: Self, right: Self) raises -> Self:
+    def combine(left: Self, right: Self) raises BaseError -> Self:
         """Joins the partial sums of two adjacent ranges.
 
         With `left` covering `[a, m)` and `right` covering `[m, b)`, the sum
@@ -103,7 +104,7 @@ struct ChudnovskyPartialSum:
             The partial sum over the union of the two ranges.
 
         Raises:
-            Error: Propagated from the arithmetic.
+            BaseError: Propagated from the arithmetic.
         """
         var p = left.p * right.p
         var q = left.q * right.q
@@ -142,7 +143,9 @@ def _from_uint128(value: UInt128, sign: Bool) -> BigInt:
     return BigInt(raw_words=words^, sign=sign)
 
 
-def chudnovsky_split_dropping_p(a: Int, b: Int) raises -> Tuple[BigInt, BigInt]:
+def chudnovsky_split_dropping_p(
+    a: Int, b: Int
+) raises BaseError -> Tuple[BigInt, BigInt]:
     """Binary splitting over `[a, b)`, returning only `Q` and `T`.
 
     The root of the evaluation reads `left.p`, `left.q`, `left.t`, `right.q`
@@ -162,7 +165,7 @@ def chudnovsky_split_dropping_p(a: Int, b: Int) raises -> Tuple[BigInt, BigInt]:
         `(Q, T)` over `[a, b)`.
 
     Raises:
-        Error: If an arithmetic error occurs during computation.
+        BaseError: If an arithmetic error occurs during computation.
     """
     if b - a <= 1:
         # A single leaf is a handful of words; copying it out is free, and
@@ -178,7 +181,7 @@ def chudnovsky_split_dropping_p(a: Int, b: Int) raises -> Tuple[BigInt, BigInt]:
     return (q^, t^)
 
 
-def chudnovsky_split(a: Int, b: Int) raises -> ChudnovskyPartialSum:
+def chudnovsky_split(a: Int, b: Int) raises BaseError -> ChudnovskyPartialSum:
     """Conducts binary splitting for Chudnovsky series from term a to b-1.
 
     Args:
@@ -189,7 +192,7 @@ def chudnovsky_split(a: Int, b: Int) raises -> ChudnovskyPartialSum:
         A `ChudnovskyPartialSum` holding the partial sum over `[a, b)`.
 
     Raises:
-        Error: If an arithmetic error occurs during computation.
+        BaseError: If an arithmetic error occurs during computation.
     """
 
     if b - a == 1:

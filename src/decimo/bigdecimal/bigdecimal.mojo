@@ -41,7 +41,12 @@ from decimo.bigint.bigint import BigInt
 from decimo.bigint.number_theory import gcd
 import decimo.biguint.arithmetics as biguint_arithmetics
 from decimo.biguint.biguint import BigUInt
-from decimo.errors import OverflowError, ValueError, ZeroDivisionError
+from decimo.errors import (
+    BaseError,
+    OverflowError,
+    ValueError,
+    ZeroDivisionError,
+)
 import decimo.ieee754 as ieee754
 from decimo.numerals.chinese import ChineseNumeralStyle
 import decimo.numerals.chinese as decimo_chinese
@@ -137,6 +142,9 @@ struct BigDecimal(
     ```
 
     """
+
+    comptime Failure = BaseError
+    """What an operation raises."""
 
     # NOTE:
     # Internal Representation:
@@ -264,7 +272,7 @@ struct BigDecimal(
         else:
             self = Self(BigUInt(L), scale=0, sign=False)
 
-    def __init__(out self, value: StringSpan) raises:
+    def __init__(out self, value: StringSpan) raises BaseError:
         """Constructs a BigDecimal from a string representation.
 
         Args:
@@ -303,7 +311,7 @@ struct BigDecimal(
 
         self = Self.from_integral_scalar(value)
 
-    def __init__(out self, *, py: PythonObject) raises:
+    def __init__(out self, *, py: PythonObject) raises BaseError:
         """Constructs a BigDecimal from a Python Decimal object.
 
         Args:
@@ -391,7 +399,9 @@ struct BigDecimal(
     @staticmethod
     def from_float[
         dtype: DType, //
-    ](value: Scalar[dtype]) raises -> Self where dtype.is_floating_point():
+    ](
+        value: Scalar[dtype]
+    ) raises BaseError -> Self where dtype.is_floating_point():
         """Initializes a BigDecimal from a floating-point scalar.
 
         Deprecated: use `from_float_scalar()`, which is the name that lines up
@@ -414,7 +424,9 @@ struct BigDecimal(
     @staticmethod
     def from_float_scalar[
         dtype: DType, //
-    ](value: Scalar[dtype]) raises -> Self where dtype.is_floating_point():
+    ](
+        value: Scalar[dtype]
+    ) raises BaseError -> Self where dtype.is_floating_point():
         """Initializes a BigDecimal from a floating-point scalar, exactly.
 
         Args:
@@ -504,7 +516,7 @@ struct BigDecimal(
         denominator: BigInt,
         precision: Int = PRECISION,
         rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
-    ) raises -> Self:
+    ) raises BaseError -> Self:
         """Returns `numerator / denominator` to at most `precision` digits.
 
         The division is carried out on the exact integers and rounded once,
@@ -532,7 +544,7 @@ struct BigDecimal(
         Raises:
             ZeroDivisionError: If `denominator` is zero.
             ValueError: If `precision` is not positive.
-            Error: If the underlying integer arithmetic fails.
+            BaseError: If the underlying integer arithmetic fails.
         """
         comptime function = (
             "BigDecimal.from_fraction(numerator: BigInt, denominator: BigInt,"
@@ -629,7 +641,7 @@ struct BigDecimal(
         )
 
     @staticmethod
-    def from_string(value: StringSpan) raises -> Self:
+    def from_string(value: StringSpan) raises BaseError -> Self:
         """Initializes a BigDecimal from a string representation.
         The string is normalized with `decimo.str.parse_numeric_string()`.
 
@@ -687,7 +699,7 @@ struct BigDecimal(
         return Self(coefficient=coefficient^, scale=scale, sign=sign)
 
     @staticmethod
-    def from_python_decimal(value: PythonObject) raises -> Self:
+    def from_python_decimal(value: PythonObject) raises BaseError -> Self:
         """Initializes a BigDecimal from a Python Decimal object.
         Only finite Decimal values are supported for conversion.
 
@@ -1352,7 +1364,7 @@ struct BigDecimal(
         self,
         style: ChineseNumeralStyle = ChineseNumeralStyle.simplified(),
         max_digits: Int = decimo_chinese.MAX_CHINESE_NUMERAL_DIGITS,
-    ) raises -> String:
+    ) raises BaseError -> String:
         """Returns the number written in Chinese numerals.
 
         The integer part is read with the 十/百/千/万 units within each section
@@ -1465,7 +1477,7 @@ struct BigDecimal(
     # ===------------------------------------------------------------------=== #
 
     @always_inline
-    def __add__(self, other: Self) raises -> Self:
+    def __add__(self, other: Self) raises BaseError -> Self:
         """Adds two values, rounding the result to `PRECISION` significant
         digits (HALF_EVEN), matching Python `decimal.Decimal`.
         Use `self.add(other)` to get the exact, unrounded sum.
@@ -1477,12 +1489,12 @@ struct BigDecimal(
             The sum of the two values, rounded to `PRECISION` digits.
 
         Raises:
-            Error: If the underlying addition or rounding fails.
+            BaseError: If the underlying addition or rounding fails.
         """
         return bigdecimal_arithmetics.add(self, other, precision=PRECISION)
 
     @always_inline
-    def __sub__(self, other: Self) raises -> Self:
+    def __sub__(self, other: Self) raises BaseError -> Self:
         """Subtracts two values, rounding the result to `PRECISION`
         significant digits (HALF_EVEN), matching Python
         `decimal.Decimal`.
@@ -1496,12 +1508,12 @@ struct BigDecimal(
             digits.
 
         Raises:
-            Error: If the underlying subtraction or rounding fails.
+            BaseError: If the underlying subtraction or rounding fails.
         """
         return bigdecimal_arithmetics.subtract(self, other, precision=PRECISION)
 
     @always_inline
-    def __mul__(self, other: Self) raises -> Self:
+    def __mul__(self, other: Self) raises BaseError -> Self:
         """Multiplies two values, rounding the result to `PRECISION`
         significant digits (HALF_EVEN), matching Python
         `decimal.Decimal`.
@@ -1515,12 +1527,12 @@ struct BigDecimal(
             digits.
 
         Raises:
-            Error: If the underlying multiplication or rounding fails.
+            BaseError: If the underlying multiplication or rounding fails.
         """
         return bigdecimal_arithmetics.multiply(self, other, precision=PRECISION)
 
     @always_inline
-    def __truediv__(self, other: Self) raises -> Self:
+    def __truediv__(self, other: Self) raises BaseError -> Self:
         """Divides two values using true division.
 
         Args:
@@ -1537,7 +1549,7 @@ struct BigDecimal(
         )
 
     @always_inline
-    def __floordiv__(self, other: Self) raises -> Self:
+    def __floordiv__(self, other: Self) raises BaseError -> Self:
         """Returns the result of floor division.
         See `arithmetics.truncate_divide()` for more information.
 
@@ -1553,7 +1565,7 @@ struct BigDecimal(
         return bigdecimal_arithmetics.truncate_divide(self, other)
 
     @always_inline
-    def __mod__(self, other: Self) raises -> Self:
+    def __mod__(self, other: Self) raises BaseError -> Self:
         """Returns the result of modulo operation.
         See `arithmetics.truncate_modulo()` for more information.
 
@@ -1571,7 +1583,7 @@ struct BigDecimal(
         )
 
     @always_inline
-    def __pow__(self, exponent: Self) raises -> Self:
+    def __pow__(self, exponent: Self) raises BaseError -> Self:
         """Returns the result of exponentiation.
 
         Args:
@@ -1600,7 +1612,7 @@ struct BigDecimal(
         )
 
     @always_inline
-    def __divmod__(self, other: Self) raises -> Tuple[Self, Self]:
+    def __divmod__(self, other: Self) raises BaseError -> Tuple[Self, Self]:
         """Returns `(self // other, self % other)`.
 
         This enables `divmod(a, b)` syntax, consistent with Python's
@@ -1628,7 +1640,7 @@ struct BigDecimal(
         return (quotient^, remainder^)
 
     @always_inline
-    def __rdivmod__(self, other: Self) raises -> Tuple[Self, Self]:
+    def __rdivmod__(self, other: Self) raises BaseError -> Tuple[Self, Self]:
         """Returns `divmod(other, self)` for right-side divmod.
 
         Args:
@@ -1654,7 +1666,7 @@ struct BigDecimal(
     # ===------------------------------------------------------------------=== #
 
     @always_inline
-    def __radd__(self, other: Self) raises -> Self:
+    def __radd__(self, other: Self) raises BaseError -> Self:
         """Adds two values (reflected). Rounds to `PRECISION` digits
         (HALF_EVEN), matching `__add__`.
 
@@ -1665,12 +1677,12 @@ struct BigDecimal(
             The sum of the two values.
 
         Raises:
-            Error: If the underlying addition or rounding fails.
+            BaseError: If the underlying addition or rounding fails.
         """
         return bigdecimal_arithmetics.add(self, other, precision=PRECISION)
 
     @always_inline
-    def __rsub__(self, other: Self) raises -> Self:
+    def __rsub__(self, other: Self) raises BaseError -> Self:
         """Subtracts two values (reflected). Rounds to `PRECISION` digits
         (HALF_EVEN), matching `__sub__`.
 
@@ -1681,12 +1693,12 @@ struct BigDecimal(
             The difference `other - self`.
 
         Raises:
-            Error: If the underlying subtraction or rounding fails.
+            BaseError: If the underlying subtraction or rounding fails.
         """
         return bigdecimal_arithmetics.subtract(other, self, precision=PRECISION)
 
     @always_inline
-    def __rmul__(self, other: Self) raises -> Self:
+    def __rmul__(self, other: Self) raises BaseError -> Self:
         """Multiplies two values (reflected). Rounds to `PRECISION`
         digits (HALF_EVEN), matching `__mul__`.
 
@@ -1697,12 +1709,12 @@ struct BigDecimal(
             The product of the two values.
 
         Raises:
-            Error: If the underlying multiplication or rounding fails.
+            BaseError: If the underlying multiplication or rounding fails.
         """
         return bigdecimal_arithmetics.multiply(self, other, precision=PRECISION)
 
     @always_inline
-    def __rfloordiv__(self, other: Self) raises -> Self:
+    def __rfloordiv__(self, other: Self) raises BaseError -> Self:
         """Divides two values using floor division (reflected).
 
         Args:
@@ -1717,7 +1729,7 @@ struct BigDecimal(
         return bigdecimal_arithmetics.truncate_divide(other, self)
 
     @always_inline
-    def __rmod__(self, other: Self) raises -> Self:
+    def __rmod__(self, other: Self) raises BaseError -> Self:
         """Returns the remainder of division (reflected).
 
         Args:
@@ -1734,7 +1746,7 @@ struct BigDecimal(
         )
 
     @always_inline
-    def __rpow__(self, base: Self) raises -> Self:
+    def __rpow__(self, base: Self) raises BaseError -> Self:
         """Raises to a power (reflected).
 
         Args:
@@ -1753,7 +1765,7 @@ struct BigDecimal(
         )
 
     @always_inline
-    def __rtruediv__(self, other: Self) raises -> Self:
+    def __rtruediv__(self, other: Self) raises BaseError -> Self:
         """Divides two values using true division (reflected).
 
         Args:
@@ -1777,7 +1789,7 @@ struct BigDecimal(
     # ===------------------------------------------------------------------=== #
 
     @always_inline
-    def __iadd__(mut self, other: Self) raises:
+    def __iadd__(mut self, other: Self) raises BaseError:
         """Adds in place, rounding to `PRECISION` significant digits
         (HALF_EVEN), matching Python `decimal.Decimal`.
         Use `self.add_inplace(other)` to add in place exactly without
@@ -1787,12 +1799,12 @@ struct BigDecimal(
             other: The right-hand side operand.
 
         Raises:
-            Error: If the underlying addition or rounding fails.
+            BaseError: If the underlying addition or rounding fails.
         """
         bigdecimal_arithmetics.add_inplace(self, other, precision=PRECISION)
 
     @always_inline
-    def __isub__(mut self, other: Self) raises:
+    def __isub__(mut self, other: Self) raises BaseError:
         """Subtracts in place, rounding to `PRECISION` significant digits
         (HALF_EVEN), matching Python `decimal.Decimal`.
         Use `self.subtract_inplace(other)` to subtract in place exactly
@@ -1802,14 +1814,14 @@ struct BigDecimal(
             other: The right-hand side operand.
 
         Raises:
-            Error: If the underlying subtraction or rounding fails.
+            BaseError: If the underlying subtraction or rounding fails.
         """
         bigdecimal_arithmetics.subtract_inplace(
             self, other, precision=PRECISION
         )
 
     @always_inline
-    def __imul__(mut self, other: Self) raises:
+    def __imul__(mut self, other: Self) raises BaseError:
         """Multiplies in place, rounding to `PRECISION` significant digits
         (HALF_EVEN), matching Python `decimal.Decimal`.
         Use `self.multiply_inplace(other)` to multiply in place exactly
@@ -1819,14 +1831,14 @@ struct BigDecimal(
             other: The right-hand side operand.
 
         Raises:
-            Error: If the underlying multiplication or rounding fails.
+            BaseError: If the underlying multiplication or rounding fails.
         """
         bigdecimal_arithmetics.multiply_inplace(
             self, other, precision=PRECISION
         )
 
     @always_inline
-    def __itruediv__(mut self, other: Self) raises:
+    def __itruediv__(mut self, other: Self) raises BaseError:
         """Divides in place using true division.
 
         Args:
@@ -1840,7 +1852,7 @@ struct BigDecimal(
         )
 
     @always_inline
-    def __ipow__(mut self, exponent: Self) raises:
+    def __ipow__(mut self, exponent: Self) raises BaseError:
         """Raises to a power in place, as `**` does.
 
         Args:
@@ -1855,7 +1867,7 @@ struct BigDecimal(
         )
 
     @always_inline
-    def __ifloordiv__(mut self, other: Self) raises:
+    def __ifloordiv__(mut self, other: Self) raises BaseError:
         """Divides in place using floor division.
 
         Args:
@@ -1867,7 +1879,7 @@ struct BigDecimal(
         self = bigdecimal_arithmetics.truncate_divide(self, other)
 
     @always_inline
-    def __imod__(mut self, other: Self) raises:
+    def __imod__(mut self, other: Self) raises BaseError:
         """Computes the remainder in place.
 
         Args:
@@ -2024,7 +2036,7 @@ struct BigDecimal(
     # Other dunders
     # ===------------------------------------------------------------------=== #
 
-    def __ceil__(self) raises -> Self:
+    def __ceil__(self) raises BaseError -> Self:
         """Returns the smallest integer value >= self.
 
         Equivalent to `math.ceil()` in Python. Returns a BigDecimal with
@@ -2034,7 +2046,7 @@ struct BigDecimal(
             The ceiling of this value.
 
         Raises:
-            Error: If the underlying rounding or addition fails.
+            BaseError: If the underlying rounding or addition fails.
         """
         if self.scale <= 0:
             return self.copy()
@@ -2048,7 +2060,7 @@ struct BigDecimal(
             return bigdecimal_arithmetics.add(truncated, Self(1))
         return truncated^
 
-    def __floor__(self) raises -> Self:
+    def __floor__(self) raises BaseError -> Self:
         """Returns the largest integer value <= self.
 
         Equivalent to `math.floor()` in Python. Returns a BigDecimal with
@@ -2058,7 +2070,7 @@ struct BigDecimal(
             The floor of this value.
 
         Raises:
-            Error: If the underlying rounding or subtraction fails.
+            BaseError: If the underlying rounding or subtraction fails.
         """
         if self.scale <= 0:
             return self.copy()
@@ -2072,7 +2084,7 @@ struct BigDecimal(
             return bigdecimal_arithmetics.subtract(truncated, Self(1))
         return truncated^
 
-    def __trunc__(self) raises -> Self:
+    def __trunc__(self) raises BaseError -> Self:
         """Returns self truncated toward zero (removes the fractional part).
 
         Equivalent to `math.trunc()` in Python; delegates to `truncate()`.
@@ -2082,7 +2094,7 @@ struct BigDecimal(
             The truncated integer part of this value.
 
         Raises:
-            Error: If the underlying rounding operation fails.
+            BaseError: If the underlying rounding operation fails.
         """
         return self.truncate()
 
@@ -2097,7 +2109,7 @@ struct BigDecimal(
         other: Self,
         precision: Int = 0,
         rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
-    ) raises -> Self:
+    ) raises BaseError -> Self:
         """Adds two values with explicit precision.
 
         Args:
@@ -2115,7 +2127,7 @@ struct BigDecimal(
             The sum of the two values.
 
         Raises:
-            Error: If the underlying addition or rounding fails.
+            BaseError: If the underlying addition or rounding fails.
         """
         return bigdecimal_arithmetics.add(
             self, other, precision=precision, rounding_mode=rounding_mode
@@ -2127,7 +2139,7 @@ struct BigDecimal(
         other: Self,
         precision: Int = 0,
         rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
-    ) raises -> Self:
+    ) raises BaseError -> Self:
         """Subtracts two values with explicit precision.
 
         Args:
@@ -2146,7 +2158,7 @@ struct BigDecimal(
             The difference of the two values.
 
         Raises:
-            Error: If the underlying subtraction or rounding fails.
+            BaseError: If the underlying subtraction or rounding fails.
         """
         return bigdecimal_arithmetics.subtract(
             self, other, precision=precision, rounding_mode=rounding_mode
@@ -2158,7 +2170,7 @@ struct BigDecimal(
         other: Self,
         precision: Int = 0,
         rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
-    ) raises -> Self:
+    ) raises BaseError -> Self:
         """Multiplies two values with explicit precision.
 
         Args:
@@ -2177,7 +2189,7 @@ struct BigDecimal(
             The product of the two values.
 
         Raises:
-            Error: If the underlying multiplication or rounding fails.
+            BaseError: If the underlying multiplication or rounding fails.
         """
         return bigdecimal_arithmetics.multiply(
             self, other, precision=precision, rounding_mode=rounding_mode
@@ -2189,7 +2201,7 @@ struct BigDecimal(
         other: Self,
         precision: Int = PRECISION,
         rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
-    ) raises -> Self:
+    ) raises BaseError -> Self:
         """Divides two values using true division with explicit precision.
 
         Args:
@@ -2213,7 +2225,7 @@ struct BigDecimal(
         other: Self,
         precision: Int = 0,
         rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
-    ) raises:
+    ) raises BaseError:
         """Adds `other` to `self` in place with explicit precision.
 
         Args:
@@ -2229,7 +2241,7 @@ struct BigDecimal(
                 by default.
 
         Raises:
-            Error: If the underlying addition or rounding fails.
+            BaseError: If the underlying addition or rounding fails.
         """
         bigdecimal_arithmetics.add_inplace(
             self, other, precision, rounding_mode
@@ -2241,7 +2253,7 @@ struct BigDecimal(
         other: Self,
         precision: Int = 0,
         rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
-    ) raises:
+    ) raises BaseError:
         """Subtracts `other` from `self` in place with explicit precision.
 
         Args:
@@ -2257,7 +2269,7 @@ struct BigDecimal(
                 by default.
 
         Raises:
-            Error: If the underlying subtraction or rounding fails.
+            BaseError: If the underlying subtraction or rounding fails.
         """
         bigdecimal_arithmetics.subtract_inplace(
             self, other, precision, rounding_mode
@@ -2269,7 +2281,7 @@ struct BigDecimal(
         other: Self,
         precision: Int = 0,
         rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
-    ) raises:
+    ) raises BaseError:
         """Multiplies `self` by `other` in place with explicit precision.
 
         Args:
@@ -2285,7 +2297,7 @@ struct BigDecimal(
                 by default.
 
         Raises:
-            Error: If the underlying multiplication or rounding fails.
+            BaseError: If the underlying multiplication or rounding fails.
         """
         bigdecimal_arithmetics.multiply_inplace(
             self, other, precision, rounding_mode
@@ -2298,7 +2310,7 @@ struct BigDecimal(
     # === Comparisons === #
 
     @always_inline
-    def compare(self, other: Self) raises -> Int8:
+    def compare(self, other: Self) raises BaseError -> Int8:
         """Compares two BigDecimal numbers.
         See `comparison.compare()` for more information.
 
@@ -2309,12 +2321,12 @@ struct BigDecimal(
             1 if self > other, 0 if equal, -1 if self < other.
 
         Raises:
-            Error: If the underlying comparison fails.
+            BaseError: If the underlying comparison fails.
         """
         return bigdecimal_comparison.compare(self, other)
 
     @always_inline
-    def compare_absolute(self, other: Self) raises -> Int8:
+    def compare_absolute(self, other: Self) raises BaseError -> Int8:
         """Compares two BigDecimal numbers by absolute value.
         See `comparison.compare_absolute()` for more information.
 
@@ -2325,14 +2337,14 @@ struct BigDecimal(
             1 if |self| > |other|, 0 if equal, -1 if |self| < |other|.
 
         Raises:
-            Error: If the underlying comparison fails.
+            BaseError: If the underlying comparison fails.
         """
         return bigdecimal_comparison.compare_absolute(self, other)
 
     # === Extrema === #
 
     @always_inline
-    def max(self, other: Self) raises -> Self:
+    def max(self, other: Self) raises BaseError -> Self:
         """Returns the maximum of two BigDecimal numbers.
 
         Args:
@@ -2342,12 +2354,12 @@ struct BigDecimal(
             The larger of the two values.
 
         Raises:
-            Error: If the underlying comparison fails.
+            BaseError: If the underlying comparison fails.
         """
         return bigdecimal_comparison.max(self, other)
 
     @always_inline
-    def min(self, other: Self) raises -> Self:
+    def min(self, other: Self) raises BaseError -> Self:
         """Returns the minimum of two BigDecimal numbers.
 
         Args:
@@ -2357,11 +2369,11 @@ struct BigDecimal(
             The smaller of the two values.
 
         Raises:
-            Error: If the underlying comparison fails.
+            BaseError: If the underlying comparison fails.
         """
         return bigdecimal_comparison.min(self, other)
 
-    def clamp(self, lower: Self, upper: Self) raises -> Self:
+    def clamp(self, lower: Self, upper: Self) raises BaseError -> Self:
         """Clamps this value into the closed interval `[lower, upper]`.
         See `clamp()` for more information.
 
@@ -2384,7 +2396,7 @@ struct BigDecimal(
         *,
         rel_tol: Self = bigdecimal_comparison.default_rel_tol(),
         abs_tol: Self = Self(),
-    ) raises -> Bool:
+    ) raises BaseError -> Bool:
         """Returns whether two values are close, as Python's `math.isclose()`
         does: `|a - b| <= max(rel_tol * max(|a|, |b|), abs_tol)`.
 
@@ -2400,7 +2412,7 @@ struct BigDecimal(
 
         Raises:
             ValueError: If a tolerance is negative.
-            Error: If the underlying arithmetic fails.
+            BaseError: If the underlying arithmetic fails.
         """
         return bigdecimal_comparison.is_close(self, other, rel_tol, abs_tol)
 
@@ -2408,7 +2420,7 @@ struct BigDecimal(
 
     @always_inline
     @staticmethod
-    def pi(precision: Int) raises -> Self:
+    def pi(precision: Int) raises BaseError -> Self:
         """Returns the mathematical constant pi to the specified precision.
 
         Args:
@@ -2418,13 +2430,13 @@ struct BigDecimal(
             The value of π to the specified precision.
 
         Raises:
-            Error: If the underlying computation fails.
+            BaseError: If the underlying computation fails.
         """
         return bigdecimal_constants.pi(precision=precision)
 
     @always_inline
     @staticmethod
-    def e(precision: Int) raises -> Self:
+    def e(precision: Int) raises BaseError -> Self:
         """Returns the mathematical constant e to the specified precision.
 
         Args:
@@ -2434,7 +2446,7 @@ struct BigDecimal(
             The value of e to the specified precision.
 
         Raises:
-            Error: If the underlying computation fails.
+            BaseError: If the underlying computation fails.
         """
         return bigdecimal_cache.rounded[
             bigdecimal_exponential._e_computed, bigdecimal_exponential.EXP_SLACK
@@ -2447,7 +2459,7 @@ struct BigDecimal(
         self,
         precision: Int = PRECISION,
         rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
-    ) raises -> Self:
+    ) raises BaseError -> Self:
         """Returns the exponential of the BigDecimal number.
 
         Args:
@@ -2465,7 +2477,7 @@ struct BigDecimal(
             self, precision, rounding_mode
         )
 
-    def factorial(self, precision: Int = 0) raises -> Self:
+    def factorial(self, precision: Int = 0) raises BaseError -> Self:
         """Returns the factorial of this value (`self!`).
 
         Args:
@@ -2483,7 +2495,7 @@ struct BigDecimal(
         """
         return bigdecimal_special.factorial(self, precision)
 
-    def permutation(self, k: Int, precision: Int = 0) raises -> Self:
+    def permutation(self, k: Int, precision: Int = 0) raises BaseError -> Self:
         """Returns the number of `k`-permutations of `self` items.
 
         `P(n, k) = n! / (n - k)!`, where `n = self`. Exact when
@@ -2508,7 +2520,7 @@ struct BigDecimal(
         self,
         precision: Int = PRECISION,
         rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
-    ) raises -> Self:
+    ) raises BaseError -> Self:
         """Returns the gamma function of this value.
 
         `gamma(n)` is `(n - 1)!` for a positive integer, and the function
@@ -2527,7 +2539,7 @@ struct BigDecimal(
             ValueError: If `self` is zero or a negative integer.
             OverflowError: If the result is too large or too small to
                 represent.
-            Error: If the underlying computation fails.
+            BaseError: If the underlying computation fails.
         """
         return bigdecimal_special.gamma_rounded(self, precision, rounding_mode)
 
@@ -2535,7 +2547,7 @@ struct BigDecimal(
         self,
         precision: Int = PRECISION,
         rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
-    ) raises -> Self:
+    ) raises BaseError -> Self:
         """Returns the natural logarithm of the magnitude of `gamma(self)`.
 
         This has a value long after `gamma()` is too large. The sign of
@@ -2553,7 +2565,7 @@ struct BigDecimal(
         Raises:
             ValueError: If `self` is zero or a negative integer.
             OverflowError: If the result is too large to represent.
-            Error: If the underlying computation fails.
+            BaseError: If the underlying computation fails.
         """
         return bigdecimal_special.lgamma_rounded(self, precision, rounding_mode)
 
@@ -2561,7 +2573,7 @@ struct BigDecimal(
         self,
         precision: Int = PRECISION,
         rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
-    ) raises -> Self:
+    ) raises BaseError -> Self:
         """Returns the digamma function of this value.
 
         This is the derivative of `ln(abs(gamma(x)))`. For a positive integer
@@ -2577,7 +2589,7 @@ struct BigDecimal(
 
         Raises:
             ValueError: If `self` is zero or a negative integer.
-            Error: If the underlying computation fails.
+            BaseError: If the underlying computation fails.
         """
         return bigdecimal_special.digamma_rounded(
             self, precision, rounding_mode
@@ -2589,7 +2601,7 @@ struct BigDecimal(
         rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
         *,
         other: Self,
-    ) raises -> Self:
+    ) raises BaseError -> Self:
         """Returns the beta function of this value and another.
 
         This is `gamma(a) * gamma(b) / gamma(a + b)`, and the order of the two
@@ -2611,7 +2623,7 @@ struct BigDecimal(
                 positive integer `n`, where the value is finite.
             OverflowError: If the result is too large or too small to
                 represent.
-            Error: If the underlying computation fails.
+            BaseError: If the underlying computation fails.
         """
         return bigdecimal_special.beta_rounded(
             self, other, precision, rounding_mode
@@ -2621,7 +2633,7 @@ struct BigDecimal(
         self,
         precision: Int = PRECISION,
         rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
-    ) raises -> Self:
+    ) raises BaseError -> Self:
         """Returns the error function of this value.
 
         This is `2/sqrt(pi)` times the integral of `e^(-t^2)` from zero to
@@ -2638,7 +2650,7 @@ struct BigDecimal(
         Raises:
             OverflowError: If `self` is too close to the smallest exponent to
                 work with.
-            Error: If the underlying computation fails.
+            BaseError: If the underlying computation fails.
         """
         return bigdecimal_special.erf_rounded(self, precision, rounding_mode)
 
@@ -2646,7 +2658,7 @@ struct BigDecimal(
         self,
         precision: Int = PRECISION,
         rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
-    ) raises -> Self:
+    ) raises BaseError -> Self:
         """Returns `1 - erf(self)`, the complementary error function.
 
         Every digit is right for a large `self` too, where subtracting
@@ -2662,7 +2674,7 @@ struct BigDecimal(
 
         Raises:
             OverflowError: If the result is too small to represent.
-            Error: If the underlying computation fails.
+            BaseError: If the underlying computation fails.
         """
         return bigdecimal_special.erfc_rounded(self, precision, rounding_mode)
 
@@ -2670,7 +2682,7 @@ struct BigDecimal(
         self,
         precision: Int = PRECISION,
         rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
-    ) raises -> Self:
+    ) raises BaseError -> Self:
         """Returns the Riemann zeta function of this value.
 
         Above one this is `1 + 1/2^x + 1/3^x + ...`. It is defined for every
@@ -2687,7 +2699,7 @@ struct BigDecimal(
         Raises:
             ValueError: If `self` is one.
             OverflowError: If the result is too large to represent.
-            Error: If the underlying computation fails.
+            BaseError: If the underlying computation fails.
         """
         return bigdecimal_special.zeta_rounded(self, precision, rounding_mode)
 
@@ -2696,7 +2708,7 @@ struct BigDecimal(
         self,
         precision: Int = PRECISION,
         rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
-    ) raises -> Self:
+    ) raises BaseError -> Self:
         """Returns the natural logarithm of the BigDecimal number.
 
         Args:
@@ -2717,7 +2729,7 @@ struct BigDecimal(
         self,
         precision: Int,
         mut cache: MathCache,
-    ) raises -> Self:
+    ) raises BaseError -> Self:
         """Returns the natural logarithm using a cache for ln(2)/ln(1.25).
 
         Args:
@@ -2738,7 +2750,7 @@ struct BigDecimal(
         precision: Int = PRECISION,
         *,
         base: Self,
-    ) raises -> Self:
+    ) raises BaseError -> Self:
         """Returns the logarithm of the BigDecimal number with the given base.
 
         Args:
@@ -2759,7 +2771,7 @@ struct BigDecimal(
         self,
         precision: Int = PRECISION,
         rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
-    ) raises -> Self:
+    ) raises BaseError -> Self:
         """Returns the base-10 logarithm of the BigDecimal number.
 
         Args:
@@ -2778,7 +2790,7 @@ struct BigDecimal(
         )
 
     @always_inline
-    def root(self, n: Int) raises -> Self:
+    def root(self, n: Int) raises BaseError -> Self:
         """Returns the nth root of the BigDecimal number with default
         precision.
 
@@ -2798,7 +2810,7 @@ struct BigDecimal(
         return bigdecimal_exponential.root(self, Self(n), precision=PRECISION)
 
     @always_inline
-    def root(self, n: Int, precision: Int) raises -> Self:
+    def root(self, n: Int, precision: Int) raises BaseError -> Self:
         """Returns the nth root of the BigDecimal number.
 
         Args:
@@ -2816,7 +2828,7 @@ struct BigDecimal(
         return bigdecimal_exponential.root(self, Self(n), precision)
 
     @always_inline
-    def root(self, root: Self) raises -> Self:
+    def root(self, root: Self) raises BaseError -> Self:
         """Returns the root of the BigDecimal number with default precision.
 
         A non-integral degree is permitted here, which is why the degree may
@@ -2836,7 +2848,7 @@ struct BigDecimal(
         return bigdecimal_exponential.root(self, root, precision=PRECISION)
 
     @always_inline
-    def root(self, root: Self, precision: Int) raises -> Self:
+    def root(self, root: Self, precision: Int) raises BaseError -> Self:
         """Returns the root of the BigDecimal number.
 
         Args:
@@ -2854,7 +2866,7 @@ struct BigDecimal(
         return bigdecimal_exponential.root(self, root, precision)
 
     @always_inline
-    def to_ieee754_decimal128(self) raises -> UInt128:
+    def to_ieee754_decimal128(self) raises BaseError -> UInt128:
         """Returns this value in the IEEE 754 decimal128 interchange format.
 
         Returns:
@@ -2885,7 +2897,7 @@ struct BigDecimal(
         )
 
     @staticmethod
-    def from_ieee754_decimal128(bits: UInt128) raises -> Self:
+    def from_ieee754_decimal128(bits: UInt128) raises BaseError -> Self:
         """Returns an IEEE 754 decimal128 as a `BigDecimal`.
 
         Args:
@@ -2910,7 +2922,7 @@ struct BigDecimal(
             parts[0],
         )
 
-    def sqrt(self) raises -> Self:
+    def sqrt(self) raises BaseError -> Self:
         """Returns the square root of the BigDecimal number with default
         precision.
 
@@ -2927,7 +2939,7 @@ struct BigDecimal(
         self,
         precision: Int,
         rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
-    ) raises -> Self:
+    ) raises BaseError -> Self:
         """Returns the square root of the BigDecimal number.
 
         Args:
@@ -2946,7 +2958,7 @@ struct BigDecimal(
         return bigdecimal_exponential.sqrt(self, precision, rounding_mode)
 
     @always_inline
-    def cbrt(self, precision: Int = PRECISION) raises -> Self:
+    def cbrt(self, precision: Int = PRECISION) raises BaseError -> Self:
         """Returns the cube root of the BigDecimal number.
 
         Args:
@@ -2956,7 +2968,7 @@ struct BigDecimal(
             The cube root of this value.
 
         Raises:
-            Error: If the underlying computation fails.
+            BaseError: If the underlying computation fails.
         """
         return bigdecimal_exponential.cbrt(self, precision)
 
@@ -2967,7 +2979,7 @@ struct BigDecimal(
         rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
         *,
         exponent: Self,
-    ) raises -> Self:
+    ) raises BaseError -> Self:
         """Returns the result of exponentiation with the given precision.
         See `exponential.power()` for more information.
 
@@ -2995,7 +3007,7 @@ struct BigDecimal(
         self,
         precision: Int = PRECISION,
         rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
-    ) raises -> Self:
+    ) raises BaseError -> Self:
         """Returns the sine of the BigDecimal number.
 
         Args:
@@ -3007,7 +3019,7 @@ struct BigDecimal(
             The sine of this value.
 
         Raises:
-            Error: If the underlying computation fails.
+            BaseError: If the underlying computation fails.
         """
         return bigdecimal_trigonometric.sin_rounded(
             self, precision, rounding_mode
@@ -3018,7 +3030,7 @@ struct BigDecimal(
         self,
         precision: Int = PRECISION,
         rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
-    ) raises -> Self:
+    ) raises BaseError -> Self:
         """Returns the cosine of the BigDecimal number.
 
         Args:
@@ -3030,7 +3042,7 @@ struct BigDecimal(
             The cosine of this value.
 
         Raises:
-            Error: If the underlying computation fails.
+            BaseError: If the underlying computation fails.
         """
         return bigdecimal_trigonometric.cos_rounded(
             self, precision, rounding_mode
@@ -3041,7 +3053,7 @@ struct BigDecimal(
         self,
         precision: Int = PRECISION,
         rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
-    ) raises -> Self:
+    ) raises BaseError -> Self:
         """Returns the tangent of the BigDecimal number.
 
         Args:
@@ -3065,7 +3077,7 @@ struct BigDecimal(
         self,
         precision: Int = PRECISION,
         rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
-    ) raises -> Self:
+    ) raises BaseError -> Self:
         """Returns the cotangent of the BigDecimal number.
 
         Args:
@@ -3088,7 +3100,7 @@ struct BigDecimal(
         self,
         precision: Int = PRECISION,
         rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
-    ) raises -> Self:
+    ) raises BaseError -> Self:
         """Returns the cosecant of the BigDecimal number.
 
         Args:
@@ -3111,7 +3123,7 @@ struct BigDecimal(
         self,
         precision: Int = PRECISION,
         rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
-    ) raises -> Self:
+    ) raises BaseError -> Self:
         """Returns the secant of the BigDecimal number.
 
         Args:
@@ -3135,7 +3147,7 @@ struct BigDecimal(
         self,
         precision: Int = PRECISION,
         rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
-    ) raises -> Self:
+    ) raises BaseError -> Self:
         """Returns the arctangent of the BigDecimal number.
 
         Args:
@@ -3147,7 +3159,7 @@ struct BigDecimal(
             The arctangent of this value in radians.
 
         Raises:
-            Error: If the underlying computation fails.
+            BaseError: If the underlying computation fails.
         """
         return bigdecimal_trigonometric.arctan_rounded(
             self, precision, rounding_mode
@@ -3157,7 +3169,7 @@ struct BigDecimal(
         self,
         precision: Int = PRECISION,
         rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
-    ) raises -> Self:
+    ) raises BaseError -> Self:
         """Returns the arcsine of the BigDecimal number.
 
         Args:
@@ -3170,7 +3182,7 @@ struct BigDecimal(
 
         Raises:
             ValueError: If the value is outside `[-1, 1]`.
-            Error: If the underlying computation fails.
+            BaseError: If the underlying computation fails.
         """
         return bigdecimal_trigonometric.arcsin_rounded(
             self, precision, rounding_mode
@@ -3180,7 +3192,7 @@ struct BigDecimal(
         self,
         precision: Int = PRECISION,
         rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
-    ) raises -> Self:
+    ) raises BaseError -> Self:
         """Returns the arccosine of the BigDecimal number.
 
         Args:
@@ -3193,7 +3205,7 @@ struct BigDecimal(
 
         Raises:
             ValueError: If the value is outside `[-1, 1]`.
-            Error: If the underlying computation fails.
+            BaseError: If the underlying computation fails.
         """
         return bigdecimal_trigonometric.arccos_rounded(
             self, precision, rounding_mode
@@ -3205,7 +3217,7 @@ struct BigDecimal(
         rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
         *,
         other: Self,
-    ) raises -> Self:
+    ) raises BaseError -> Self:
         """Returns the angle of the point `(other, self)` from the x-axis.
 
         `self` is the ordinate and `other` the abscissa, which is the order
@@ -3222,7 +3234,7 @@ struct BigDecimal(
             of `-0` and an `x` that is negative or `-0`.
 
         Raises:
-            Error: If the underlying computation fails.
+            BaseError: If the underlying computation fails.
         """
         return bigdecimal_trigonometric.arctan2_rounded(
             self, other, precision, rounding_mode
@@ -3232,7 +3244,7 @@ struct BigDecimal(
         self,
         precision: Int = PRECISION,
         rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
-    ) raises -> Self:
+    ) raises BaseError -> Self:
         """Returns `exp(self) - 1`, keeping the digits near zero.
 
         `exp(x) - 1` written out loses its answer for a small `x`: `exp(x)` is
@@ -3247,7 +3259,7 @@ struct BigDecimal(
             `exp(self) - 1`.
 
         Raises:
-            Error: If the underlying computation fails.
+            BaseError: If the underlying computation fails.
         """
         return bigdecimal_exponential.expm1_rounded(
             self, precision, rounding_mode
@@ -3257,7 +3269,7 @@ struct BigDecimal(
         self,
         precision: Int = PRECISION,
         rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
-    ) raises -> Self:
+    ) raises BaseError -> Self:
         """Returns `ln(1 + self)`, keeping the digits near zero.
 
         `ln(1 + x)` written out loses its answer for a small `x`: `1 + x`
@@ -3273,7 +3285,7 @@ struct BigDecimal(
 
         Raises:
             ValueError: If `self <= -1`.
-            Error: If the underlying computation fails.
+            BaseError: If the underlying computation fails.
         """
         return bigdecimal_exponential.log1p_rounded(
             self, precision, rounding_mode
@@ -3285,7 +3297,7 @@ struct BigDecimal(
         rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
         *,
         other: Self,
-    ) raises -> Self:
+    ) raises BaseError -> Self:
         """Returns `sqrt(self*self + other*other)`, the hypotenuse.
 
         Args:
@@ -3297,7 +3309,7 @@ struct BigDecimal(
             The hypotenuse, which is never negative.
 
         Raises:
-            Error: If the underlying computation fails.
+            BaseError: If the underlying computation fails.
         """
         return bigdecimal_exponential.hypot_rounded(
             self, other, precision, rounding_mode
@@ -3307,7 +3319,7 @@ struct BigDecimal(
         self,
         precision: Int = PRECISION,
         rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
-    ) raises -> Self:
+    ) raises BaseError -> Self:
         """Returns the hyperbolic sine of the BigDecimal number.
 
         Args:
@@ -3319,7 +3331,7 @@ struct BigDecimal(
             The hyperbolic sine of this value.
 
         Raises:
-            Error: If the underlying computation fails.
+            BaseError: If the underlying computation fails.
         """
         return bigdecimal_hyperbolic.sinh_rounded(
             self, precision, rounding_mode
@@ -3329,7 +3341,7 @@ struct BigDecimal(
         self,
         precision: Int = PRECISION,
         rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
-    ) raises -> Self:
+    ) raises BaseError -> Self:
         """Returns the hyperbolic cosine of the BigDecimal number.
 
         Args:
@@ -3341,7 +3353,7 @@ struct BigDecimal(
             The hyperbolic cosine of this value, never below one.
 
         Raises:
-            Error: If the underlying computation fails.
+            BaseError: If the underlying computation fails.
         """
         return bigdecimal_hyperbolic.cosh_rounded(
             self, precision, rounding_mode
@@ -3351,7 +3363,7 @@ struct BigDecimal(
         self,
         precision: Int = PRECISION,
         rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
-    ) raises -> Self:
+    ) raises BaseError -> Self:
         """Returns the hyperbolic tangent of the BigDecimal number.
 
         Args:
@@ -3366,7 +3378,7 @@ struct BigDecimal(
             except under the modes that round toward zero.
 
         Raises:
-            Error: If the underlying computation fails.
+            BaseError: If the underlying computation fails.
         """
         return bigdecimal_hyperbolic.tanh_rounded(
             self, precision, rounding_mode
@@ -3376,7 +3388,7 @@ struct BigDecimal(
         self,
         precision: Int = PRECISION,
         rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
-    ) raises -> Self:
+    ) raises BaseError -> Self:
         """Returns the inverse hyperbolic sine of the BigDecimal number.
 
         Args:
@@ -3388,7 +3400,7 @@ struct BigDecimal(
             The inverse hyperbolic sine of this value.
 
         Raises:
-            Error: If the underlying computation fails.
+            BaseError: If the underlying computation fails.
         """
         return bigdecimal_hyperbolic.arcsinh_rounded(
             self, precision, rounding_mode
@@ -3398,7 +3410,7 @@ struct BigDecimal(
         self,
         precision: Int = PRECISION,
         rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
-    ) raises -> Self:
+    ) raises BaseError -> Self:
         """Returns the inverse hyperbolic cosine of the BigDecimal number.
 
         Args:
@@ -3411,7 +3423,7 @@ struct BigDecimal(
 
         Raises:
             ValueError: If the value is below one.
-            Error: If the underlying computation fails.
+            BaseError: If the underlying computation fails.
         """
         return bigdecimal_hyperbolic.arccosh_rounded(
             self, precision, rounding_mode
@@ -3421,7 +3433,7 @@ struct BigDecimal(
         self,
         precision: Int = PRECISION,
         rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
-    ) raises -> Self:
+    ) raises BaseError -> Self:
         """Returns the inverse hyperbolic tangent of the BigDecimal number.
 
         Args:
@@ -3434,7 +3446,7 @@ struct BigDecimal(
 
         Raises:
             ValueError: If the value is outside `(-1, 1)`.
-            Error: If the underlying computation fails.
+            BaseError: If the underlying computation fails.
         """
         return bigdecimal_hyperbolic.arctanh_rounded(
             self, precision, rounding_mode
@@ -3445,7 +3457,7 @@ struct BigDecimal(
     @always_inline
     def true_divide_inexact(
         self, other: Self, number_of_significant_digits: Int
-    ) raises -> Self:
+    ) raises BaseError -> Self:
         """Returns the result of true division with inexact precision.
         See `arithmetics.true_divide_inexact()` for more information.
 
@@ -3466,7 +3478,7 @@ struct BigDecimal(
     @always_inline
     def true_divide_inexact_by_word(
         self, y: BigUInt.Word, number_of_significant_digits: Int
-    ) raises -> Self:
+    ) raises BaseError -> Self:
         """Returns the result of division by a single-word integer.
         See `arithmetics.true_divide_inexact_by_word()` for more information.
 
@@ -3485,7 +3497,7 @@ struct BigDecimal(
         )
 
     @always_inline
-    def truncate_divide(self, other: Self) raises -> Self:
+    def truncate_divide(self, other: Self) raises BaseError -> Self:
         """Returns the result of truncating division of two BigDecimal numbers.
         See `arithmetics.truncate_divide()` for more information.
 
@@ -3507,7 +3519,7 @@ struct BigDecimal(
         self,
         ndigits: Int,
         rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
-    ) raises -> Self:
+    ) raises BaseError -> Self:
         """Rounds the number to the specified number of decimal places.
 
         Args:
@@ -3532,11 +3544,11 @@ struct BigDecimal(
             A new `BigDecimal` rounded to the specified decimal places.
 
         Raises:
-            Error: If the underlying rounding operation fails.
+            BaseError: If the underlying rounding operation fails.
         """
         return bigdecimal_rounding.round(self, ndigits, rounding_mode)
 
-    def round_to_precision(self, precision: Int) raises -> Self:
+    def round_to_precision(self, precision: Int) raises BaseError -> Self:
         """Rounds to `precision` significant digits, as an operation would.
 
         This is what Python's unary `+` does: it takes a value computed at
@@ -3554,7 +3566,7 @@ struct BigDecimal(
             A new `BigDecimal` rounded to `precision` significant digits.
 
         Raises:
-            Error: If the underlying rounding operation fails.
+            BaseError: If the underlying rounding operation fails.
 
         Examples:
 
@@ -3581,7 +3593,7 @@ struct BigDecimal(
         rounding_mode: RoundingMode,
         remove_extra_digit_due_to_rounding: Bool,
         fill_zeros_to_precision: Bool,
-    ) raises:
+    ) raises BaseError:
         """Rounds the number to the specified precision in-place.
 
         Notes:
@@ -3599,7 +3611,7 @@ struct BigDecimal(
             fill_zeros_to_precision: Whether to pad with trailing zeros to reach the target precision.
 
         Raises:
-            Error: If the underlying rounding operation fails.
+            BaseError: If the underlying rounding operation fails.
         """
         bigdecimal_rounding.round_to_precision_inplace(
             self,
@@ -3614,7 +3626,7 @@ struct BigDecimal(
         self,
         exp: Self,
         rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
-    ) raises -> Self:
+    ) raises BaseError -> Self:
         """Rounds this BigDecimal according to the scale of another BigDecimal.
 
         This method adjusts the scale (exponent) of this number to match the
@@ -3632,7 +3644,7 @@ struct BigDecimal(
             the same scale as `exp`.
 
         Raises:
-            Error: If the underlying rounding operation fails.
+            BaseError: If the underlying rounding operation fails.
 
         Examples:
 
@@ -3662,7 +3674,7 @@ struct BigDecimal(
         """
         return bigdecimal_rounding.quantize(self, exp, rounding_mode)
 
-    def fma(self, a: Self, b: Self) raises -> Self:
+    def fma(self, a: Self, b: Self) raises BaseError -> Self:
         """Fused multiply-add: returns `self * a + b` with no intermediate
         rounding.
 
@@ -3682,7 +3694,7 @@ struct BigDecimal(
             The exact result of `self * a + b`.
 
         Raises:
-            Error: If the underlying multiplication or addition fails.
+            BaseError: If the underlying multiplication or addition fails.
 
         Examples:
 
@@ -3693,7 +3705,7 @@ struct BigDecimal(
         """
         return self.multiply(a, precision=0).add(b, precision=0)
 
-    def truncate(self) raises -> Self:
+    def truncate(self) raises BaseError -> Self:
         """Returns self truncated toward zero (removes the fractional part).
 
         Returns a BigDecimal with scale 0.
@@ -3702,7 +3714,7 @@ struct BigDecimal(
             The truncated integer part of this value.
 
         Raises:
-            Error: If the underlying rounding operation fails.
+            BaseError: If the underlying rounding operation fails.
         """
         if self.scale <= 0:
             return self.copy()
@@ -3713,7 +3725,7 @@ struct BigDecimal(
     def to_integral_value(
         self,
         rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
-    ) raises -> Self:
+    ) raises BaseError -> Self:
         """Returns this value rounded to a whole number, by `rounding_mode`.
 
         Equivalent to `decimal.Decimal.to_integral_value()` in Python. A value
@@ -3728,7 +3740,7 @@ struct BigDecimal(
             The whole number, with no digits after the point.
 
         Raises:
-            Error: If the underlying rounding operation fails.
+            BaseError: If the underlying rounding operation fails.
 
         Examples:
 
@@ -3749,7 +3761,7 @@ struct BigDecimal(
     def to_integral_exact(
         self,
         rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
-    ) raises -> Self:
+    ) raises BaseError -> Self:
         """Returns this value rounded to a whole number, by `rounding_mode`.
 
         The same value as `to_integral_value()`. In Python the two differ
@@ -3764,7 +3776,7 @@ struct BigDecimal(
             The whole number, with no digits after the point.
 
         Raises:
-            Error: If the underlying rounding operation fails.
+            BaseError: If the underlying rounding operation fails.
         """
         return self.to_integral_value(rounding_mode)
 
@@ -3885,7 +3897,7 @@ struct BigDecimal(
             digits.append(ptr[unsafe_offset=i] - 48)  # 48 == ord('0')
         return (self.sign, digits^, -self.scale)
 
-    def as_integer_ratio(self) raises -> Tuple[BigInt, BigInt]:
+    def as_integer_ratio(self) raises BaseError -> Tuple[BigInt, BigInt]:
         """Returns the value as an exact fraction, in lowest terms.
 
         Equivalent to `decimal.Decimal.as_integer_ratio()` in Python. The
@@ -3896,7 +3908,7 @@ struct BigDecimal(
             The pair `(numerator, denominator)`.
 
         Raises:
-            Error: If the underlying integer arithmetic fails.
+            BaseError: If the underlying integer arithmetic fails.
 
         Examples:
 
@@ -3986,7 +3998,7 @@ struct BigDecimal(
         return self.scale == other.scale
 
     @always_inline
-    def scaleb(self, n: Int) raises -> Self:
+    def scaleb(self, n: Int) raises BaseError -> Self:
         """Multiplies the value by 10^n by adjusting the scale.
 
         Matches Python's `decimal.Decimal.scaleb(other)`.  The name
@@ -4245,7 +4257,7 @@ struct BigDecimal(
             return Self(0)
         return Self(-1) if self.sign else Self(1)
 
-    def is_odd(self) raises -> Bool:
+    def is_odd(self) raises BaseError -> Bool:
         """Returns True if this number represents an odd value.
 
         Returns:
@@ -4263,7 +4275,7 @@ struct BigDecimal(
         else:
             return True
 
-    def is_one(self) raises -> Bool:
+    def is_one(self) raises BaseError -> Bool:
         """Returns True if this number represents one.
 
         Returns:
@@ -4294,7 +4306,7 @@ struct BigDecimal(
         """
         return self.coefficient.is_zero()
 
-    def normalize(self) raises -> Self:
+    def normalize(self) raises BaseError -> Self:
         """Removes trailing zeros from coefficient while adjusting scale.
 
         For example,
@@ -4312,7 +4324,7 @@ struct BigDecimal(
             A new `BigDecimal` with trailing zeros removed.
 
         Raises:
-            Error: If the underlying division operation fails.
+            BaseError: If the underlying division operation fails.
         """
         if self.coefficient.is_zero():
             return Self(BigUInt(raw_words=[0]), 0, False)
@@ -4551,7 +4563,9 @@ def _multiply_by_power_of_two(mut x: BigUInt, n: Int):
         )
 
 
-def _from_plain_string(value: StringSpan) raises -> Optional[BigDecimal]:
+def _from_plain_string(
+    value: StringSpan,
+) raises BaseError -> Optional[BigDecimal]:
     """Reads `[-+]?digits[.digits]` into words without an intermediate list.
 
     Args:
@@ -4563,7 +4577,7 @@ def _from_plain_string(value: StringSpan) raises -> Optional[BigDecimal]:
         case the caller falls back to `parse_numeric_string()`.
 
     Raises:
-        Error: If building the coefficient fails.
+        BaseError: If building the coefficient fails.
 
     Notes:
 

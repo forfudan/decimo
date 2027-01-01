@@ -30,7 +30,7 @@ import decimo.bigcomplex.zeta as bigcomplex_zeta
 from decimo.bigdecimal.arithmetics import checked_scale, true_divide_general
 from decimo.bigdecimal.bigdecimal import PRECISION, BigDecimal
 from decimo.biguint.biguint import BigUInt
-from decimo.errors import RuntimeError, ZeroDivisionError
+from decimo.errors import BaseError, RuntimeError, ZeroDivisionError
 from decimo.rounding_mode import RoundingMode
 from decimo.traits import Numeric, Parsable
 
@@ -67,6 +67,9 @@ struct BigComplex(
     print(BigComplex("3+4j").sqrt())  # (2+1j)
     ```
     """
+
+    comptime Failure = BaseError
+    """What an operation raises."""
 
     var real: BigDecimal
     """The real part."""
@@ -156,7 +159,7 @@ struct BigComplex(
         self.real = BigDecimal(value)
         self.imag = BigDecimal()
 
-    def __init__(out self, value: String) raises:
+    def __init__(out self, value: String) raises BaseError:
         """Initializes from text; see `from_string()`.
 
         Args:
@@ -169,7 +172,7 @@ struct BigComplex(
         self = Self.from_string(value)
 
     @staticmethod
-    def from_string(value: StringSpan) raises -> Self:
+    def from_string(value: StringSpan) raises BaseError -> Self:
         """Reads a complex number with the syntax of Python's `complex()`.
 
         That is `1.5`, `2j`, `1.5-2j` or `(1.5-2j)`, with whitespace around
@@ -273,7 +276,7 @@ struct BigComplex(
         """
         return self.copy()
 
-    def __add__(self, other: Self) raises -> Self:
+    def __add__(self, other: Self) raises BaseError -> Self:
         """Adds, rounding each part to `PRECISION` digits.
 
         Args:
@@ -283,11 +286,11 @@ struct BigComplex(
             The sum.
 
         Raises:
-            Error: Propagated from the `BigDecimal` arithmetic.
+            BaseError: Propagated from the `BigDecimal` arithmetic.
         """
         return self.add(other, precision=PRECISION)
 
-    def __sub__(self, other: Self) raises -> Self:
+    def __sub__(self, other: Self) raises BaseError -> Self:
         """Subtracts, rounding each part to `PRECISION` digits.
 
         Args:
@@ -297,11 +300,11 @@ struct BigComplex(
             The difference.
 
         Raises:
-            Error: Propagated from the `BigDecimal` arithmetic.
+            BaseError: Propagated from the `BigDecimal` arithmetic.
         """
         return self.subtract(other, precision=PRECISION)
 
-    def __mul__(self, other: Self) raises -> Self:
+    def __mul__(self, other: Self) raises BaseError -> Self:
         """Multiplies, rounding each part to `PRECISION` digits.
 
         Args:
@@ -311,11 +314,11 @@ struct BigComplex(
             The product.
 
         Raises:
-            Error: Propagated from the `BigDecimal` arithmetic.
+            BaseError: Propagated from the `BigDecimal` arithmetic.
         """
         return self.multiply(other, precision=PRECISION)
 
-    def __truediv__(self, other: Self) raises -> Self:
+    def __truediv__(self, other: Self) raises BaseError -> Self:
         """Divides, rounding each part to `PRECISION` digits.
 
         Args:
@@ -329,7 +332,7 @@ struct BigComplex(
         """
         return self.true_divide(other, precision=PRECISION)
 
-    def __pow__(self, exponent: Self) raises -> Self:
+    def __pow__(self, exponent: Self) raises BaseError -> Self:
         """Raises to a power, rounding each part to `PRECISION` digits.
 
         Args:
@@ -344,11 +347,11 @@ struct BigComplex(
             ZeroDivisionError: If the base is zero and the real part of the
                 exponent negative.
             OverflowError: If a part is too large or too small to hold.
-            Error: Propagated from the `BigDecimal` functions.
+            BaseError: Propagated from the `BigDecimal` functions.
         """
         return self.power(exponent=exponent)
 
-    def __radd__(self, other: Self) raises -> Self:
+    def __radd__(self, other: Self) raises BaseError -> Self:
         """Adds with the number on the right, as in `1 + z`.
 
         Args:
@@ -358,11 +361,11 @@ struct BigComplex(
             The sum.
 
         Raises:
-            Error: Propagated from the `BigDecimal` arithmetic.
+            BaseError: Propagated from the `BigDecimal` arithmetic.
         """
         return other.add(self, precision=PRECISION)
 
-    def __rsub__(self, other: Self) raises -> Self:
+    def __rsub__(self, other: Self) raises BaseError -> Self:
         """Subtracts with the number on the right, as in `1 - z`.
 
         Args:
@@ -372,11 +375,11 @@ struct BigComplex(
             The difference.
 
         Raises:
-            Error: Propagated from the `BigDecimal` arithmetic.
+            BaseError: Propagated from the `BigDecimal` arithmetic.
         """
         return other.subtract(self, precision=PRECISION)
 
-    def __rmul__(self, other: Self) raises -> Self:
+    def __rmul__(self, other: Self) raises BaseError -> Self:
         """Multiplies with the number on the right, as in `2 * z`.
 
         Args:
@@ -386,11 +389,11 @@ struct BigComplex(
             The product.
 
         Raises:
-            Error: Propagated from the `BigDecimal` arithmetic.
+            BaseError: Propagated from the `BigDecimal` arithmetic.
         """
         return other.multiply(self, precision=PRECISION)
 
-    def __rtruediv__(self, other: Self) raises -> Self:
+    def __rtruediv__(self, other: Self) raises BaseError -> Self:
         """Divides with the number on the right, as in `1 / z`.
 
         Args:
@@ -404,7 +407,7 @@ struct BigComplex(
         """
         return other.true_divide(self, precision=PRECISION)
 
-    def __rpow__(self, base: Self) raises -> Self:
+    def __rpow__(self, base: Self) raises BaseError -> Self:
         """Raises with the number on the right, as in `2 ** z`.
 
         Args:
@@ -419,44 +422,44 @@ struct BigComplex(
             ZeroDivisionError: If the base is zero and the real part of the
                 exponent negative.
             OverflowError: If a part is too large or too small to hold.
-            Error: Propagated from the `BigDecimal` functions.
+            BaseError: Propagated from the `BigDecimal` functions.
         """
         return base.power(exponent=self)
 
-    def __iadd__(mut self, other: Self) raises:
+    def __iadd__(mut self, other: Self) raises BaseError:
         """Adds in place, rounding each part to `PRECISION` digits.
 
         Args:
             other: The value to add.
 
         Raises:
-            Error: Propagated from the `BigDecimal` arithmetic.
+            BaseError: Propagated from the `BigDecimal` arithmetic.
         """
         self = self + other
 
-    def __isub__(mut self, other: Self) raises:
+    def __isub__(mut self, other: Self) raises BaseError:
         """Subtracts in place, rounding each part to `PRECISION` digits.
 
         Args:
             other: The value to subtract.
 
         Raises:
-            Error: Propagated from the `BigDecimal` arithmetic.
+            BaseError: Propagated from the `BigDecimal` arithmetic.
         """
         self = self - other
 
-    def __imul__(mut self, other: Self) raises:
+    def __imul__(mut self, other: Self) raises BaseError:
         """Multiplies in place, rounding each part to `PRECISION` digits.
 
         Args:
             other: The value to multiply by.
 
         Raises:
-            Error: Propagated from the `BigDecimal` arithmetic.
+            BaseError: Propagated from the `BigDecimal` arithmetic.
         """
         self = self * other
 
-    def __itruediv__(mut self, other: Self) raises:
+    def __itruediv__(mut self, other: Self) raises BaseError:
         """Divides in place, rounding each part to `PRECISION` digits.
 
         Args:
@@ -467,7 +470,7 @@ struct BigComplex(
         """
         self = self / other
 
-    def __ipow__(mut self, exponent: Self) raises:
+    def __ipow__(mut self, exponent: Self) raises BaseError:
         """Raises to a power in place, rounding each part to `PRECISION`
         digits.
 
@@ -480,7 +483,7 @@ struct BigComplex(
             ZeroDivisionError: If the base is zero and the real part of the
                 exponent negative.
             OverflowError: If a part is too large or too small to hold.
-            Error: Propagated from the `BigDecimal` functions.
+            BaseError: Propagated from the `BigDecimal` functions.
         """
         self = self.power(exponent=exponent)
 
@@ -489,7 +492,7 @@ struct BigComplex(
         other: Self,
         precision: Int = 0,
         rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
-    ) raises -> Self:
+    ) raises BaseError -> Self:
         """Adds, exactly unless a precision is given.
 
         Args:
@@ -502,7 +505,7 @@ struct BigComplex(
             The sum.
 
         Raises:
-            Error: Propagated from the `BigDecimal` arithmetic.
+            BaseError: Propagated from the `BigDecimal` arithmetic.
         """
         return Self(
             self.real.add(other.real, precision, rounding_mode),
@@ -514,7 +517,7 @@ struct BigComplex(
         other: Self,
         precision: Int = 0,
         rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
-    ) raises -> Self:
+    ) raises BaseError -> Self:
         """Subtracts, exactly unless a precision is given.
 
         Args:
@@ -527,7 +530,7 @@ struct BigComplex(
             The difference.
 
         Raises:
-            Error: Propagated from the `BigDecimal` arithmetic.
+            BaseError: Propagated from the `BigDecimal` arithmetic.
         """
         return Self(
             self.real.subtract(other.real, precision, rounding_mode),
@@ -539,7 +542,7 @@ struct BigComplex(
         other: Self,
         precision: Int = 0,
         rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
-    ) raises -> Self:
+    ) raises BaseError -> Self:
         """Multiplies, exactly unless a precision is given.
 
         `(a + bi)(c + di)` is `(ac - bd) + (ad + bc)i`. The four products
@@ -555,7 +558,7 @@ struct BigComplex(
             The product.
 
         Raises:
-            Error: Propagated from the `BigDecimal` arithmetic.
+            BaseError: Propagated from the `BigDecimal` arithmetic.
         """
         var ac = self.real.multiply(other.real)
         var bd = self.imag.multiply(other.imag)
@@ -571,7 +574,7 @@ struct BigComplex(
         other: Self,
         precision: Int = PRECISION,
         rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
-    ) raises -> Self:
+    ) raises BaseError -> Self:
         """Divides, rounding each part to `precision` digits.
 
         `(a + bi) / (c + di)` is `((ac + bd) + (bc - ad)i) / (c^2 + d^2)`.
@@ -593,7 +596,7 @@ struct BigComplex(
 
         Raises:
             ZeroDivisionError: If the divisor is zero.
-            Error: Propagated from the `BigDecimal` arithmetic.
+            BaseError: Propagated from the `BigDecimal` arithmetic.
         """
         if other.is_zero():
             raise ZeroDivisionError(
@@ -641,7 +644,7 @@ struct BigComplex(
         self,
         precision: Int = PRECISION,
         rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
-    ) raises -> BigDecimal:
+    ) raises BaseError -> BigDecimal:
         """Returns the modulus `sqrt(a^2 + b^2)`, correctly rounded.
 
         This is `BigDecimal.hypot()`, which takes one square root of the
@@ -656,7 +659,7 @@ struct BigComplex(
             The distance from zero.
 
         Raises:
-            Error: Propagated from the `BigDecimal` arithmetic.
+            BaseError: Propagated from the `BigDecimal` arithmetic.
         """
         return self.real.hypot(precision, rounding_mode, other=self.imag)
 
@@ -664,7 +667,7 @@ struct BigComplex(
         self,
         precision: Int = PRECISION,
         rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
-    ) raises -> BigDecimal:
+    ) raises BaseError -> BigDecimal:
         """Returns the angle from the positive real axis, in `[-π, π]`.
 
         This is `arctan2(imag, real)`, so the sign of a zero part picks the
@@ -679,7 +682,7 @@ struct BigComplex(
             The angle in radians.
 
         Raises:
-            Error: Propagated from `BigDecimal.arctan2()`.
+            BaseError: Propagated from `BigDecimal.arctan2()`.
         """
         return self.imag.arctan2(precision, rounding_mode, other=self.real)
 
@@ -699,7 +702,7 @@ struct BigComplex(
         self,
         precision: Int = PRECISION,
         rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
-    ) raises -> Self:
+    ) raises BaseError -> Self:
         """Returns the principal square root, each part correctly rounded.
 
         The real part is never negative. For a negative real number the sign
@@ -715,7 +718,7 @@ struct BigComplex(
 
         Raises:
             ValueError: If the precision is below 1.
-            Error: Propagated from the `BigDecimal` arithmetic.
+            BaseError: Propagated from the `BigDecimal` arithmetic.
         """
         return bigcomplex_exponential.sqrt(self, precision, rounding_mode)
 
@@ -723,7 +726,7 @@ struct BigComplex(
         self,
         precision: Int = PRECISION,
         rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
-    ) raises -> Self:
+    ) raises BaseError -> Self:
         """Returns `e^self`, each part correctly rounded.
 
         `e^(a + bi)` is `e^a cos(b) + i e^a sin(b)`.
@@ -738,7 +741,7 @@ struct BigComplex(
         Raises:
             ValueError: If the precision is below 1.
             OverflowError: If a part is too large or too small to hold.
-            Error: Propagated from the `BigDecimal` functions.
+            BaseError: Propagated from the `BigDecimal` functions.
         """
         return bigcomplex_exponential.exp(self, precision, rounding_mode)
 
@@ -746,7 +749,7 @@ struct BigComplex(
         self,
         precision: Int = PRECISION,
         rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
-    ) raises -> Self:
+    ) raises BaseError -> Self:
         """Returns the principal natural logarithm, each part correctly
         rounded.
 
@@ -763,7 +766,7 @@ struct BigComplex(
 
         Raises:
             ValueError: If the number is zero, or the precision is below 1.
-            Error: Propagated from the `BigDecimal` functions.
+            BaseError: Propagated from the `BigDecimal` functions.
         """
         return bigcomplex_exponential.ln(self, precision, rounding_mode)
 
@@ -773,7 +776,7 @@ struct BigComplex(
         rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
         *,
         exponent: Self,
-    ) raises -> Self:
+    ) raises BaseError -> Self:
         """Returns `self^exponent`, each part correctly rounded.
 
         It is the principal value, `e^(exponent ln(self))`. The exponent can
@@ -798,7 +801,7 @@ struct BigComplex(
             ZeroDivisionError: If the base is zero and the real part of the
                 exponent negative.
             OverflowError: If a part is too large or too small to hold.
-            Error: Propagated from the `BigDecimal` functions.
+            BaseError: Propagated from the `BigDecimal` functions.
         """
         return bigcomplex_power.power(self, exponent, precision, rounding_mode)
 
@@ -810,7 +813,7 @@ struct BigComplex(
         self,
         precision: Int = PRECISION,
         rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
-    ) raises -> Self:
+    ) raises BaseError -> Self:
         """Returns the sine, each part correctly rounded.
 
         `sin(a + bi)` is `sin(a) cosh(b) + i cos(a) sinh(b)`.
@@ -825,7 +828,7 @@ struct BigComplex(
         Raises:
             ValueError: If the precision is below 1.
             OverflowError: If a part is too large or too small to hold.
-            Error: Propagated from the `BigDecimal` functions.
+            BaseError: Propagated from the `BigDecimal` functions.
         """
         return bigcomplex_trigonometric.sin(self, precision, rounding_mode)
 
@@ -833,7 +836,7 @@ struct BigComplex(
         self,
         precision: Int = PRECISION,
         rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
-    ) raises -> Self:
+    ) raises BaseError -> Self:
         """Returns the cosine, each part correctly rounded.
 
         `cos(a + bi)` is `cos(a) cosh(b) - i sin(a) sinh(b)`.
@@ -848,7 +851,7 @@ struct BigComplex(
         Raises:
             ValueError: If the precision is below 1.
             OverflowError: If a part is too large or too small to hold.
-            Error: Propagated from the `BigDecimal` functions.
+            BaseError: Propagated from the `BigDecimal` functions.
         """
         return bigcomplex_trigonometric.cos(self, precision, rounding_mode)
 
@@ -856,7 +859,7 @@ struct BigComplex(
         self,
         precision: Int = PRECISION,
         rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
-    ) raises -> Self:
+    ) raises BaseError -> Self:
         """Returns the tangent, each part correctly rounded.
 
         `tan(z)` is `sin(z) / cos(z)`.
@@ -871,7 +874,7 @@ struct BigComplex(
         Raises:
             ValueError: If the precision is below 1.
             OverflowError: If a part is too large or too small to hold.
-            Error: Propagated from the `BigDecimal` functions.
+            BaseError: Propagated from the `BigDecimal` functions.
         """
         return bigcomplex_trigonometric.tan(self, precision, rounding_mode)
 
@@ -879,7 +882,7 @@ struct BigComplex(
         self,
         precision: Int = PRECISION,
         rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
-    ) raises -> Self:
+    ) raises BaseError -> Self:
         """Returns the hyperbolic sine, each part correctly rounded.
 
         `sinh(a + bi)` is `sinh(a) cos(b) + i cosh(a) sin(b)`.
@@ -894,7 +897,7 @@ struct BigComplex(
         Raises:
             ValueError: If the precision is below 1.
             OverflowError: If a part is too large or too small to hold.
-            Error: Propagated from the `BigDecimal` functions.
+            BaseError: Propagated from the `BigDecimal` functions.
         """
         return bigcomplex_trigonometric.sinh(self, precision, rounding_mode)
 
@@ -902,7 +905,7 @@ struct BigComplex(
         self,
         precision: Int = PRECISION,
         rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
-    ) raises -> Self:
+    ) raises BaseError -> Self:
         """Returns the hyperbolic cosine, each part correctly rounded.
 
         `cosh(a + bi)` is `cosh(a) cos(b) + i sinh(a) sin(b)`.
@@ -917,7 +920,7 @@ struct BigComplex(
         Raises:
             ValueError: If the precision is below 1.
             OverflowError: If a part is too large or too small to hold.
-            Error: Propagated from the `BigDecimal` functions.
+            BaseError: Propagated from the `BigDecimal` functions.
         """
         return bigcomplex_trigonometric.cosh(self, precision, rounding_mode)
 
@@ -925,7 +928,7 @@ struct BigComplex(
         self,
         precision: Int = PRECISION,
         rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
-    ) raises -> Self:
+    ) raises BaseError -> Self:
         """Returns the hyperbolic tangent, each part correctly rounded.
 
         `tanh(z)` is `sinh(z) / cosh(z)`.
@@ -940,7 +943,7 @@ struct BigComplex(
         Raises:
             ValueError: If the precision is below 1.
             OverflowError: If a part is too large or too small to hold.
-            Error: Propagated from the `BigDecimal` functions.
+            BaseError: Propagated from the `BigDecimal` functions.
         """
         return bigcomplex_trigonometric.tanh(self, precision, rounding_mode)
 
@@ -948,7 +951,7 @@ struct BigComplex(
         self,
         precision: Int = PRECISION,
         rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
-    ) raises -> Self:
+    ) raises BaseError -> Self:
         """Returns the inverse sine, each part correctly rounded.
 
         The branch cuts are on the real axis outside `[-1, 1]`. The sign of a
@@ -964,7 +967,7 @@ struct BigComplex(
         Raises:
             ValueError: If the precision is below 1.
             OverflowError: If a part is too small to hold.
-            Error: Propagated from the `BigDecimal` functions.
+            BaseError: Propagated from the `BigDecimal` functions.
         """
         return bigcomplex_inverse_trigonometric.arcsin(
             self, precision, rounding_mode
@@ -974,7 +977,7 @@ struct BigComplex(
         self,
         precision: Int = PRECISION,
         rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
-    ) raises -> Self:
+    ) raises BaseError -> Self:
         """Returns the inverse cosine, each part correctly rounded.
 
         The branch cuts are on the real axis outside `[-1, 1]`. The sign of a
@@ -990,7 +993,7 @@ struct BigComplex(
         Raises:
             ValueError: If the precision is below 1.
             OverflowError: If a part is too small to hold.
-            Error: Propagated from the `BigDecimal` functions.
+            BaseError: Propagated from the `BigDecimal` functions.
         """
         return bigcomplex_inverse_trigonometric.arccos(
             self, precision, rounding_mode
@@ -1000,7 +1003,7 @@ struct BigComplex(
         self,
         precision: Int = PRECISION,
         rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
-    ) raises -> Self:
+    ) raises BaseError -> Self:
         """Returns the inverse tangent, each part correctly rounded.
 
         The branch cuts are on the imaginary axis outside `[-i, i]`. The sign
@@ -1017,7 +1020,7 @@ struct BigComplex(
             ValueError: If the precision is below 1, or the value is `i` or
                 `-i`.
             OverflowError: If a part is too small to hold.
-            Error: Propagated from the `BigDecimal` functions.
+            BaseError: Propagated from the `BigDecimal` functions.
         """
         return bigcomplex_inverse_trigonometric.arctan(
             self, precision, rounding_mode
@@ -1027,7 +1030,7 @@ struct BigComplex(
         self,
         precision: Int = PRECISION,
         rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
-    ) raises -> Self:
+    ) raises BaseError -> Self:
         """Returns the inverse hyperbolic sine, each part correctly rounded.
 
         The branch cuts are on the imaginary axis outside `[-i, i]`. The sign
@@ -1043,7 +1046,7 @@ struct BigComplex(
         Raises:
             ValueError: If the precision is below 1.
             OverflowError: If a part is too small to hold.
-            Error: Propagated from the `BigDecimal` functions.
+            BaseError: Propagated from the `BigDecimal` functions.
         """
         return bigcomplex_inverse_trigonometric.arcsinh(
             self, precision, rounding_mode
@@ -1053,7 +1056,7 @@ struct BigComplex(
         self,
         precision: Int = PRECISION,
         rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
-    ) raises -> Self:
+    ) raises BaseError -> Self:
         """Returns the inverse hyperbolic cosine, each part correctly rounded.
 
         The branch cut is on the real axis below `1`. The sign of a zero
@@ -1069,7 +1072,7 @@ struct BigComplex(
         Raises:
             ValueError: If the precision is below 1.
             OverflowError: If a part is too small to hold.
-            Error: Propagated from the `BigDecimal` functions.
+            BaseError: Propagated from the `BigDecimal` functions.
         """
         return bigcomplex_inverse_trigonometric.arccosh(
             self, precision, rounding_mode
@@ -1079,7 +1082,7 @@ struct BigComplex(
         self,
         precision: Int = PRECISION,
         rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
-    ) raises -> Self:
+    ) raises BaseError -> Self:
         """Returns the inverse hyperbolic tangent, each part correctly rounded.
 
         The branch cuts are on the real axis outside `[-1, 1]`. The sign of a
@@ -1096,7 +1099,7 @@ struct BigComplex(
             ValueError: If the precision is below 1, or the value is `1` or
                 `-1`.
             OverflowError: If a part is too small to hold.
-            Error: Propagated from the `BigDecimal` functions.
+            BaseError: Propagated from the `BigDecimal` functions.
         """
         return bigcomplex_inverse_trigonometric.arctanh(
             self, precision, rounding_mode
@@ -1110,7 +1113,7 @@ struct BigComplex(
         self,
         precision: Int = PRECISION,
         rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
-    ) raises -> Self:
+    ) raises BaseError -> Self:
         """Returns the gamma function, each part correctly rounded.
 
         It has a pole at zero and at each negative integer.
@@ -1126,7 +1129,7 @@ struct BigComplex(
             ValueError: If the precision is below 1, or the value is zero or a
                 negative integer.
             OverflowError: If a part is too large or too small to hold.
-            Error: Propagated from the `BigDecimal` functions.
+            BaseError: Propagated from the `BigDecimal` functions.
         """
         return bigcomplex_gamma.gamma(self, precision, rounding_mode)
 
@@ -1134,7 +1137,7 @@ struct BigComplex(
         self,
         precision: Int = PRECISION,
         rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
-    ) raises -> Self:
+    ) raises BaseError -> Self:
         """Returns the logarithm of the gamma function, each part correctly
         rounded.
 
@@ -1154,7 +1157,7 @@ struct BigComplex(
             ValueError: If the precision is below 1, or the value is zero or a
                 negative integer.
             OverflowError: If a part is too large or too small to hold.
-            Error: Propagated from the `BigDecimal` functions.
+            BaseError: Propagated from the `BigDecimal` functions.
         """
         return bigcomplex_gamma.lgamma(self, precision, rounding_mode)
 
@@ -1162,7 +1165,7 @@ struct BigComplex(
         self,
         precision: Int = PRECISION,
         rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
-    ) raises -> Self:
+    ) raises BaseError -> Self:
         """Returns the digamma function, each part correctly rounded.
 
         It is the derivative of `lgamma()`, and has a pole at zero and at each
@@ -1179,7 +1182,7 @@ struct BigComplex(
             ValueError: If the precision is below 1, or the value is zero or a
                 negative integer.
             OverflowError: If a part is too large or too small to hold.
-            Error: Propagated from the `BigDecimal` functions.
+            BaseError: Propagated from the `BigDecimal` functions.
         """
         return bigcomplex_digamma.digamma(self, precision, rounding_mode)
 
@@ -1189,7 +1192,7 @@ struct BigComplex(
         rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
         *,
         other: Self,
-    ) raises -> Self:
+    ) raises BaseError -> Self:
         """Returns the beta function of two values, each part correctly
         rounded.
 
@@ -1207,7 +1210,7 @@ struct BigComplex(
             ValueError: If the precision is below 1, or a value is zero or a
                 negative integer and the result is not finite.
             OverflowError: If a part is too large or too small to hold.
-            Error: If a value has a part with an exponent past 1000, up or
+            BaseError: If a value has a part with an exponent past 1000, up or
                 down, and the digits of the result could not be found, or if
                 the rounding could not be decided.
         """
@@ -1217,7 +1220,7 @@ struct BigComplex(
         self,
         precision: Int = PRECISION,
         rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
-    ) raises -> Self:
+    ) raises BaseError -> Self:
         """Returns the error function, each part correctly rounded.
 
         Args:
@@ -1231,7 +1234,7 @@ struct BigComplex(
             ValueError: If the precision is below 1.
             OverflowError: If a part is too large or too small to hold, or both
                 parts of the value are extremely large.
-            Error: Propagated from the `BigDecimal` functions.
+            BaseError: Propagated from the `BigDecimal` functions.
         """
         return bigcomplex_erf.erf(self, precision, rounding_mode)
 
@@ -1239,7 +1242,7 @@ struct BigComplex(
         self,
         precision: Int = PRECISION,
         rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
-    ) raises -> Self:
+    ) raises BaseError -> Self:
         """Returns `1 - erf(self)`, each part correctly rounded.
 
         Every digit is right for a large real part too, where subtracting
@@ -1256,7 +1259,7 @@ struct BigComplex(
             ValueError: If the precision is below 1.
             OverflowError: If a part is too large or too small to hold, or both
                 parts of the value are extremely large.
-            Error: Propagated from the `BigDecimal` functions.
+            BaseError: Propagated from the `BigDecimal` functions.
         """
         return bigcomplex_erf.erfc(self, precision, rounding_mode)
 
@@ -1264,7 +1267,7 @@ struct BigComplex(
         self,
         precision: Int = PRECISION,
         rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
-    ) raises -> Self:
+    ) raises BaseError -> Self:
         """Returns the Riemann zeta function, each part correctly rounded.
 
         The time grows with the imaginary part. Beyond about `8E+6` the function
@@ -1281,7 +1284,7 @@ struct BigComplex(
             ValueError: If the value is one, or the precision is below 1.
             OverflowError: If a part is too large or too small to hold, or the
                 imaginary part of the value is too large.
-            Error: Propagated from the `BigDecimal` functions.
+            BaseError: Propagated from the `BigDecimal` functions.
         """
         return bigcomplex_zeta.zeta(self, precision, rounding_mode)
 
@@ -1344,7 +1347,7 @@ def _power_of_ten(exponent: Int, scale_by: Int = 1) -> BigDecimal:
 
 def _rounded(
     value: BigDecimal, precision: Int, mode: RoundingMode
-) raises -> BigDecimal:
+) raises BaseError -> BigDecimal:
     """Returns `value` rounded to `precision` significant digits.
 
     Args:
@@ -1357,7 +1360,7 @@ def _rounded(
 
     Raises:
         OverflowError: If the scale of the rounded value is out of range.
-        Error: Propagated from the rounding.
+        BaseError: Propagated from the rounding.
     """
     var out = value.copy()
     out.round_to_precision_inplace(
@@ -1370,7 +1373,7 @@ def _rounded(
     return out^
 
 
-def _sign_of_sum(var terms: List[BigDecimal]) raises -> Int:
+def _sign_of_sum(var terms: List[BigDecimal]) raises BaseError -> Int:
     """Returns the sign of the exact sum, without adding far-apart terms.
 
     The terms are added from the largest down. Once the next term starts two
@@ -1385,7 +1388,7 @@ def _sign_of_sum(var terms: List[BigDecimal]) raises -> Int:
         `1`, `-1` or `0`.
 
     Raises:
-        Error: Propagated from the `BigDecimal` arithmetic.
+        BaseError: Propagated from the `BigDecimal` arithmetic.
     """
     var live = List[BigDecimal]()
     for term in terms:
@@ -1422,7 +1425,7 @@ def _decided_quotient(
     s: BigDecimal,
     precision: Int,
     rounding_mode: RoundingMode,
-) raises -> BigDecimal:
+) raises BaseError -> BigDecimal:
     """Returns `(p + q) / (r + s)`, or `(p - q) / (r + s)`, correctly
     rounded, without forming the exact sums.
 
@@ -1446,7 +1449,7 @@ def _decided_quotient(
         The quotient.
 
     Raises:
-        Error: Propagated from the `BigDecimal` arithmetic.
+        BaseError: Propagated from the `BigDecimal` arithmetic.
     """
     var second = q.copy_negate() if minus else q.copy()
     var width = precision + 3
@@ -1487,7 +1490,7 @@ def _boundary_within(
     high: BigDecimal,
     precision: Int,
     rounding_mode: RoundingMode,
-) raises -> Optional[BigDecimal]:
+) raises BaseError -> Optional[BigDecimal]:
     """Returns the rounding boundary between two close values, if any.
 
     Args:
@@ -1502,7 +1505,7 @@ def _boundary_within(
         round to the same number.
 
     Raises:
-        Error: Propagated from the `BigDecimal` arithmetic, or if no boundary
+        BaseError: Propagated from the `BigDecimal` arithmetic, or if no boundary
             separates the two answers, which would be a bug.
     """
     var low_rounded = _rounded(low, precision, rounding_mode)

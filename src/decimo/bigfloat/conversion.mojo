@@ -36,7 +36,7 @@ from decimo.bigfloat.rounding import (
 from decimo.bigint.bigint import BigInt
 from decimo.bigint.bitwise import test_bit, trailing_zeros
 from decimo.biguint.biguint import BigUInt
-from decimo.errors import OverflowError
+from decimo.errors import BaseError, OverflowError
 from decimo.rounding_mode import RoundingMode
 
 
@@ -46,7 +46,7 @@ def from_decimal_parts(
     precision: Int,
     negative: Bool,
     rounding_mode: RoundingMode,
-) raises -> Tuple[BigInt, Int]:
+) raises BaseError -> Tuple[BigInt, Int]:
     """Rounds `magnitude * 10^decimal_exponent` to a binary significand.
 
     Args:
@@ -62,7 +62,7 @@ def from_decimal_parts(
 
     Raises:
         ValueError: If `precision` is not positive.
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
 
     Notes:
 
@@ -94,7 +94,7 @@ def _from_decimal_exactly(
     precision: Int,
     negative: Bool,
     rounding_mode: RoundingMode,
-) raises -> Tuple[BigInt, Int]:
+) raises BaseError -> Tuple[BigInt, Int]:
     """Rounds `magnitude * 10^decimal_exponent` through the whole power.
 
     Args:
@@ -110,7 +110,7 @@ def _from_decimal_exactly(
         `round_to_precision()` returns.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
 
     Notes:
 
@@ -163,7 +163,7 @@ def _from_decimal_exactly(
 
 def to_exact_bigdecimal(
     significand: BigInt, binary_exponent: Int, negative: Bool
-) raises -> BigDecimal:
+) raises BaseError -> BigDecimal:
     """Returns `significand * 2^binary_exponent` as an exact decimal.
 
     Args:
@@ -175,7 +175,7 @@ def to_exact_bigdecimal(
         The same value, exactly, as a `BigDecimal`.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
 
     Notes:
 
@@ -283,7 +283,7 @@ comptime _HALF = 2
 """The scaled value is a whole number and exactly a half."""
 
 
-def _added(left: Int, right: Int) raises -> Int:
+def _added(left: Int, right: Int) raises BaseError -> Int:
     """`left + right`, refusing to wrap.
 
     Args:
@@ -331,7 +331,9 @@ def _placed(value: BigInt, places: Int) -> BigInt:
     return value >> (-places)
 
 
-def _five_power_truncated(degree: Int, width: Int) raises -> Tuple[BigInt, Int]:
+def _five_power_truncated(
+    degree: Int, width: Int
+) raises BaseError -> Tuple[BigInt, Int]:
     """`5^degree` to `width` bits, as a magnitude and a power of two.
 
     Args:
@@ -344,7 +346,7 @@ def _five_power_truncated(degree: Int, width: Int) raises -> Tuple[BigInt, Int]:
 
     Raises:
         OverflowError: If the exponent would not fit an `Int`.
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
 
     Notes:
 
@@ -400,7 +402,7 @@ def _dropped(mut value: BigInt, width: Int) -> Int:
     return excess
 
 
-def _where_the_rest_sits(rest: BigInt, guards: Int) raises -> Int:
+def _where_the_rest_sits(rest: BigInt, guards: Int) raises BaseError -> Int:
     """Where a fraction sits against the boundaries that decide a rounding.
 
     Args:
@@ -414,7 +416,7 @@ def _where_the_rest_sits(rest: BigInt, guards: Int) raises -> Int:
         reaches the half and `_BELOW_HALF` when it does not.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
 
     Notes:
 
@@ -441,7 +443,7 @@ def _scaled_to_fixed_point(
     decimal_shift: Int,
     integer_bits: Int,
     guards: Int,
-) raises -> BigInt:
+) raises BaseError -> BigInt:
     """`significand * 2^binary_exponent * 10^decimal_shift` in fixed point.
 
     Args:
@@ -458,7 +460,7 @@ def _scaled_to_fixed_point(
 
     Raises:
         OverflowError: If an exponent would not fit an `Int`.
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
 
     Notes:
 
@@ -538,7 +540,7 @@ sooner: measured crossovers of about 300, 290, 300 and 1700 against the 261,
 
 def _power_is_worth_building(
     decimal_exponent: Int, precision: Int, guards: Int
-) raises -> Bool:
+) raises BaseError -> Bool:
     """Whether the whole power of ten is the quicker way to the answer.
 
     Args:
@@ -552,7 +554,7 @@ def _power_is_worth_building(
         truncated one.
 
     Raises:
-        Error: Never, but the signature matches its callers.
+        BaseError: Never, but the signature matches its callers.
 
     Notes:
 
@@ -575,7 +577,7 @@ def _power_is_worth_building(
     return reach <= limit + precision // 2 + guards
 
 
-def _floor_log2_of_power_of_ten(exponent: Int) raises -> Int:
+def _floor_log2_of_power_of_ten(exponent: Int) raises BaseError -> Int:
     """`floor(exponent * log2(10))`, within one of it.
 
     Args:
@@ -587,7 +589,7 @@ def _floor_log2_of_power_of_ten(exponent: Int) raises -> Int:
     Raises:
         OverflowError: If `10^exponent` is past the exponent range itself,
             which a value of `10^19` and more is.
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
 
     Notes:
 
@@ -620,7 +622,7 @@ def _from_decimal_by_scaling(
     negative: Bool,
     rounding_mode: RoundingMode,
     limit_precision: Int = -1,
-) raises -> Tuple[BigInt, Int]:
+) raises BaseError -> Tuple[BigInt, Int]:
     """Rounds `magnitude * 10^decimal_exponent` without building the power.
 
     Args:
@@ -641,7 +643,7 @@ def _from_decimal_by_scaling(
 
     Raises:
         OverflowError: If an exponent on the way would not fit an `Int`.
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
 
     Notes:
 
@@ -771,7 +773,7 @@ def _from_decimal_by_scaling(
 # with no disagreement.
 
 
-def _floor_log10_of_power_of_two(exponent: Int) raises -> Int:
+def _floor_log10_of_power_of_two(exponent: Int) raises BaseError -> Int:
     """`floor(exponent * log10(2))`, within one of it.
 
     Args:
@@ -781,7 +783,7 @@ def _floor_log10_of_power_of_two(exponent: Int) raises -> Int:
         How many decimal digits before the point `2^exponent` has, less one.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
 
     Notes:
 
@@ -806,7 +808,7 @@ def _floor_log10_of_power_of_two(exponent: Int) raises -> Int:
 
 def _boundary_kind(
     significand: BigInt, binary_exponent: Int, decimal_shift: Int
-) raises -> Int:
+) raises BaseError -> Int:
     """Whether `significand * 2^binary_exponent * 10^decimal_shift` is whole.
 
     Args:
@@ -819,7 +821,7 @@ def _boundary_kind(
         whole number and exactly a half, `_NEITHER` otherwise.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
 
     Notes:
 
@@ -883,7 +885,7 @@ def _rounded_from_exact(
     negative: Bool,
     digits: Int,
     rounding_mode: RoundingMode,
-) raises -> BigDecimal:
+) raises BaseError -> BigDecimal:
     """The rounded decimal, by way of the exact expansion.
 
     Args:
@@ -897,7 +899,7 @@ def _rounded_from_exact(
         The same answer the scaled path gives, reached the long way.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
 
     Notes:
 
@@ -925,7 +927,7 @@ def to_rounded_bigdecimal(
     digits: Int,
     rounding_mode: RoundingMode,
     expansion_bits: Int = 0,
-) raises -> BigDecimal:
+) raises BaseError -> BigDecimal:
     """Returns `significand * 2^binary_exponent` as a decimal of `digits`.
 
     Args:
@@ -945,7 +947,7 @@ def to_rounded_bigdecimal(
 
     Raises:
         OverflowError: If an exponent on the way would not fit an `Int`.
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
 
     Notes:
 

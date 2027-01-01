@@ -49,6 +49,8 @@ except BaseError as e:
 ```
 """
 
+from std.collections.dict import DictKeyError
+from std.io import IOError
 from std.memory import ArcPointer
 from std.reflection import call_location
 
@@ -311,6 +313,36 @@ struct BaseError(ImplicitlyCopyable, Movable, Writable):
             error: The error to read.
         """
         self = _from_text(String(error))
+
+    @always_inline
+    @implicit
+    def __init__[K: KeyElement, //](out self, error: DictKeyError[K]):
+        """Converts the error of a lookup in a `Dict`.
+
+        Parameters:
+            K: The type of the key.
+
+        Args:
+            error: The error to convert.
+        """
+        var location = call_location()
+        self = _build(
+            .key,
+            location.file_name(),
+            location.line(),
+            "The key is not in the Dict.",
+            "",
+            _Cause(),
+        )
+
+    @implicit
+    def __init__(out self, error: IOError):
+        """Converts the error of a file, which has the kind `.other`.
+
+        Args:
+            error: The error to convert.
+        """
+        self = BaseError(text=String(error))
 
     def __init__(out self, error: BaseError):
         """Copies an error, so that `BaseError(e)` is right for any `e`.

@@ -38,7 +38,7 @@ import decimo.decimal128.rounding as decimal128_rounding
 import decimo.decimal128.trigonometric as decimal128_trigonometric
 import decimo.decimal128.utility as decimal128_utility
 from decimo.decimal128.wide import Wide
-from decimo.errors import OverflowError, ValueError
+from decimo.errors import BaseError, OverflowError, ValueError
 import decimo.ieee754 as ieee754
 from decimo.rounding_mode import RoundingMode
 from decimo.str import not_a_number, shortened
@@ -83,6 +83,9 @@ struct Decimal128(
     The value of the coefficient is: `high * 2**64 + mid * 2**32 + low`
     The final value is: `(-1)**sign * coefficient * 10**(-scale)`
     """
+
+    comptime Failure = BaseError
+    """What an operation raises."""
 
     # ===------------------------------------------------------------------=== #
     # Organization of fields and methods:
@@ -272,7 +275,7 @@ struct Decimal128(
         high: UInt32,
         scale: UInt32,
         sign: Bool,
-    ) raises:
+    ) raises BaseError:
         """Initializes a Decimal128 with five components.
         See `Decimal128.from_components()` for more information.
 
@@ -391,7 +394,7 @@ struct Decimal128(
             flags,
         )
 
-    def __init__(out self, value: Int, scale: UInt32) raises:
+    def __init__(out self, value: Int, scale: UInt32) raises BaseError:
         """Initializes a Decimal128 from an integer.
         See `from_int()` for more information.
 
@@ -405,7 +408,7 @@ struct Decimal128(
         self = Decimal128.from_int(value, scale)
 
     @always_inline
-    def __init__(out self, value: String) raises:
+    def __init__(out self, value: String) raises BaseError:
         """Initializes a Decimal128 from a string representation.
         See `from_string()` for more information.
 
@@ -418,7 +421,7 @@ struct Decimal128(
         """
         self = Decimal128.from_string(value)
 
-    def __init__(out self, value: Float64) raises:
+    def __init__(out self, value: Float64) raises BaseError:
         """Initializes a Decimal128 from a floating-point value.
         See `from_float_scalar()` for more information.
 
@@ -443,7 +446,7 @@ struct Decimal128(
         high: UInt32,
         scale: UInt32,
         sign: Bool,
-    ) raises -> Self:
+    ) raises BaseError -> Self:
         """Initializes a Decimal128 with five components.
 
         Args:
@@ -477,7 +480,7 @@ struct Decimal128(
     @staticmethod
     def from_words(
         low: UInt32, mid: UInt32, high: UInt32, flags: UInt32
-    ) raises -> Self:
+    ) raises BaseError -> Self:
         """Initializes a Decimal128 with four raw words of internal representation.
         Compared to `__init__()` with four words, this method checks the flags.
 
@@ -556,7 +559,7 @@ struct Decimal128(
         return Self(low, mid, 0, flags)
 
     @staticmethod
-    def from_int(value: Int, scale: UInt32) raises -> Self:
+    def from_int(value: Int, scale: UInt32) raises BaseError -> Self:
         """Initializes a Decimal128 from an integer and a scale.
 
         Args:
@@ -614,7 +617,7 @@ struct Decimal128(
     # Decimal128 grid so that the two string representations are
     # directly comparable.
     @staticmethod
-    def from_decimal(value: BigDecimal) raises -> Self:
+    def from_decimal(value: BigDecimal) raises BaseError -> Self:
         """Initializes a Decimal128 from a BigDecimal with rounding.
 
         The BigDecimal value is rendered to its plain string form
@@ -648,7 +651,9 @@ struct Decimal128(
 
     @staticmethod
     @no_inline
-    def _raise_from_uint128_value_too_large(value: UInt128) raises -> None:
+    def _raise_from_uint128_value_too_large(
+        value: UInt128,
+    ) raises BaseError -> None:
         raise OverflowError(
             message=String("Value must fit in 96 bits, but got {}").format(
                 value
@@ -658,7 +663,9 @@ struct Decimal128(
 
     @staticmethod
     @no_inline
-    def _raise_from_uint128_scale_too_large(scale: UInt32) raises -> None:
+    def _raise_from_uint128_scale_too_large(
+        scale: UInt32,
+    ) raises BaseError -> None:
         raise ValueError(
             message=String("Scale must be between 0 and 28, but got {}").format(
                 scale
@@ -670,7 +677,7 @@ struct Decimal128(
     @no_inline
     def _raise_from_string_invalid_char(
         code: UInt8, value: StringSpan
-    ) raises -> None:
+    ) raises BaseError -> None:
         # Non-ASCII bytes (>127) carry the raw byte hex + original input so
         # users can diagnose UTF-8 encoding issues. ASCII fall-through uses
         # `chr()`. Both branches allocate via `String.format(...)` -- kept
@@ -701,7 +708,7 @@ struct Decimal128(
     @always_inline
     def from_uint128(
         value: UInt128, scale: UInt32 = 0, sign: Bool = False
-    ) raises -> Self:
+    ) raises BaseError -> Self:
         """Initializes a Decimal128 from a UInt128 value.
 
         Args:
@@ -730,7 +737,7 @@ struct Decimal128(
         return result
 
     @staticmethod
-    def from_string(value: StringSpan) raises -> Self:
+    def from_string(value: StringSpan) raises BaseError -> Self:
         """Initializes a Decimal128 from a string representation.
 
         Args:
@@ -1059,7 +1066,7 @@ struct Decimal128(
     @staticmethod
     def from_integral_scalar[
         dtype: DType, //
-    ](value: Scalar[dtype]) raises -> Self where dtype.is_integral():
+    ](value: Scalar[dtype]) raises BaseError -> Self where dtype.is_integral():
         """Initializes a Decimal128 from an integral scalar, with scale 0.
         This includes all SIMD integral types, both signed (Int8, Int16, Int32,
         Int64, Int128, Int256 and the platform-sized `Int`) and unsigned
@@ -1136,7 +1143,7 @@ struct Decimal128(
             return Self.from_uint128(UInt128(magnitude), 0, is_negative)
 
     @staticmethod
-    def from_float(value: Float64) raises -> Self:
+    def from_float(value: Float64) raises BaseError -> Self:
         """Initializes a Decimal128 from a Float64.
 
         Deprecated: use `from_float_scalar()`, which accepts any floating-point
@@ -1158,7 +1165,9 @@ struct Decimal128(
     @staticmethod
     def from_float_scalar[
         dtype: DType, //
-    ](value: Scalar[dtype]) raises -> Self where dtype.is_floating_point():
+    ](
+        value: Scalar[dtype]
+    ) raises BaseError -> Self where dtype.is_floating_point():
         """Initializes a Decimal128 from a floating-point scalar.
         This includes all SIMD floating-point types, such as Float16,
         BFloat16, Float32, Float64, and the 8-bit formats. Narrower formats are
@@ -1496,7 +1505,7 @@ struct Decimal128(
             + ")"
         )
 
-    def to_int(self) raises -> Int:
+    def to_int(self) raises BaseError -> Int:
         """Returns the integral part of the Decimal128 as Int.
         If the Decimal128 is too large to fit in Int, an error is raised.
 
@@ -1508,7 +1517,7 @@ struct Decimal128(
         """
         return Int(self.to_int64())
 
-    def to_int64(self) raises -> Int64:
+    def to_int64(self) raises BaseError -> Int64:
         """Returns the integral part of the Decimal128 as Int64.
         If the Decimal128 is too large to fit in Int64, an error is raised.
 
@@ -1845,7 +1854,7 @@ struct Decimal128(
     # ===------------------------------------------------------------------=== #
 
     @always_inline
-    def __add__(self, other: Self) raises -> Self:
+    def __add__(self, other: Self) raises BaseError -> Self:
         """Adds two values.
 
         Args:
@@ -1860,7 +1869,7 @@ struct Decimal128(
         return decimal128_arithmetics.add(self, other)
 
     @always_inline
-    def __sub__(self, other: Self) raises -> Self:
+    def __sub__(self, other: Self) raises BaseError -> Self:
         """Subtracts two values.
 
         Args:
@@ -1875,7 +1884,7 @@ struct Decimal128(
         return decimal128_arithmetics.subtract(self, other)
 
     @always_inline
-    def __mul__(self, other: Self) raises -> Self:
+    def __mul__(self, other: Self) raises BaseError -> Self:
         """Multiplies two values.
 
         Args:
@@ -1890,7 +1899,7 @@ struct Decimal128(
         return decimal128_arithmetics.multiply(self, other)
 
     @always_inline
-    def __truediv__(self, other: Self) raises -> Self:
+    def __truediv__(self, other: Self) raises BaseError -> Self:
         """Divides two values using true division.
 
         Args:
@@ -1906,7 +1915,7 @@ struct Decimal128(
         return decimal128_arithmetics.divide(self, other)
 
     @always_inline
-    def __floordiv__(self, other: Self) raises -> Self:
+    def __floordiv__(self, other: Self) raises BaseError -> Self:
         """Performs truncate division with // operator.
 
         Args:
@@ -1922,7 +1931,7 @@ struct Decimal128(
         return decimal128_arithmetics.truncate_divide(self, other)
 
     @always_inline
-    def __mod__(self, other: Self) raises -> Self:
+    def __mod__(self, other: Self) raises BaseError -> Self:
         """Performs truncate modulo.
 
         Args:
@@ -1938,7 +1947,7 @@ struct Decimal128(
         return decimal128_arithmetics.modulo(self, other)
 
     @always_inline
-    def __divmod__(self, other: Self) raises -> Tuple[Self, Self]:
+    def __divmod__(self, other: Self) raises BaseError -> Tuple[Self, Self]:
         """Returns `(self // other, self % other)` in a single call.
 
         Equivalent to `(self // other, self % other)`, from a single exact
@@ -1959,7 +1968,7 @@ struct Decimal128(
         return decimal128_arithmetics.truncate_divmod(self, other)
 
     @always_inline
-    def __pow__(self, exponent: Self) raises -> Self:
+    def __pow__(self, exponent: Self) raises BaseError -> Self:
         """Raises to a power.
 
         Args:
@@ -1976,7 +1985,7 @@ struct Decimal128(
         return decimal128_exponential.power(self, exponent)
 
     @always_inline
-    def __pow__(self, exponent: Int) raises -> Self:
+    def __pow__(self, exponent: Int) raises BaseError -> Self:
         """Raises to a power.
 
         Args:
@@ -1999,7 +2008,7 @@ struct Decimal128(
     # ===------------------------------------------------------------------=== #
 
     @always_inline
-    def __radd__(self, other: Self) raises -> Self:
+    def __radd__(self, other: Self) raises BaseError -> Self:
         """Adds two values (reflected).
 
         Args:
@@ -2014,7 +2023,7 @@ struct Decimal128(
         return decimal128_arithmetics.add(other, self)
 
     @always_inline
-    def __rsub__(self, other: Self) raises -> Self:
+    def __rsub__(self, other: Self) raises BaseError -> Self:
         """Subtracts two values (reflected).
 
         Args:
@@ -2029,7 +2038,7 @@ struct Decimal128(
         return decimal128_arithmetics.subtract(other, self)
 
     @always_inline
-    def __rmul__(self, other: Self) raises -> Self:
+    def __rmul__(self, other: Self) raises BaseError -> Self:
         """Multiplies two values (reflected).
 
         Args:
@@ -2044,7 +2053,7 @@ struct Decimal128(
         return decimal128_arithmetics.multiply(other, self)
 
     @always_inline
-    def __rtruediv__(self, other: Self) raises -> Self:
+    def __rtruediv__(self, other: Self) raises BaseError -> Self:
         """Divides two values using true division (reflected).
 
         Args:
@@ -2060,7 +2069,7 @@ struct Decimal128(
         return decimal128_arithmetics.divide(other, self)
 
     @always_inline
-    def __rfloordiv__(self, other: Self) raises -> Self:
+    def __rfloordiv__(self, other: Self) raises BaseError -> Self:
         """Performs truncate division with // operator (reflected).
 
         Args:
@@ -2076,7 +2085,7 @@ struct Decimal128(
         return decimal128_arithmetics.truncate_divide(other, self)
 
     @always_inline
-    def __rmod__(self, other: Self) raises -> Self:
+    def __rmod__(self, other: Self) raises BaseError -> Self:
         """Performs truncate modulo (reflected).
 
         Args:
@@ -2099,7 +2108,7 @@ struct Decimal128(
     # ===------------------------------------------------------------------=== #
 
     @always_inline
-    def __iadd__(mut self, other: Self) raises:
+    def __iadd__(mut self, other: Self) raises BaseError:
         """Adds in place.
 
         Args:
@@ -2111,7 +2120,7 @@ struct Decimal128(
         self = decimal128_arithmetics.add(self, other)
 
     @always_inline
-    def __isub__(mut self, other: Self) raises:
+    def __isub__(mut self, other: Self) raises BaseError:
         """Subtracts in place.
 
         Args:
@@ -2123,7 +2132,7 @@ struct Decimal128(
         self = decimal128_arithmetics.subtract(self, other)
 
     @always_inline
-    def __imul__(mut self, other: Self) raises:
+    def __imul__(mut self, other: Self) raises BaseError:
         """Multiplies in place.
 
         Args:
@@ -2135,7 +2144,7 @@ struct Decimal128(
         self = decimal128_arithmetics.multiply(self, other)
 
     @always_inline
-    def __itruediv__(mut self, other: Self) raises:
+    def __itruediv__(mut self, other: Self) raises BaseError:
         """Divides in place using true division.
 
         Args:
@@ -2148,7 +2157,7 @@ struct Decimal128(
         self = decimal128_arithmetics.divide(self, other)
 
     @always_inline
-    def __ifloordiv__(mut self, other: Self) raises:
+    def __ifloordiv__(mut self, other: Self) raises BaseError:
         """Performs truncate division with // operator.
 
         Args:
@@ -2161,7 +2170,7 @@ struct Decimal128(
         self = decimal128_arithmetics.truncate_divide(self, other)
 
     @always_inline
-    def __imod__(mut self, other: Self) raises:
+    def __imod__(mut self, other: Self) raises BaseError:
         """Performs truncate modulo.
 
         Args:
@@ -2287,7 +2296,9 @@ struct Decimal128(
         return decimal128_comparison.min(self, other)
 
     @always_inline
-    def clamp(self, lower: Decimal128, upper: Decimal128) raises -> Self:
+    def clamp(
+        self, lower: Decimal128, upper: Decimal128
+    ) raises BaseError -> Self:
         """Clamps `self` into the closed interval `[lower, upper]`.
         See `clamp()` for more information.
 
@@ -2315,7 +2326,7 @@ struct Decimal128(
         If rounding causes overflow, returns the value itself.
 
         raises:
-            Error: Calling `round()` failed.
+            BaseError: Calling `round()` failed.
 
         Args:
             ndigits: The number of decimal places to round to.
@@ -2387,7 +2398,7 @@ struct Decimal128(
         self,
         ndigits: Int = 0,
         rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
-    ) raises -> Self:
+    ) raises BaseError -> Self:
         """Rounds this Decimal128 to the specified number of decimal places.
         Compared to `__round__`, this method:
         (1) Allows specifying the rounding mode.
@@ -2413,7 +2424,7 @@ struct Decimal128(
         self,
         exp: Decimal128,
         rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
-    ) raises -> Self:
+    ) raises BaseError -> Self:
         """Quantizes this Decimal128 to the specified exponent.
         See `quantize()` for more information.
 
@@ -2430,7 +2441,7 @@ struct Decimal128(
         return decimal128_rounding.quantize(self, exp, rounding_mode)
 
     @always_inline
-    def fma(self, other: Self, third: Self) raises -> Self:
+    def fma(self, other: Self, third: Self) raises BaseError -> Self:
         """Returns `self * other + third` with a single final rounding step.
 
         Fused multiply-add (FMA):
@@ -2470,7 +2481,7 @@ struct Decimal128(
         return decimal128_arithmetics.fma(self, other, third)
 
     @always_inline
-    def exp(self) raises -> Self:
+    def exp(self) raises BaseError -> Self:
         """Calculates the exponential of this Decimal128.
         See `exp()` for more information.
 
@@ -2483,7 +2494,7 @@ struct Decimal128(
         return decimal128_exponential.exp(self)
 
     @always_inline
-    def ln(self) raises -> Self:
+    def ln(self) raises BaseError -> Self:
         """Calculates the natural logarithm of this Decimal128.
         See `ln()` for more information.
 
@@ -2496,7 +2507,7 @@ struct Decimal128(
         return decimal128_exponential.ln(self)
 
     @always_inline
-    def log10(self) raises -> Self:
+    def log10(self) raises BaseError -> Self:
         """Computes the base-10 logarithm of this Decimal128.
 
         Returns:
@@ -2508,7 +2519,7 @@ struct Decimal128(
         return decimal128_exponential.log10(self)
 
     @always_inline
-    def log(self, base: Decimal128) raises -> Self:
+    def log(self, base: Decimal128) raises BaseError -> Self:
         """Computes the logarithm of this Decimal128 with an arbitrary base.
 
         Args:
@@ -2523,7 +2534,7 @@ struct Decimal128(
         return decimal128_exponential.log(self, base)
 
     @always_inline
-    def power(self, exponent: Int) raises -> Self:
+    def power(self, exponent: Int) raises BaseError -> Self:
         """Raises this Decimal128 to the power of an integer.
 
         Args:
@@ -2539,7 +2550,7 @@ struct Decimal128(
         return decimal128_exponential.power(self, Self(exponent))
 
     @always_inline
-    def power(self, exponent: Decimal128) raises -> Self:
+    def power(self, exponent: Decimal128) raises BaseError -> Self:
         """Raises this Decimal128 to the power of another Decimal128.
 
         Args:
@@ -2555,7 +2566,7 @@ struct Decimal128(
         return decimal128_exponential.power(self, exponent)
 
     @always_inline
-    def root(self, n: Int) raises -> Self:
+    def root(self, n: Int) raises BaseError -> Self:
         """Calculates the n-th root of this Decimal128.
 
         See `root()` for more information.
@@ -2571,7 +2582,7 @@ struct Decimal128(
         """
         return decimal128_exponential.root(self, n)
 
-    def to_ieee754(self) raises -> UInt128:
+    def to_ieee754(self) raises BaseError -> UInt128:
         """Returns this value in the IEEE 754 decimal128 interchange format.
 
         Returns:
@@ -2580,7 +2591,7 @@ struct Decimal128(
             order.
 
         Raises:
-            Error: Propagated from the encoding, which cannot fail for any
+            BaseError: Propagated from the encoding, which cannot fail for any
                 value this type holds: 29 digits and a scale of at most 28
                 sit well inside the 34 digits and the exponent range of the
                 format.
@@ -2595,7 +2606,7 @@ struct Decimal128(
         )
 
     @staticmethod
-    def from_ieee754(bits: UInt128) raises -> Self:
+    def from_ieee754(bits: UInt128) raises BaseError -> Self:
         """Returns an IEEE 754 decimal128 as a `Decimal128`.
 
         Args:
@@ -2634,7 +2645,7 @@ struct Decimal128(
         return Wide(UInt256(coefficient), exponent, parts[0]).to_decimal()
 
     @always_inline
-    def sin(self) raises -> Self:
+    def sin(self) raises BaseError -> Self:
         """Calculates the sine of this angle in radians.
         See `sin()` for more information.
 
@@ -2642,12 +2653,12 @@ struct Decimal128(
             The sine of this value.
 
         Raises:
-            Error: Propagated from the arithmetic.
+            BaseError: Propagated from the arithmetic.
         """
         return decimal128_trigonometric.sin(self)
 
     @always_inline
-    def cos(self) raises -> Self:
+    def cos(self) raises BaseError -> Self:
         """Calculates the cosine of this angle in radians.
         See `cos()` for more information.
 
@@ -2655,12 +2666,12 @@ struct Decimal128(
             The cosine of this value.
 
         Raises:
-            Error: Propagated from the arithmetic.
+            BaseError: Propagated from the arithmetic.
         """
         return decimal128_trigonometric.cos(self)
 
     @always_inline
-    def tan(self) raises -> Self:
+    def tan(self) raises BaseError -> Self:
         """Calculates the tangent of this angle in radians.
         See `tan()` for more information.
 
@@ -2669,12 +2680,12 @@ struct Decimal128(
 
         Raises:
             OverflowError: If the angle is too close to a pole.
-            Error: Propagated from the arithmetic.
+            BaseError: Propagated from the arithmetic.
         """
         return decimal128_trigonometric.tan(self)
 
     @always_inline
-    def cot(self) raises -> Self:
+    def cot(self) raises BaseError -> Self:
         """Calculates the cotangent of this angle in radians.
         See `cot()` for more information.
 
@@ -2684,12 +2695,12 @@ struct Decimal128(
         Raises:
             ZeroDivisionError: If the angle is a whole number of half turns.
             OverflowError: If the angle is too close to one.
-            Error: Propagated from the arithmetic.
+            BaseError: Propagated from the arithmetic.
         """
         return decimal128_trigonometric.cot(self)
 
     @always_inline
-    def sec(self) raises -> Self:
+    def sec(self) raises BaseError -> Self:
         """Calculates the secant of this angle in radians.
         See `sec()` for more information.
 
@@ -2698,12 +2709,12 @@ struct Decimal128(
 
         Raises:
             OverflowError: If the angle is too close to a quarter turn.
-            Error: Propagated from the arithmetic.
+            BaseError: Propagated from the arithmetic.
         """
         return decimal128_trigonometric.sec(self)
 
     @always_inline
-    def csc(self) raises -> Self:
+    def csc(self) raises BaseError -> Self:
         """Calculates the cosecant of this angle in radians.
         See `csc()` for more information.
 
@@ -2713,12 +2724,12 @@ struct Decimal128(
         Raises:
             ZeroDivisionError: If the angle is zero.
             OverflowError: If the angle is too close to a half turn.
-            Error: Propagated from the arithmetic.
+            BaseError: Propagated from the arithmetic.
         """
         return decimal128_trigonometric.csc(self)
 
     @always_inline
-    def sqrt(self) raises -> Self:
+    def sqrt(self) raises BaseError -> Self:
         """Calculates the square root of this Decimal128.
 
         See `sqrt()` for more information.
@@ -2732,7 +2743,7 @@ struct Decimal128(
         return decimal128_exponential.sqrt(self)
 
     @always_inline
-    def cbrt(self) raises -> Self:
+    def cbrt(self) raises BaseError -> Self:
         """Calculates the cube root of this Decimal128.
 
         See `cbrt()` for more information.
@@ -2751,7 +2762,7 @@ struct Decimal128(
     # ===------------------------------------------------------------------=== #
 
     @always_inline
-    def trunc(self) raises -> Self:
+    def trunc(self) raises BaseError -> Self:
         """Returns the integer part of this Decimal128, discarding any
         fractional digits (rounding toward zero). The result has scale 0.
 
@@ -2759,7 +2770,7 @@ struct Decimal128(
             A new `Decimal128` with the fractional part removed.
 
         Raises:
-            Error: Should not occur in practice — truncation toward zero can
+            BaseError: Should not occur in practice — truncation toward zero can
                 only shrink the magnitude. Propagated for signature parity
                 with `round()`.
 
@@ -2778,7 +2789,7 @@ struct Decimal128(
         )
 
     @always_inline
-    def floor(self) raises -> Self:
+    def floor(self) raises BaseError -> Self:
         """Returns the largest integer less than or equal to this Decimal128
         (rounding toward negative infinity). The result has scale 0.
 
@@ -2786,7 +2797,7 @@ struct Decimal128(
             A new `Decimal128` rounded toward negative infinity.
 
         Raises:
-            Error: If rounding causes overflow (only possible at the negative
+            BaseError: If rounding causes overflow (only possible at the negative
                 extreme of the representable range).
 
         Example:
@@ -2804,7 +2815,7 @@ struct Decimal128(
         )
 
     @always_inline
-    def ceil(self) raises -> Self:
+    def ceil(self) raises BaseError -> Self:
         """Returns the smallest integer greater than or equal to this
         Decimal128 (rounding toward positive infinity). The result has
         scale 0.
@@ -2813,7 +2824,7 @@ struct Decimal128(
             A new `Decimal128` rounded toward positive infinity.
 
         Raises:
-            Error: If rounding causes overflow (only possible at the positive
+            BaseError: If rounding causes overflow (only possible at the positive
                 extreme of the representable range).
 
         Example:
@@ -2831,7 +2842,7 @@ struct Decimal128(
         )
 
     @always_inline
-    def fract(self) raises -> Self:
+    def fract(self) raises BaseError -> Self:
         """Returns the fractional part of this Decimal128, defined as
         `self - self.trunc()`. Nonzero results have the same sign as
         `self` and preserve the original scale. Exact-zero results are
@@ -2843,7 +2854,7 @@ struct Decimal128(
             A new `Decimal128` containing the fractional part.
 
         Raises:
-            Error: Propagated from the underlying subtraction. Should not
+            BaseError: Propagated from the underlying subtraction. Should not
                 occur in practice since the magnitude is bounded by `self`.
 
         Example:
@@ -3169,7 +3180,9 @@ struct Decimal128(
         #     | UInt128(self.low)
         # )
 
-    def extend_precision(self, var precision_diff: Int) raises -> Self:
+    def extend_precision(
+        self, var precision_diff: Int
+    ) raises BaseError -> Self:
         """Returns a number with additional decimal places (trailing zeros).
         This multiplies the coefficient by 10^precision_diff and increases
         the scale accordingly, preserving the numeric value.

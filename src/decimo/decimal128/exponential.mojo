@@ -43,7 +43,12 @@ from decimo.decimal128.wide import (
     wide_ln10,
     wide_ln2,
 )
-from decimo.errors import OverflowError, ValueError, ZeroDivisionError
+from decimo.errors import (
+    BaseError,
+    OverflowError,
+    ValueError,
+    ZeroDivisionError,
+)
 
 # ===----------------------------------------------------------------------=== #
 # Power and root functions
@@ -172,7 +177,9 @@ def _quotient_slack(numerator: UInt256, denominator: UInt256) -> UInt256:
     return (numerator + denominator) * UInt256(10) + UInt256(2)
 
 
-def power(base: Decimal128, exponent: Decimal128) raises -> Decimal128:
+def power(
+    base: Decimal128, exponent: Decimal128
+) raises BaseError -> Decimal128:
     """Raises a Decimal128 base to an arbitrary Decimal128 exponent power.
 
     This function handles both integer and non-integer exponents using the
@@ -194,10 +201,7 @@ def power(base: Decimal128, exponent: Decimal128) raises -> Decimal128:
 
     # CASE: If the exponent is integer
     if exponent.is_integer():
-        try:
-            return power(base, Int(exponent))
-        except e:
-            raise e^
+        return power(base, Int(exponent))
 
     # CASE: A zero base. Its logarithm does not exist, but the power does:
     # zero for a positive exponent, a division by zero for a negative one.
@@ -253,7 +257,7 @@ def power(base: Decimal128, exponent: Decimal128) raises -> Decimal128:
 
 def _real_power_at[
     WIDTH: Int
-](base: Decimal128, exponent: Decimal128) raises -> Tuple[
+](base: Decimal128, exponent: Decimal128) raises BaseError -> Tuple[
     WideValue[WIDTH], UInt256
 ]:
     """Returns `base**exponent` at the given width, with how far it may be
@@ -273,7 +277,7 @@ def _real_power_at[
     Raises:
         ValueError: If the base is not positive.
         OverflowError: If the result is outside what `Decimal128` holds.
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
     """
     var logarithm = _ln_at[WIDTH](base)
     var argument = logarithm[0] * WideValue[WIDTH].from_decimal(exponent)
@@ -309,7 +313,7 @@ def _real_power_at[
     return (result^, slack)
 
 
-def _exp_ceiling_at[WIDTH: Int]() raises -> WideValue[WIDTH]:
+def _exp_ceiling_at[WIDTH: Int]() raises BaseError -> WideValue[WIDTH]:
     """Returns the largest argument `exp` can answer for.
 
     Parameters:
@@ -319,7 +323,7 @@ def _exp_ceiling_at[WIDTH: Int]() raises -> WideValue[WIDTH]:
         66.54, above which the result leaves `Decimal128`.
 
     Raises:
-        Error: Propagated from the construction.
+        BaseError: Propagated from the construction.
     """
     return WideValue[WIDTH](UInt256(6654), -2, False)
 
@@ -341,7 +345,7 @@ def abs_wide[WIDTH: Int](value: WideValue[WIDTH]) -> WideValue[WIDTH]:
     return result^
 
 
-def power(base: Decimal128, exponent: Int) raises -> Decimal128:
+def power(base: Decimal128, exponent: Int) raises BaseError -> Decimal128:
     """Raises a Decimal128 base to an integer power.
 
     Args:
@@ -394,7 +398,9 @@ def power(base: Decimal128, exponent: Int) raises -> Decimal128:
 
 def _integer_power_at[
     WIDTH: Int
-](base: Decimal128, exponent: Int) raises -> Tuple[WideValue[WIDTH], UInt256]:
+](base: Decimal128, exponent: Int) raises BaseError -> Tuple[
+    WideValue[WIDTH], UInt256
+]:
     """Returns `base**exponent` at the given width, with how far it may be
     off.
 
@@ -410,7 +416,7 @@ def _integer_power_at[
         computation is trusted within.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
     """
     var magnitude = exponent if exponent > 0 else -exponent
     var current = WideValue[WIDTH].from_decimal(base)
@@ -448,7 +454,7 @@ def _integer_power_at[
     return (reciprocal^, slack * UInt256(10) + UInt256(2))
 
 
-def root(x: Decimal128, n: Int) raises -> Decimal128:
+def root(x: Decimal128, n: Int) raises BaseError -> Decimal128:
     """Calculates the n-th root of a Decimal128 value.
 
     Args:
@@ -516,7 +522,7 @@ def root(x: Decimal128, n: Int) raises -> Decimal128:
 
 def _root_at[
     WIDTH: Int
-](x: Decimal128, n: Int) raises -> Tuple[WideValue[WIDTH], UInt256]:
+](x: Decimal128, n: Int) raises BaseError -> Tuple[WideValue[WIDTH], UInt256]:
     """Returns the n-th root of `x` at the given width, with how far it may
     be off.
 
@@ -533,7 +539,7 @@ def _root_at[
 
     Raises:
         ValueError: If `x` is not positive.
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
     """
     var logarithm = _ln_at[WIDTH](x)
     var argument = logarithm[0].divide_by_int(n)
@@ -554,7 +560,7 @@ def _root_at[
     return (result^, slack)
 
 
-def cbrt(x: Decimal128) raises -> Decimal128:
+def cbrt(x: Decimal128) raises BaseError -> Decimal128:
     """Computes the cube root of a Decimal128 value.
 
     Convenience wrapper for `root(x, 3)`. Unlike `sqrt()`, `cbrt()` is
@@ -581,7 +587,7 @@ def cbrt(x: Decimal128) raises -> Decimal128:
     return root(x, 3)
 
 
-def sqrt(x: Decimal128) raises -> Decimal128:
+def sqrt(x: Decimal128) raises BaseError -> Decimal128:
     """Computes the square root of a Decimal128 value.
 
     Args:
@@ -692,7 +698,7 @@ def sqrt(x: Decimal128) raises -> Decimal128:
     return Decimal128.from_uint128(UInt128(root), UInt32(target_scale), False)
 
 
-def exp(x: Decimal128) raises -> Decimal128:
+def exp(x: Decimal128) raises BaseError -> Decimal128:
     """Calculates e^x for a Decimal128 value.
 
     Args:
@@ -746,7 +752,7 @@ def exp(x: Decimal128) raises -> Decimal128:
 
 def _exp_at[
     WIDTH: Int
-](x: Decimal128) raises -> Tuple[WideValue[WIDTH], UInt256]:
+](x: Decimal128) raises BaseError -> Tuple[WideValue[WIDTH], UInt256]:
     """Returns `exp(x)` at the given width, with how far it may be off.
 
     Parameters:
@@ -760,7 +766,7 @@ def _exp_at[
         computation is trusted within.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
     """
     var magnitude = _exp_of_magnitude_at[WIDTH](
         WideValue[WIDTH].from_decimal(abs(x))
@@ -777,7 +783,7 @@ def _exp_at[
 
 def _exp_of_magnitude_at[
     WIDTH: Int
-](x: WideValue[WIDTH]) raises -> WideValue[WIDTH]:
+](x: WideValue[WIDTH]) raises BaseError -> WideValue[WIDTH]:
     """Returns `exp(x)` for a non-negative `x`, at the given width.
 
     Parameters:
@@ -790,7 +796,7 @@ def _exp_of_magnitude_at[
         Its exponential.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
     """
     var whole = x.to_int_truncated()
     var fraction = x - WideValue[WIDTH].from_int(whole)
@@ -816,7 +822,9 @@ def _exp_of_magnitude_at[
     return result^
 
 
-def _exp_series_at[WIDTH: Int](r: WideValue[WIDTH]) raises -> WideValue[WIDTH]:
+def _exp_series_at[
+    WIDTH: Int
+](r: WideValue[WIDTH]) raises BaseError -> WideValue[WIDTH]:
     """Returns `exp(r)` for a small `r`, at the given width.
 
     Parameters:
@@ -829,7 +837,7 @@ def _exp_series_at[WIDTH: Int](r: WideValue[WIDTH]) raises -> WideValue[WIDTH]:
         Its exponential.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
 
     Notes:
         The plain Taylor series. With `|r| < 0.01` the terms fall by more
@@ -870,7 +878,7 @@ def _exp_series_at[WIDTH: Int](r: WideValue[WIDTH]) raises -> WideValue[WIDTH]:
         return total^
 
 
-def exp_series(x: Decimal128) raises -> Decimal128:
+def exp_series(x: Decimal128) raises BaseError -> Decimal128:
     """Calculates e^x using Taylor series expansion.
     Do not use this function for values larger than 1, but `exp()` instead.
 
@@ -931,7 +939,7 @@ def exp_series(x: Decimal128) raises -> Decimal128:
 # ===----------------------------------------------------------------------=== #
 
 
-def ln(x: Decimal128) raises -> Decimal128:
+def ln(x: Decimal128) raises BaseError -> Decimal128:
     """Calculates the natural logarithm (ln) of a Decimal128 value.
 
     Args:
@@ -977,7 +985,7 @@ def ln(x: Decimal128) raises -> Decimal128:
 
 def _ln_at[
     WIDTH: Int
-](x: Decimal128) raises -> Tuple[WideValue[WIDTH], UInt256]:
+](x: Decimal128) raises BaseError -> Tuple[WideValue[WIDTH], UInt256]:
     """Returns `ln(x)` at the given width, with how far it may be off.
 
     Parameters:
@@ -992,7 +1000,7 @@ def _ln_at[
 
     Raises:
         ValueError: If `x` is not positive.
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
 
     Notes:
         The three parts of the sum are each around one, while their total can
@@ -1061,7 +1069,9 @@ def _ln_at[
     return (result^, slack)
 
 
-def _ln_series_at[WIDTH: Int](m: WideValue[WIDTH]) raises -> WideValue[WIDTH]:
+def _ln_series_at[
+    WIDTH: Int
+](m: WideValue[WIDTH]) raises BaseError -> WideValue[WIDTH]:
     """Returns `ln(m)` for `m` in `[0.5, 2)`, at the given width.
 
     Parameters:
@@ -1074,7 +1084,7 @@ def _ln_series_at[WIDTH: Int](m: WideValue[WIDTH]) raises -> WideValue[WIDTH]:
         Its natural logarithm.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
 
     Notes:
         `ln(m) = 2 * atanh(z)` with `z = (m - 1) / (m + 1)`, so `|z| <= 1/3`
@@ -1118,7 +1128,7 @@ def _ln_series_at[WIDTH: Int](m: WideValue[WIDTH]) raises -> WideValue[WIDTH]:
 
 def _atanh_series_at[
     WIDTH: Int
-](z: WideValue[WIDTH]) raises -> WideValue[WIDTH]:
+](z: WideValue[WIDTH]) raises BaseError -> WideValue[WIDTH]:
     """Returns `atanh(z)` for `|z| <= 1/3`, in the floating form.
 
     Parameters:
@@ -1131,7 +1141,7 @@ def _atanh_series_at[
         Its inverse hyperbolic tangent.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
     """
     var z_squared = z * z
     var term = z.copy()
@@ -1147,7 +1157,7 @@ def _atanh_series_at[
     return total^
 
 
-def ln_series(z: Decimal128) raises -> Decimal128:
+def ln_series(z: Decimal128) raises BaseError -> Decimal128:
     """Calculates ln(1+z) using Taylor series expansion at 1.
     For best accuracy, |z| should be small (< 0.5).
 
@@ -1207,7 +1217,7 @@ def ln_series(z: Decimal128) raises -> Decimal128:
     return result
 
 
-def log(x: Decimal128, base: Decimal128) raises -> Decimal128:
+def log(x: Decimal128, base: Decimal128) raises BaseError -> Decimal128:
     """Calculates the logarithm of a Decimal128 with respect to an arbitrary base.
 
     Args:
@@ -1300,7 +1310,7 @@ def log(x: Decimal128, base: Decimal128) raises -> Decimal128:
     return wide_quotient.to_decimal()
 
 
-def log10(x: Decimal128) raises -> Decimal128:
+def log10(x: Decimal128) raises BaseError -> Decimal128:
     """Calculates the base-10 logarithm (log10) of a Decimal128 value.
 
     Args:

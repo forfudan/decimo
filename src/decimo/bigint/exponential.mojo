@@ -28,7 +28,7 @@ from std import math
 import decimo.bigint.arithmetics as bigint_arithmetics
 from decimo.bigint.bigint import BigInt, Magnitude
 import decimo.biguint.exponential as biguint_exponential
-from decimo.errors import ValueError
+from decimo.errors import BaseError, ValueError
 from decimo.utility import isqrt_uint128, isqrt_uint64
 
 
@@ -233,7 +233,7 @@ def _right_shift_magnitude_bits(a: Magnitude, shift: Int) -> Magnitude:
 # ===----------------------------------------------------------------------=== #
 
 
-def sqrt(x: BigInt) raises -> BigInt:
+def sqrt(x: BigInt) raises BaseError -> BigInt:
     """Calculates the integer square root of a BigInt.
 
     Args:
@@ -288,7 +288,7 @@ def sqrt(x: BigInt) raises -> BigInt:
     return _sqrt_precision_doubling_fast(x)
 
 
-def _sqrt_precision_doubling_fast(x: BigInt) raises -> BigInt:
+def _sqrt_precision_doubling_fast(x: BigInt) raises BaseError -> BigInt:
     """Precision-doubling integer sqrt with a UInt64 fast path.
 
     Args:
@@ -460,7 +460,7 @@ four bits of width on operands tens of thousands of bits wide.
 """
 
 
-def sqrt_rem(x: BigInt) raises -> Tuple[BigInt, BigInt]:
+def sqrt_rem(x: BigInt) raises BaseError -> Tuple[BigInt, BigInt]:
     """Returns the integer square root of `x` and what it leaves behind.
 
     Args:
@@ -472,7 +472,7 @@ def sqrt_rem(x: BigInt) raises -> Tuple[BigInt, BigInt]:
 
     Raises:
         ValueError: If `x` is negative.
-        Error: Propagated from the square root.
+        BaseError: Propagated from the square root.
 
     Notes:
 
@@ -500,7 +500,7 @@ def sqrt_rem(x: BigInt) raises -> Tuple[BigInt, BigInt]:
     return (root^, remainder^)
 
 
-def root(x: BigInt, n: Int) raises -> BigInt:
+def root(x: BigInt, n: Int) raises BaseError -> BigInt:
     """Returns the integer `n`-th root of `x`, truncated toward zero.
 
     Args:
@@ -514,7 +514,7 @@ def root(x: BigInt, n: Int) raises -> BigInt:
     Raises:
         ValueError: If `n` is not positive, or if `x` is negative and `n` is
             even, where no real root exists.
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
 
     Notes:
 
@@ -539,7 +539,7 @@ def root(x: BigInt, n: Int) raises -> BigInt:
     return BigInt.from_biguint(magnitude, sign=x.sign)
 
 
-def isqrt(x: BigInt) raises -> BigInt:
+def isqrt(x: BigInt) raises BaseError -> BigInt:
     """Calculates the integer square root of a BigInt.
     Equivalent to `sqrt()`.
 
@@ -557,7 +557,7 @@ def isqrt(x: BigInt) raises -> BigInt:
 
 def reciprocal_sqrt_fixed_point(
     x: UInt64, fractional_bits: Int
-) raises -> BigInt:
+) raises BaseError -> BigInt:
     """Returns `2^fractional_bits / sqrt(x)` as a binary fixed-point integer.
 
     The result `r` satisfies `r ~= 2^fractional_bits / sqrt(x)` to within a few
@@ -747,7 +747,7 @@ def _sqrtrem_two_words(
 
 def _sqrtrem_small(
     n: ImmSpan[UInt64, _], mut remainder: Magnitude
-) raises -> Magnitude:
+) raises BaseError -> Magnitude:
     """The recursion's base case: precision-doubling, then one squaring.
 
     Below the crossover the older algorithm is simply better -- it spends its
@@ -764,7 +764,7 @@ def _sqrtrem_small(
         The integer square root.
 
     Raises:
-        Error: Propagated from the precision-doubling path.
+        BaseError: Propagated from the precision-doubling path.
     """
     var value = bigint_arithmetics._normalized_copy(n)
     var root = _sqrt_precision_doubling_fast(
@@ -779,7 +779,7 @@ def _sqrtrem_small(
 
 def _sqrtrem(
     n: ImmSpan[UInt64, _], mut remainder: Magnitude
-) raises -> Magnitude:
+) raises BaseError -> Magnitude:
     """Karatsuba square root: returns `s`, and sets `remainder` to `n - s*s`.
 
     Zimmermann's recursion (INRIA RR-3805). Writing `n` as
@@ -813,7 +813,7 @@ def _sqrtrem(
         The integer square root.
 
     Raises:
-        Error: Propagated from the inner division, which cannot divide by
+        BaseError: Propagated from the inner division, which cannot divide by
             zero because the top word is normalized and so `s'` is non-zero.
     """
     var m = len(n)
@@ -877,7 +877,7 @@ def _sqrtrem(
     return s^
 
 
-def _sqrt_karatsuba(x: BigInt) raises -> BigInt:
+def _sqrt_karatsuba(x: BigInt) raises BaseError -> BigInt:
     """Integer square root through `_sqrtrem()`, with the normalization.
 
     `_sqrtrem()` wants an even word count and a top word of at least `2^62`.
@@ -896,7 +896,7 @@ def _sqrt_karatsuba(x: BigInt) raises -> BigInt:
         The integer square root.
 
     Raises:
-        Error: Propagated from the division inside the recursion.
+        BaseError: Propagated from the division inside the recursion.
     """
     var leading = bigint_arithmetics._count_leading_zeros(
         x.words[len(x.words) - 1]
@@ -926,7 +926,7 @@ about five non-squares in six for the cost of one shift and one mask.
 """
 
 
-def is_perfect_square(x: BigInt) raises -> Bool:
+def is_perfect_square(x: BigInt) raises BaseError -> Bool:
     """Returns whether `x` is the square of an integer.
 
     Args:
@@ -937,7 +937,7 @@ def is_perfect_square(x: BigInt) raises -> Bool:
         negative value is not, since no integer squares to it.
 
     Raises:
-        Error: Propagated from the square root.
+        BaseError: Propagated from the square root.
 
     Notes:
 
@@ -987,7 +987,7 @@ def _is_small_prime(n: Int) -> Bool:
     return True
 
 
-def perfect_power(x: BigInt) raises -> Tuple[BigInt, Int]:
+def perfect_power(x: BigInt) raises BaseError -> Tuple[BigInt, Int]:
     """Writes `x` as `base ** exponent` with the exponent as large as it goes.
 
     Args:
@@ -999,7 +999,7 @@ def perfect_power(x: BigInt) raises -> Tuple[BigInt, Int]:
         comes back as `(x, 1)`, since every value is itself to the first.
 
     Raises:
-        Error: Propagated from the roots.
+        BaseError: Propagated from the roots.
 
     Notes:
 
@@ -1055,7 +1055,7 @@ def perfect_power(x: BigInt) raises -> Tuple[BigInt, Int]:
     return (remaining^, exponent)
 
 
-def is_perfect_power(x: BigInt) raises -> Bool:
+def is_perfect_power(x: BigInt) raises BaseError -> Bool:
     """Returns whether `x` is `base ** exponent` for some exponent above one.
 
     Args:
@@ -1066,7 +1066,7 @@ def is_perfect_power(x: BigInt) raises -> Bool:
         Zero, one and minus one are, every exponent over.
 
     Raises:
-        Error: Propagated from the roots.
+        BaseError: Propagated from the roots.
 
     Notes:
 

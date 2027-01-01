@@ -71,7 +71,7 @@ from decimo.bigint.bigint import (
     _from_decimal_digits_dc,
     _from_decimal_digits_simple,
 )
-from decimo.errors import ValueError
+from decimo.errors import BaseError, ValueError
 from decimo.str import shortened
 
 comptime _DIGIT_CHARS = "0123456789abcdefghijklmnopqrstuvwxyz"
@@ -83,7 +83,7 @@ comptime _DIGIT_CHARS = "0123456789abcdefghijklmnopqrstuvwxyz"
 # ===----------------------------------------------------------------------=== #
 
 
-def check_base(base: Int, function: String, allow_zero: Bool) raises:
+def check_base(base: Int, function: String, allow_zero: Bool) raises BaseError:
     """Raises unless `base` is 2 to 36, or 0 when that is allowed.
 
     Reading allows 0, since a prefix can name the base. Writing does not.
@@ -199,7 +199,7 @@ def _is_space(byte: UInt8) -> Bool:
 # ===----------------------------------------------------------------------=== #
 
 
-def parse(text: StringSpan, base: Int) raises -> BigInt:
+def parse(text: StringSpan, base: Int) raises BaseError -> BigInt:
     """Reads an integer in `base` with the syntax of Python's `int()`.
 
     It works in two passes. The first checks the syntax and collects the
@@ -382,7 +382,7 @@ def _from_power_of_two_digits(
 
 def _from_digits(
     digits: List[UInt8], start: Int, end: Int, base: Int
-) raises -> BigInt:
+) raises BaseError -> BigInt:
     """Converts digits in a base that is neither 10 nor a power of two.
 
     It chooses between multiply-and-add, which is quadratic but fastest when
@@ -403,7 +403,7 @@ def _from_digits(
         The unsigned value.
 
     Raises:
-        Error: If an arithmetic error occurs during the internal products.
+        BaseError: If an arithmetic error occurs during the internal products.
     """
     var scale = log2(10.0) / log2(Float64(base))
     var entry = Int(Float64(_DC_FROM_STR_ENTRY_THRESHOLD) * scale)
@@ -434,7 +434,7 @@ def _from_digits_recursive(
     base_case: Int,
     power_table: List[BigInt],
     max_level: Int,
-) raises -> BigInt:
+) raises BaseError -> BigInt:
     """Converts `digits[start:end]`, splitting on a power of the base.
 
     The low part takes exactly `2^level` digits, for the largest level whose
@@ -457,7 +457,7 @@ def _from_digits_recursive(
         The unsigned value.
 
     Raises:
-        Error: If an arithmetic error occurs during the internal products.
+        BaseError: If an arithmetic error occurs during the internal products.
     """
     var count = end - start
     if count <= base_case:
@@ -558,7 +558,7 @@ def _from_digits_simple(
 # ===----------------------------------------------------------------------=== #
 
 
-def format(value: BigInt, base: Int) raises -> String:
+def format(value: BigInt, base: Int) raises BaseError -> String:
     """Writes the magnitude of `value` in `base`, lower case, no prefix.
 
     The caller adds the sign. The number is first split into chunks, which
@@ -575,7 +575,7 @@ def format(value: BigInt, base: Int) raises -> String:
         The digits.
 
     Raises:
-        Error: If an arithmetic error occurs during the internal divisions.
+        BaseError: If an arithmetic error occurs during the internal divisions.
     """
     var eff = len(value.words)
     while eff > 1 and value.words[eff - 1] == 0:
@@ -741,7 +741,7 @@ def _to_chunks_simple(
 
 def _to_chunks_dc(
     words: Magnitude, eff: Int, chunk_base: UInt64
-) raises -> List[UInt64]:
+) raises BaseError -> List[UInt64]:
     """Converts a magnitude to base `chunk_base`, divide and conquer.
 
     The same recursion as `_magnitude_to_chunks_dc()` in `bigint.mojo`: the
@@ -763,7 +763,7 @@ def _to_chunks_dc(
         The chunks, little-endian, with no zero chunk at the top.
 
     Raises:
-        Error: If an arithmetic error occurs during the internal divisions.
+        BaseError: If an arithmetic error occurs during the internal divisions.
     """
     var total_bits = (eff - 1) * 64 + Int(bit_width(words[eff - 1]))
     var chunk_bits = Int(bit_width(chunk_base)) - 1
@@ -803,7 +803,7 @@ def _to_chunks_recursive(
     max_level: Int,
     mut out: List[UInt64],
     offset: Int,
-) raises:
+) raises BaseError:
     """Writes the chunks of `n` into `out` from `offset` on.
 
     `out` is zero-filled and long enough, so a short value leaves the top of
@@ -824,7 +824,7 @@ def _to_chunks_recursive(
         offset: Where this part's chunks begin.
 
     Raises:
-        Error: If an arithmetic error occurs during the internal divisions.
+        BaseError: If an arithmetic error occurs during the internal divisions.
     """
     var eff = len(n.words)
     while eff > 1 and n.words[eff - 1] == 0:

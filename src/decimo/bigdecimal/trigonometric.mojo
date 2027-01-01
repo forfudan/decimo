@@ -41,7 +41,7 @@ import decimo.bigdecimal.exponential as bigdecimal_exponential
 from decimo.bigfloat.bigfloat import BigFloat
 import decimo.bigfloat.trigonometric as bigfloat_trigonometric
 from decimo.biguint.biguint import BigUInt
-from decimo.errors import RuntimeError, ValueError, ZeroDivisionError
+from decimo.errors import BaseError, RuntimeError, ValueError, ZeroDivisionError
 from decimo.rounding_mode import RoundingMode
 
 
@@ -142,7 +142,7 @@ def _widened(needed: Int, budget: Int, x: BigDecimal) -> Int:
 
 def checked_reduction_digits(
     x: BigDecimal, precision: Int, function: String
-) raises -> Int:
+) raises BaseError -> Int:
     """The reduction's budget, refusing one that could never be computed.
 
     Args:
@@ -207,7 +207,7 @@ roundings around it. Four units is well past that.
 
 def sin_rounded(
     x: BigDecimal, precision: Int, rounding_mode: RoundingMode
-) raises -> BigDecimal:
+) raises BaseError -> BigDecimal:
     """Returns `sin(x)` rounded to `precision` digits, decided not assumed.
 
     Args:
@@ -219,7 +219,7 @@ def sin_rounded(
         The correctly rounded value.
 
     Raises:
-        Error: Propagated from `sin()`.
+        BaseError: Propagated from `sin()`.
 
     Notes:
 
@@ -240,7 +240,7 @@ def sin_rounded(
 
 def cos_rounded(
     x: BigDecimal, precision: Int, rounding_mode: RoundingMode
-) raises -> BigDecimal:
+) raises BaseError -> BigDecimal:
     """Returns `cos(x)` rounded to `precision` digits, decided not assumed.
 
     Args:
@@ -252,7 +252,7 @@ def cos_rounded(
         The correctly rounded value.
 
     Raises:
-        Error: Propagated from `cos()`.
+        BaseError: Propagated from `cos()`.
 
     Notes:
 
@@ -272,7 +272,7 @@ def cos_rounded(
 
 def tan_rounded(
     x: BigDecimal, precision: Int, rounding_mode: RoundingMode
-) raises -> BigDecimal:
+) raises BaseError -> BigDecimal:
     """Returns `tan(x)` rounded to `precision` digits, decided not assumed.
 
     Args:
@@ -284,7 +284,7 @@ def tan_rounded(
         The correctly rounded value.
 
     Raises:
-        Error: Propagated from `tan()`.
+        BaseError: Propagated from `tan()`.
 
     Notes:
 
@@ -302,7 +302,7 @@ def tan_rounded(
     )
 
 
-def sin(x: BigDecimal, precision: Int) raises -> BigDecimal:
+def sin(x: BigDecimal, precision: Int) raises BaseError -> BigDecimal:
     """Calculates sine (sin) of the number.
 
     Args:
@@ -313,7 +313,7 @@ def sin(x: BigDecimal, precision: Int) raises -> BigDecimal:
         The sine of x with the specified precision.
 
     Raises:
-        Error: Propagated from underlying arithmetic operations, or if the
+        BaseError: Propagated from underlying arithmetic operations, or if the
             reduction does not settle within four attempts.
 
     Notes:
@@ -340,7 +340,7 @@ def sin(x: BigDecimal, precision: Int) raises -> BigDecimal:
 
 def _sin_at(
     x: BigDecimal, precision: Int, working_precision: Int
-) raises -> Tuple[BigDecimal, Int]:
+) raises BaseError -> Tuple[BigDecimal, Int]:
     """Calculates sine at a given working precision, and says what it needed.
 
     Args:
@@ -354,7 +354,7 @@ def _sin_at(
         caller must try again with the wider one.
 
     Raises:
-        Error: Propagated from underlying arithmetic operations.
+        BaseError: Propagated from underlying arithmetic operations.
     """
     if x.is_zero():
         return (BigDecimal(BigUInt.zero()), 0)
@@ -464,7 +464,7 @@ def _sin_at(
 
 def sin_taylor_series(
     x: BigDecimal, minimum_precision: Int
-) raises -> BigDecimal:
+) raises BaseError -> BigDecimal:
     """Calculates sine of a number with Taylor series.
 
     Args:
@@ -476,7 +476,7 @@ def sin_taylor_series(
         some extra digits to ensure accuracy.
 
     Raises:
-        Error: Propagated from underlying arithmetic operations.
+        BaseError: Propagated from underlying arithmetic operations.
 
     Notes:
 
@@ -526,7 +526,7 @@ def sin_taylor_series(
     return result^
 
 
-def cos(x: BigDecimal, precision: Int) raises -> BigDecimal:
+def cos(x: BigDecimal, precision: Int) raises BaseError -> BigDecimal:
     """Calculates cosine (cos) of the number.
 
     Args:
@@ -537,7 +537,7 @@ def cos(x: BigDecimal, precision: Int) raises -> BigDecimal:
         The cosine of x with the specified precision.
 
     Raises:
-        Error: Propagated from underlying arithmetic operations.
+        BaseError: Propagated from underlying arithmetic operations.
 
     Notes:
     This function adopts range reduction for optimal convergence.
@@ -569,7 +569,7 @@ def cos(x: BigDecimal, precision: Int) raises -> BigDecimal:
 
 def cos_taylor_series(
     x: BigDecimal, minimum_precision: Int
-) raises -> BigDecimal:
+) raises BaseError -> BigDecimal:
     """Calculates cosine using Taylor series.
 
     Args:
@@ -581,7 +581,7 @@ def cos_taylor_series(
         some extra digits to ensure accuracy.
 
     Raises:
-        Error: Propagated from underlying arithmetic operations.
+        BaseError: Propagated from underlying arithmetic operations.
 
     Notes:
 
@@ -635,7 +635,7 @@ def cos_taylor_series(
     return result^
 
 
-def tan(x: BigDecimal, precision: Int) raises -> BigDecimal:
+def tan(x: BigDecimal, precision: Int) raises BaseError -> BigDecimal:
     """Calculates tangent (tan) of the number.
 
     Args:
@@ -646,7 +646,7 @@ def tan(x: BigDecimal, precision: Int) raises -> BigDecimal:
         The tangent of x with the specified precision.
 
     Raises:
-        Error: Propagated from underlying arithmetic operations (e.g.,
+        BaseError: Propagated from underlying arithmetic operations (e.g.,
             division by zero at singularities x = π/2 + nπ).
 
     Notes:
@@ -656,7 +656,7 @@ def tan(x: BigDecimal, precision: Int) raises -> BigDecimal:
     return tan_cot(x, precision, is_tan=True)
 
 
-def cot(x: BigDecimal, precision: Int) raises -> BigDecimal:
+def cot(x: BigDecimal, precision: Int) raises BaseError -> BigDecimal:
     """Calculates cotangent (cot) of the number.
 
     Args:
@@ -676,7 +676,9 @@ def cot(x: BigDecimal, precision: Int) raises -> BigDecimal:
     return tan_cot(x, precision, is_tan=False)
 
 
-def tan_cot(x: BigDecimal, precision: Int, is_tan: Bool) raises -> BigDecimal:
+def tan_cot(
+    x: BigDecimal, precision: Int, is_tan: Bool
+) raises BaseError -> BigDecimal:
     """Calculates tangent or cotangent, widening if the reduction asks.
 
     Args:
@@ -688,7 +690,7 @@ def tan_cot(x: BigDecimal, precision: Int, is_tan: Bool) raises -> BigDecimal:
         The tangent or cotangent of x.
 
     Raises:
-        Error: Propagated from the arithmetic, or if the reduction does not
+        BaseError: Propagated from the arithmetic, or if the reduction does not
             settle within four attempts.
     """
     var budget = checked_reduction_digits(x, precision, "tan_cot()")
@@ -705,7 +707,7 @@ def tan_cot(x: BigDecimal, precision: Int, is_tan: Bool) raises -> BigDecimal:
 
 def _tan_cot_at(
     x: BigDecimal, precision: Int, working_precision: Int, is_tan: Bool
-) raises -> Tuple[BigDecimal, Int]:
+) raises BaseError -> Tuple[BigDecimal, Int]:
     """Calculates tangent (tan) or cotangent (cot) of the number.
 
     Args:
@@ -802,7 +804,7 @@ def _tan_cot_at(
     return (result^, needed)
 
 
-def csc(x: BigDecimal, precision: Int) raises -> BigDecimal:
+def csc(x: BigDecimal, precision: Int) raises BaseError -> BigDecimal:
     """Calculates cosecant (csc) of the number.
 
     Args:
@@ -832,7 +834,7 @@ def csc(x: BigDecimal, precision: Int) raises -> BigDecimal:
     return BigDecimal(BigUInt.one()).true_divide(sin_x, precision=precision)
 
 
-def sec(x: BigDecimal, precision: Int) raises -> BigDecimal:
+def sec(x: BigDecimal, precision: Int) raises BaseError -> BigDecimal:
     """Calculates secant (sec) of the number.
 
     Args:
@@ -843,7 +845,7 @@ def sec(x: BigDecimal, precision: Int) raises -> BigDecimal:
         The secant of x with the specified precision.
 
     Raises:
-        Error: Propagated from underlying arithmetic operations (e.g.,
+        BaseError: Propagated from underlying arithmetic operations (e.g.,
             division by zero when cos(x) = 0 at x = π/2 + nπ).
 
     Notes:
@@ -877,7 +879,7 @@ rounding once, and the series itself is summed with its own buffer.
 
 def cot_rounded(
     x: BigDecimal, precision: Int, rounding_mode: RoundingMode
-) raises -> BigDecimal:
+) raises BaseError -> BigDecimal:
     """Returns `cot(x)` rounded to `precision` digits, decided not assumed.
 
     Args:
@@ -889,7 +891,7 @@ def cot_rounded(
         The correctly rounded value.
 
     Raises:
-        Error: Propagated from `cot()`.
+        BaseError: Propagated from `cot()`.
 
     Notes:
 
@@ -914,7 +916,7 @@ def cot_rounded(
 
 def csc_rounded(
     x: BigDecimal, precision: Int, rounding_mode: RoundingMode
-) raises -> BigDecimal:
+) raises BaseError -> BigDecimal:
     """Returns `csc(x)` rounded to `precision` digits, decided not assumed.
 
     Args:
@@ -926,7 +928,7 @@ def csc_rounded(
         The correctly rounded value.
 
     Raises:
-        Error: Propagated from `csc()`.
+        BaseError: Propagated from `csc()`.
 
     Notes:
 
@@ -947,7 +949,7 @@ def csc_rounded(
 
 def sec_rounded(
     x: BigDecimal, precision: Int, rounding_mode: RoundingMode
-) raises -> BigDecimal:
+) raises BaseError -> BigDecimal:
     """Returns `sec(x)` rounded to `precision` digits, decided not assumed.
 
     Args:
@@ -959,7 +961,7 @@ def sec_rounded(
         The correctly rounded value.
 
     Raises:
-        Error: Propagated from `sec()`.
+        BaseError: Propagated from `sec()`.
     """
     if x.is_zero():
         # `sec(0)` is exactly one, which the loop could not settle on.
@@ -1020,7 +1022,7 @@ The same line the inverse functions draw.
 """
 
 
-def _magnitude_bits(x: BigDecimal) raises -> Int:
+def _magnitude_bits(x: BigDecimal) raises BaseError -> Int:
     """Bits of the argument's own magnitude, which the reduction spends.
 
     Args:
@@ -1030,7 +1032,7 @@ def _magnitude_bits(x: BigDecimal) raises -> Int:
         What `|x|` is worth in bits when it is above one, and nought below.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
 
     Notes:
 
@@ -1045,7 +1047,7 @@ def _magnitude_bits(x: BigDecimal) raises -> Int:
 
 def _width_the_answer_asked_for(
     argument: BigFloat, answer: BigFloat, runs_off: Bool
-) raises -> Int:
+) raises BaseError -> Int:
     """Bits the function makes of the width the argument was held at.
 
     Args:
@@ -1058,7 +1060,7 @@ def _width_the_answer_asked_for(
         The bits to add, never negative.
 
     Raises:
-        Error: Propagated from the exponents.
+        BaseError: Propagated from the exponents.
 
     Notes:
 
@@ -1085,7 +1087,7 @@ def _width_the_answer_asked_for(
     return needed
 
 
-def _below_the_reduction(x: BigDecimal) raises -> Bool:
+def _below_the_reduction(x: BigDecimal) raises BaseError -> Bool:
     """True when the decimal series answers without reducing the argument.
 
     Args:
@@ -1095,7 +1097,7 @@ def _below_the_reduction(x: BigDecimal) raises -> Bool:
         True when `|x|` is at most about `pi/4`.
 
     Raises:
-        Error: Propagated from the comparison.
+        BaseError: Propagated from the comparison.
 
     Notes:
 
@@ -1131,9 +1133,9 @@ def _below_the_reduction(x: BigDecimal) raises -> Bool:
 
 
 def _circular_in_binary[
-    binary: def(BigFloat, Int, RoundingMode) thin raises -> BigFloat,
+    binary: def(BigFloat, Int, RoundingMode) thin raises BaseError -> BigFloat,
     runs_off: Bool,
-](x: BigDecimal, precision: Int) raises -> Optional[BigDecimal]:
+](x: BigDecimal, precision: Int) raises BaseError -> Optional[BigDecimal]:
     """`binary(x)` to `precision` digits, or nothing if it will not settle.
 
     Parameters:
@@ -1151,7 +1153,7 @@ def _circular_in_binary[
         a width that held. The caller then asks the decimal series.
 
     Raises:
-        Error: Propagated from the conversions or the binary function.
+        BaseError: Propagated from the conversions or the binary function.
 
     Notes:
 
@@ -1179,7 +1181,9 @@ def _circular_in_binary[
     return None
 
 
-def _sine_in_binary(x: BigDecimal, precision: Int) raises -> BigDecimal:
+def _sine_in_binary(
+    x: BigDecimal, precision: Int
+) raises BaseError -> BigDecimal:
     """`sin(x)` to `precision` digits, worked out in the binary layer.
 
     Args:
@@ -1191,7 +1195,7 @@ def _sine_in_binary(x: BigDecimal, precision: Int) raises -> BigDecimal:
         the decimal series promises too.
 
     Raises:
-        Error: Propagated from the conversions or the binary sine.
+        BaseError: Propagated from the conversions or the binary sine.
     """
     if (
         x.coefficient.is_zero()
@@ -1208,7 +1212,9 @@ def _sine_in_binary(x: BigDecimal, precision: Int) raises -> BigDecimal:
     return sin(x, precision)
 
 
-def _cosine_in_binary(x: BigDecimal, precision: Int) raises -> BigDecimal:
+def _cosine_in_binary(
+    x: BigDecimal, precision: Int
+) raises BaseError -> BigDecimal:
     """`cos(x)` to `precision` digits, worked out in the binary layer.
 
     Args:
@@ -1219,7 +1225,7 @@ def _cosine_in_binary(x: BigDecimal, precision: Int) raises -> BigDecimal:
         The cosine, within `TRIG_SLACK` units of the last place.
 
     Raises:
-        Error: Propagated from the conversions or the binary cosine.
+        BaseError: Propagated from the conversions or the binary cosine.
     """
     if (
         x.coefficient.is_zero()
@@ -1235,7 +1241,9 @@ def _cosine_in_binary(x: BigDecimal, precision: Int) raises -> BigDecimal:
     return cos(x, precision)
 
 
-def _tangent_in_binary(x: BigDecimal, precision: Int) raises -> BigDecimal:
+def _tangent_in_binary(
+    x: BigDecimal, precision: Int
+) raises BaseError -> BigDecimal:
     """`tan(x)` to `precision` digits, worked out in the binary layer.
 
     Args:
@@ -1246,7 +1254,7 @@ def _tangent_in_binary(x: BigDecimal, precision: Int) raises -> BigDecimal:
         The tangent, within `TRIG_SLACK` units of the last place.
 
     Raises:
-        Error: Propagated from the conversions or the binary tangent.
+        BaseError: Propagated from the conversions or the binary tangent.
     """
     if (
         x.coefficient.is_zero()
@@ -1313,7 +1321,9 @@ def _bits_for_digits(digits: Int, amplification: Int) -> Int:
     return (digits * 10 + 2) // 3 + 96 + amplification
 
 
-def _arctangent_in_binary(x: BigDecimal, precision: Int) raises -> BigDecimal:
+def _arctangent_in_binary(
+    x: BigDecimal, precision: Int
+) raises BaseError -> BigDecimal:
     """`arctan(x)` to `precision` digits, worked out in the binary layer.
 
     Args:
@@ -1325,7 +1335,7 @@ def _arctangent_in_binary(x: BigDecimal, precision: Int) raises -> BigDecimal:
         is what the decimal series promises too.
 
     Raises:
-        Error: Propagated from the conversions or the binary arctangent.
+        BaseError: Propagated from the conversions or the binary arctangent.
 
     Notes:
 
@@ -1351,7 +1361,7 @@ def _arctangent_in_binary(x: BigDecimal, precision: Int) raises -> BigDecimal:
     return answer.to_bigdecimal_rounded(precision, RoundingMode.ROUND_HALF_EVEN)
 
 
-def _inverse_amplification(x: BigDecimal) raises -> Int:
+def _inverse_amplification(x: BigDecimal) raises BaseError -> Int:
     """Bits the arcsine and the arccosine make of the argument's own error.
 
     Args:
@@ -1362,7 +1372,7 @@ def _inverse_amplification(x: BigDecimal) raises -> Int:
         ends.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
 
     Notes:
 
@@ -1386,7 +1396,9 @@ def _inverse_amplification(x: BigDecimal) raises -> Int:
     return (places * 10 + 2) // 3
 
 
-def _arcsine_in_binary(x: BigDecimal, precision: Int) raises -> BigDecimal:
+def _arcsine_in_binary(
+    x: BigDecimal, precision: Int
+) raises BaseError -> BigDecimal:
     """`arcsin(x)` to `precision` digits, worked out in the binary layer.
 
     Args:
@@ -1398,7 +1410,7 @@ def _arcsine_in_binary(x: BigDecimal, precision: Int) raises -> BigDecimal:
 
     Raises:
         ValueError: If the argument is outside `[-1, 1]`.
-        Error: Propagated from the conversions or the binary arcsine.
+        BaseError: Propagated from the conversions or the binary arcsine.
     """
     if (
         precision < _BINARY_INVERSE_FLOOR
@@ -1415,7 +1427,9 @@ def _arcsine_in_binary(x: BigDecimal, precision: Int) raises -> BigDecimal:
     return answer.to_bigdecimal_rounded(precision, RoundingMode.ROUND_HALF_EVEN)
 
 
-def _arccosine_in_binary(x: BigDecimal, precision: Int) raises -> BigDecimal:
+def _arccosine_in_binary(
+    x: BigDecimal, precision: Int
+) raises BaseError -> BigDecimal:
     """`arccos(x)` to `precision` digits, worked out in the binary layer.
 
     Args:
@@ -1427,7 +1441,7 @@ def _arccosine_in_binary(x: BigDecimal, precision: Int) raises -> BigDecimal:
 
     Raises:
         ValueError: If the argument is outside `[-1, 1]`.
-        Error: Propagated from the conversions or the binary arccosine.
+        BaseError: Propagated from the conversions or the binary arccosine.
     """
     if (
         precision < _BINARY_INVERSE_FLOOR
@@ -1445,7 +1459,7 @@ def _arccosine_in_binary(x: BigDecimal, precision: Int) raises -> BigDecimal:
 
 def arctan_rounded(
     x: BigDecimal, precision: Int, rounding_mode: RoundingMode
-) raises -> BigDecimal:
+) raises BaseError -> BigDecimal:
     """Returns `arctan(x)` rounded to `precision` digits, decided not assumed.
 
     Args:
@@ -1457,7 +1471,7 @@ def arctan_rounded(
         The correctly rounded value.
 
     Raises:
-        Error: Propagated from `arctan()`.
+        BaseError: Propagated from `arctan()`.
 
     Notes:
 
@@ -1481,7 +1495,7 @@ def arctan_rounded(
     )
 
 
-def arctan(x: BigDecimal, precision: Int) raises -> BigDecimal:
+def arctan(x: BigDecimal, precision: Int) raises BaseError -> BigDecimal:
     """Calculates arctangent (arctan) of the number.
 
     Notes:
@@ -1498,7 +1512,7 @@ def arctan(x: BigDecimal, precision: Int) raises -> BigDecimal:
         The arctangent of x in radians, in the range (-π/2, π/2).
 
     Raises:
-        Error: Propagated from underlying arithmetic operations.
+        BaseError: Propagated from underlying arithmetic operations.
     """
 
     comptime BUFFER_DIGITS = 9  # guard digits, not a word width
@@ -1582,7 +1596,7 @@ def arctan(x: BigDecimal, precision: Int) raises -> BigDecimal:
 
 def arctan_taylor_series(
     x: BigDecimal, minimum_precision: Int
-) raises -> BigDecimal:
+) raises BaseError -> BigDecimal:
     """Calculates arctangent (arctan) of a number with Taylor series.
 
     Args:
@@ -1594,7 +1608,7 @@ def arctan_taylor_series(
         some extra digits to ensure accuracy.
 
     Raises:
-        Error: Propagated from underlying arithmetic operations.
+        BaseError: Propagated from underlying arithmetic operations.
 
     Notes:
 
@@ -1656,7 +1670,7 @@ these is further off than the `arctan()` inside it.
 """
 
 
-def arcsin(x: BigDecimal, precision: Int) raises -> BigDecimal:
+def arcsin(x: BigDecimal, precision: Int) raises BaseError -> BigDecimal:
     """Calculates the arcsine (inverse sine) of the number.
 
     Args:
@@ -1668,7 +1682,7 @@ def arcsin(x: BigDecimal, precision: Int) raises -> BigDecimal:
 
     Raises:
         ValueError: If `|x| > 1`, where the result would not be real.
-        Error: Propagated from underlying arithmetic operations.
+        BaseError: Propagated from underlying arithmetic operations.
 
     Notes:
 
@@ -1728,7 +1742,7 @@ def arcsin(x: BigDecimal, precision: Int) raises -> BigDecimal:
     return result^
 
 
-def arccos(x: BigDecimal, precision: Int) raises -> BigDecimal:
+def arccos(x: BigDecimal, precision: Int) raises BaseError -> BigDecimal:
     """Calculates the arccosine (inverse cosine) of the number.
 
     Args:
@@ -1740,7 +1754,7 @@ def arccos(x: BigDecimal, precision: Int) raises -> BigDecimal:
 
     Raises:
         ValueError: If `|x| > 1`, where the result would not be real.
-        Error: Propagated from underlying arithmetic operations.
+        BaseError: Propagated from underlying arithmetic operations.
 
     Notes:
 
@@ -1795,7 +1809,9 @@ def arccos(x: BigDecimal, precision: Int) raises -> BigDecimal:
     return result^
 
 
-def arctan2(y: BigDecimal, x: BigDecimal, precision: Int) raises -> BigDecimal:
+def arctan2(
+    y: BigDecimal, x: BigDecimal, precision: Int
+) raises BaseError -> BigDecimal:
     """Calculates the angle of the point `(x, y)` from the positive x-axis.
 
     Args:
@@ -1810,7 +1826,7 @@ def arctan2(y: BigDecimal, x: BigDecimal, precision: Int) raises -> BigDecimal:
         the signs.
 
     Raises:
-        Error: Propagated from underlying arithmetic operations.
+        BaseError: Propagated from underlying arithmetic operations.
 
     Notes:
 
@@ -1876,7 +1892,7 @@ def arctan2(y: BigDecimal, x: BigDecimal, precision: Int) raises -> BigDecimal:
 
 def arcsin_rounded(
     x: BigDecimal, precision: Int, rounding_mode: RoundingMode
-) raises -> BigDecimal:
+) raises BaseError -> BigDecimal:
     """Returns `arcsin(x)` rounded to `precision` digits, decided not assumed.
 
     Args:
@@ -1888,7 +1904,7 @@ def arcsin_rounded(
         The correctly rounded value.
 
     Raises:
-        Error: Propagated from `arcsin()`.
+        BaseError: Propagated from `arcsin()`.
 
     Notes:
 
@@ -1907,7 +1923,7 @@ def arcsin_rounded(
 
 def arccos_rounded(
     x: BigDecimal, precision: Int, rounding_mode: RoundingMode
-) raises -> BigDecimal:
+) raises BaseError -> BigDecimal:
     """Returns `arccos(x)` rounded to `precision` digits, decided not assumed.
 
     Args:
@@ -1919,7 +1935,7 @@ def arccos_rounded(
         The correctly rounded value.
 
     Raises:
-        Error: Propagated from `arccos()`.
+        BaseError: Propagated from `arccos()`.
     """
     return _round_by_deciding[_arccosine_in_binary, INVERSE_TRIG_SLACK](
         x, precision, rounding_mode
@@ -1931,7 +1947,7 @@ def arctan2_rounded(
     x: BigDecimal,
     precision: Int,
     rounding_mode: RoundingMode,
-) raises -> BigDecimal:
+) raises BaseError -> BigDecimal:
     """Returns `arctan2(y, x)` rounded to `precision` digits, decided.
 
     Args:
@@ -1944,7 +1960,7 @@ def arctan2_rounded(
         The correctly rounded value.
 
     Raises:
-        Error: Propagated from `arctan2()`, and if the width passes
+        BaseError: Propagated from `arctan2()`, and if the width passes
             `_deciding_limit()` without settling.
 
     Notes:

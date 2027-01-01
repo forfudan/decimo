@@ -21,7 +21,7 @@ Implements rounding and quantization for BigDecimal objects.
 from decimo.bigdecimal.arithmetics import check_added_zeros, checked_scale
 from decimo.bigdecimal.bigdecimal import BigDecimal
 from decimo.biguint.biguint import BigUInt
-from decimo.errors import ValueError
+from decimo.errors import BaseError, ValueError
 from decimo.rounding_mode import RoundingMode
 from decimo.str import MAX_SCALE
 
@@ -34,7 +34,7 @@ def round(
     number: BigDecimal,
     ndigits: Int,
     rounding_mode: RoundingMode,
-) raises -> BigDecimal:
+) raises BaseError -> BigDecimal:
     """Rounds the number to the specified number of decimal places.
 
     Args:
@@ -65,7 +65,7 @@ def round(
     Raises:
         OverflowError: If `ndigits` is not a scale a number can have, or the
             result has far more digits than the number.
-        Error: If an arithmetic error occurs during computation.
+        BaseError: If an arithmetic error occurs during computation.
     """
 
     _ = checked_scale(ndigits, "round()")
@@ -131,7 +131,7 @@ def round_to_precision_inplace(
     rounding_mode: RoundingMode,
     remove_extra_digit_due_to_rounding: Bool,
     fill_zeros_to_precision: Bool,
-) raises:
+) raises BaseError:
     """Rounds the number to the specified precision in-place.
 
     Args:
@@ -152,7 +152,7 @@ def round_to_precision_inplace(
 
     Raises:
         ValueError: If `precision` is not positive.
-        Error: If an arithmetic error occurs during computation.
+        BaseError: If an arithmetic error occurs during computation.
 
     Notes:
 
@@ -224,7 +224,7 @@ def quantize(
     value: BigDecimal,
     exp: BigDecimal,
     rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
-) raises -> BigDecimal:
+) raises BaseError -> BigDecimal:
     """Rounds the value according to the scale (exponent) of the second operand.
 
     Unlike `round()`, the scale is determined by the scale of the second
@@ -292,7 +292,7 @@ def quantize(
 
     Raises:
         OverflowError: If the result has far more digits than the value.
-        Error: If an arithmetic error occurs during computation.
+        BaseError: If an arithmetic error occurs during computation.
     """
 
     # Determine the target scale from the exp parameter

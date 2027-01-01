@@ -59,7 +59,7 @@ from decimo.bigfloat.rounding import (
 from decimo.bigint.bigint import BigInt
 from decimo.bigint.bitwise import test_bit, trailing_zeros
 from decimo.bigint.number_theory import mod_pow
-from decimo.errors import ValueError, ZeroDivisionError
+from decimo.errors import BaseError, ValueError, ZeroDivisionError
 from decimo.rounding_mode import RoundingMode
 
 
@@ -68,7 +68,9 @@ from decimo.rounding_mode import RoundingMode
 # ===----------------------------------------------------------------------=== #
 
 
-def _largest_magnitude(precision: Int, negative: Bool) raises -> BigFloat:
+def _largest_magnitude(
+    precision: Int, negative: Bool
+) raises BaseError -> BigFloat:
     """The finite value of the largest magnitude at a precision.
 
     Args:
@@ -79,7 +81,7 @@ def _largest_magnitude(precision: Int, negative: Bool) raises -> BigFloat:
         `(2^precision - 1) * 2^Int.MAX`, signed.
 
     Raises:
-        Error: Propagated from the construction.
+        BaseError: Propagated from the construction.
     """
     return BigFloat(
         significand=(BigInt.one() << precision) - BigInt.one(),
@@ -89,7 +91,9 @@ def _largest_magnitude(precision: Int, negative: Bool) raises -> BigFloat:
     )
 
 
-def _smallest_magnitude(precision: Int, negative: Bool) raises -> BigFloat:
+def _smallest_magnitude(
+    precision: Int, negative: Bool
+) raises BaseError -> BigFloat:
     """The non-zero value of the smallest magnitude at a precision.
 
     Args:
@@ -100,7 +104,7 @@ def _smallest_magnitude(precision: Int, negative: Bool) raises -> BigFloat:
         `2^(Int.MIN + precision - 1)`, signed.
 
     Raises:
-        Error: Propagated from the construction.
+        BaseError: Propagated from the construction.
 
     Notes:
 
@@ -123,7 +127,9 @@ def _smallest_magnitude(precision: Int, negative: Bool) raises -> BigFloat:
 # ===----------------------------------------------------------------------=== #
 
 
-def _neighbour(x: BigFloat, precision: Int, upwards: Bool) raises -> BigFloat:
+def _neighbour(
+    x: BigFloat, precision: Int, upwards: Bool
+) raises BaseError -> BigFloat:
     """The representable value next to `x` at `precision` bits.
 
     Args:
@@ -136,7 +142,7 @@ def _neighbour(x: BigFloat, precision: Int, upwards: Bool) raises -> BigFloat:
 
     Raises:
         ValueError: If `precision` is not positive.
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
 
     Notes:
 
@@ -241,7 +247,7 @@ def _neighbour(x: BigFloat, precision: Int, upwards: Bool) raises -> BigFloat:
     )
 
 
-def next_plus(x: BigFloat, precision: Int) raises -> BigFloat:
+def next_plus(x: BigFloat, precision: Int) raises BaseError -> BigFloat:
     """The smallest representable value above `x`.
 
     Args:
@@ -254,7 +260,7 @@ def next_plus(x: BigFloat, precision: Int) raises -> BigFloat:
 
     Raises:
         ValueError: If `precision` is not positive.
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
 
     Notes:
 
@@ -264,7 +270,7 @@ def next_plus(x: BigFloat, precision: Int) raises -> BigFloat:
     return _neighbour(x, precision, upwards=True)
 
 
-def next_minus(x: BigFloat, precision: Int) raises -> BigFloat:
+def next_minus(x: BigFloat, precision: Int) raises BaseError -> BigFloat:
     """The largest representable value below `x`.
 
     Args:
@@ -277,7 +283,7 @@ def next_minus(x: BigFloat, precision: Int) raises -> BigFloat:
 
     Raises:
         ValueError: If `precision` is not positive.
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
 
     Notes:
 
@@ -287,7 +293,9 @@ def next_minus(x: BigFloat, precision: Int) raises -> BigFloat:
     return _neighbour(x, precision, upwards=False)
 
 
-def next_toward(x: BigFloat, y: BigFloat, precision: Int) raises -> BigFloat:
+def next_toward(
+    x: BigFloat, y: BigFloat, precision: Int
+) raises BaseError -> BigFloat:
     """The value next to `x` in the direction of `y`.
 
     Args:
@@ -301,7 +309,7 @@ def next_toward(x: BigFloat, y: BigFloat, precision: Int) raises -> BigFloat:
 
     Raises:
         ValueError: If `precision` is not positive.
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
 
     Notes:
 
@@ -329,7 +337,7 @@ def next_toward(x: BigFloat, y: BigFloat, precision: Int) raises -> BigFloat:
 # ===----------------------------------------------------------------------=== #
 
 
-def logb(x: BigFloat) raises -> BigInt:
+def logb(x: BigFloat) raises BaseError -> BigInt:
     """Where the leading bit of `x` sits, which is `floor(log2(|x|))`.
 
     Args:
@@ -347,7 +355,7 @@ def logb(x: BigFloat) raises -> BigInt:
             `logb()` does, for the same reason.
         ValueError: If `x` is infinite or a NaN. The standard's answers are
             `+Infinity` and a NaN, and an integer is neither.
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
 
     Notes:
 
@@ -379,7 +387,7 @@ def logb(x: BigFloat) raises -> BigInt:
     return leading_bit_position(x)
 
 
-def scaleb(x: BigFloat, n: Int) raises -> BigFloat:
+def scaleb(x: BigFloat, n: Int) raises BaseError -> BigFloat:
     """`x * 2^n`, exactly.
 
     Args:
@@ -395,7 +403,7 @@ def scaleb(x: BigFloat, n: Int) raises -> BigFloat:
             is outside `Int`. The guard is the arithmetic module's, so a
             scaling that leaves the range is refused rather than wrapped
             round to the other end of it.
-        Error: Propagated from the construction.
+        BaseError: Propagated from the construction.
 
     Notes:
 
@@ -564,7 +572,9 @@ def is_integer(x: BigFloat) -> Bool:
     return trailing_zeros(x.significand) >= -x.exponent
 
 
-def _to_integral(x: BigFloat, rounding_mode: RoundingMode) raises -> BigFloat:
+def _to_integral(
+    x: BigFloat, rounding_mode: RoundingMode
+) raises BaseError -> BigFloat:
     """Rounds `x` to a whole number, keeping it a float.
 
     Args:
@@ -575,7 +585,7 @@ def _to_integral(x: BigFloat, rounding_mode: RoundingMode) raises -> BigFloat:
         The whole number, at `x`'s own precision.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
 
     Notes:
 
@@ -642,7 +652,7 @@ def _to_integral(x: BigFloat, rounding_mode: RoundingMode) raises -> BigFloat:
     return BigFloat.from_rounded_parts(kept, 0, x.precision, x.sign)
 
 
-def truncate(x: BigFloat) raises -> BigFloat:
+def truncate(x: BigFloat) raises BaseError -> BigFloat:
     """`x` with its fractional part removed.
 
     Args:
@@ -653,7 +663,7 @@ def truncate(x: BigFloat) raises -> BigFloat:
         precision. A zero, an infinity and a NaN come back unchanged.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
 
     Notes:
 
@@ -664,7 +674,7 @@ def truncate(x: BigFloat) raises -> BigFloat:
     return _to_integral(x, RoundingMode.ROUND_DOWN)
 
 
-def floor(x: BigFloat) raises -> BigFloat:
+def floor(x: BigFloat) raises BaseError -> BigFloat:
     """The largest whole number at or below `x`.
 
     Args:
@@ -675,7 +685,7 @@ def floor(x: BigFloat) raises -> BigFloat:
         back unchanged.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
 
     Notes:
 
@@ -684,7 +694,7 @@ def floor(x: BigFloat) raises -> BigFloat:
     return _to_integral(x, RoundingMode.ROUND_FLOOR)
 
 
-def ceil(x: BigFloat) raises -> BigFloat:
+def ceil(x: BigFloat) raises BaseError -> BigFloat:
     """The smallest whole number at or above `x`.
 
     Args:
@@ -695,7 +705,7 @@ def ceil(x: BigFloat) raises -> BigFloat:
         come back unchanged.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
 
     Notes:
 
@@ -709,7 +719,7 @@ def ceil(x: BigFloat) raises -> BigFloat:
 def round_to_integer(
     x: BigFloat,
     rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
-) raises -> BigFloat:
+) raises BaseError -> BigFloat:
     """`x` rounded to a whole number in any of the seven modes.
 
     Args:
@@ -722,7 +732,7 @@ def round_to_integer(
         infinity and a NaN come back unchanged.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
 
     Notes:
 
@@ -747,7 +757,7 @@ def fma(
     z: BigFloat,
     precision: Int,
     rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
-) raises -> BigFloat:
+) raises BaseError -> BigFloat:
     """`x * y + z` with a single rounding.
 
     Args:
@@ -765,7 +775,7 @@ def fma(
             needs more bits than a precision may have, which asks for two
             operands whose precisions together reach a quarter of `Int.MAX`.
         OverflowError: If the product's exponent is outside `Int`.
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
 
     Notes:
 
@@ -839,7 +849,7 @@ def _remainder(
     rounding_mode: RoundingMode,
     nearest: Bool,
     function: String,
-) raises -> BigFloat:
+) raises BaseError -> BigFloat:
     """`x - y * n`, with `n` an integer that `nearest` chooses.
 
     Args:
@@ -857,7 +867,7 @@ def _remainder(
 
     Raises:
         ValueError: If `precision` is not positive.
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
 
     Notes:
 
@@ -979,7 +989,7 @@ def remainder(
     y: BigFloat,
     precision: Int,
     rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
-) raises -> BigFloat:
+) raises BaseError -> BigFloat:
     """IEEE 754's remainder: `x - y * n` with `n` the nearest integer.
 
     Args:
@@ -995,7 +1005,7 @@ def remainder(
 
     Raises:
         ValueError: If `precision` is not positive.
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
 
     Notes:
 
@@ -1019,7 +1029,7 @@ def fmod(
     y: BigFloat,
     precision: Int,
     rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
-) raises -> BigFloat:
+) raises BaseError -> BigFloat:
     """C's `fmod`: `x - y * n` with `n` the quotient truncated.
 
     Args:
@@ -1034,7 +1044,7 @@ def fmod(
 
     Raises:
         ValueError: If `precision` is not positive.
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
 
     Notes:
 

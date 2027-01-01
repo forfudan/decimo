@@ -32,7 +32,7 @@ from std.bit import bit_width
 from decimo.bigfloat.bigfloat import BigFloat
 from decimo.bigint.bigint import BigInt
 from decimo.bigint.bitwise import test_bit, trailing_zeros
-from decimo.errors import OverflowError, ValueError
+from decimo.errors import BaseError, OverflowError, ValueError
 from decimo.rounding_mode import RoundingMode
 
 
@@ -51,7 +51,7 @@ precision is refused in one line rather than discovered as a hang.
 """
 
 
-def checked_precision(precision: Int, function: String) raises -> Int:
+def checked_precision(precision: Int, function: String) raises BaseError -> Int:
     """Returns `precision`, or refuses it.
 
     Args:
@@ -80,7 +80,7 @@ def checked_precision(precision: Int, function: String) raises -> Int:
     return precision
 
 
-def _lowered(exponent: Int, by: Int) raises -> Int:
+def _lowered(exponent: Int, by: Int) raises BaseError -> Int:
     """`exponent - by` for a non-negative `by`, refusing to wrap.
 
     Args:
@@ -111,7 +111,7 @@ def _lowered(exponent: Int, by: Int) raises -> Int:
     return exponent - by
 
 
-def _raised(exponent: Int, by: Int) raises -> Int:
+def _raised(exponent: Int, by: Int) raises BaseError -> Int:
     """`exponent + by` for a non-negative `by`, refusing to wrap.
 
     Args:
@@ -149,7 +149,7 @@ def round_to_precision(
     negative: Bool,
     rounding_mode: RoundingMode,
     inexact_below: Bool = False,
-) raises -> Tuple[BigInt, Int]:
+) raises BaseError -> Tuple[BigInt, Int]:
     """Rounds `magnitude * 2^exponent` to `precision` significant bits.
 
     Args:
@@ -178,7 +178,7 @@ def round_to_precision(
             outside `Int`. Widening lowers the exponent and dropping bits
             raises it, so a value at either end of the range can be asked
             for one a step beyond it.
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
 
     Notes:
 
@@ -267,7 +267,7 @@ def rounds_away_from_zero(
     leading_dropped: Bool,
     rest_below: Bool,
     lowest_kept: Bool = False,
-) raises -> Bool:
+) raises BaseError -> Bool:
     """Decides whether what was dropped rounds the kept part up.
 
     Args:
@@ -283,7 +283,7 @@ def rounds_away_from_zero(
         Whether to add one to the kept value.
 
     Raises:
-        Error: Never, but the signature matches its callers.
+        BaseError: Never, but the signature matches its callers.
 
     Notes:
 
@@ -439,7 +439,7 @@ def square_to_fixed_point(x: BigFloat, scale: Int) -> BigInt:
 
 def from_fixed_point(
     total: BigInt, scale: Int, width: Int, negative: Bool
-) raises -> BigFloat:
+) raises BaseError -> BigFloat:
     """A fixed-point integer as a float of `width` bits.
 
     Args:
@@ -452,14 +452,14 @@ def from_fixed_point(
         The value, normalized and rounded half to even.
 
     Raises:
-        Error: Propagated from the rounding.
+        BaseError: Propagated from the rounding.
     """
     if total.is_zero():
         return BigFloat.zero(width, negative)
     return BigFloat.from_rounded_parts(total, -scale, width, negative)
 
 
-def leading_bit_position(x: BigFloat) raises -> BigInt:
+def leading_bit_position(x: BigFloat) raises BaseError -> BigInt:
     """Where the top bit of a finite non-zero value sits.
 
     Args:
@@ -470,12 +470,12 @@ def leading_bit_position(x: BigFloat) raises -> BigInt:
         an `Int` while the value itself is ordinary.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
     """
     return BigInt(x.exponent) + BigInt(x.precision) - BigInt.one()
 
 
-def tightened(x: BigFloat) raises -> BigFloat:
+def tightened(x: BigFloat) raises BaseError -> BigFloat:
     """The same value, carrying only the bits it needs.
 
     Args:
@@ -487,7 +487,7 @@ def tightened(x: BigFloat) raises -> BigFloat:
         unchanged.
 
     Raises:
-        Error: Propagated from the construction.
+        BaseError: Propagated from the construction.
 
     Notes:
 
@@ -522,7 +522,9 @@ def tightened(x: BigFloat) raises -> BigFloat:
     )
 
 
-def cubic_term_is_below_a_guard_unit(x: BigFloat, guards: Int) raises -> Bool:
+def cubic_term_is_below_a_guard_unit(
+    x: BigFloat, guards: Int
+) raises BaseError -> Bool:
     """Whether `x^3` is small enough for a guard unit to stand in for it.
 
     Args:
@@ -535,7 +537,7 @@ def cubic_term_is_below_a_guard_unit(x: BigFloat, guards: Int) raises -> Bool:
         every rounding boundary as the true value does.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
 
     Notes:
 
@@ -557,7 +559,7 @@ def cubic_term_is_below_a_guard_unit(x: BigFloat, guards: Int) raises -> Bool:
     return (leading + leading) < BigInt(-(tight.precision + guards + 1))
 
 
-def guard_bits(x: BigFloat, precision: Int) raises -> Int:
+def guard_bits(x: BigFloat, precision: Int) raises BaseError -> Int:
     """How many bits to widen `x` by before rounding it to `precision`.
 
     Args:
@@ -570,7 +572,7 @@ def guard_bits(x: BigFloat, precision: Int) raises -> Int:
         discarded remainder.
 
     Raises:
-        Error: Propagated from the tightening.
+        BaseError: Propagated from the tightening.
 
     Notes:
 
@@ -589,7 +591,7 @@ def rounded_beside(
     precision: Int,
     rounding_mode: RoundingMode,
     toward_zero: Bool,
-) raises -> BigFloat:
+) raises BaseError -> BigFloat:
     """Rounds the value a hair to one side of `x`, by one guard unit.
 
     Args:
@@ -604,7 +606,7 @@ def rounded_beside(
     Raises:
         OverflowError: If `x` sits so low in the exponent range that there is
             no room for the guard bits.
-        Error: Propagated from the rounding.
+        BaseError: Propagated from the rounding.
 
     Notes:
 
@@ -712,7 +714,7 @@ Below the floor nothing changes.
 """
 
 
-def block_size(scale: Int, leading: Int) raises -> Int:
+def block_size(scale: Int, leading: Int) raises BaseError -> Int:
     """How many terms to put in a block.
 
     Args:
@@ -724,7 +726,7 @@ def block_size(scale: Int, leading: Int) raises -> Int:
         The number of terms a block holds, at least two.
 
     Raises:
-        Error: Never, but the signature matches its callers.
+        BaseError: Never, but the signature matches its callers.
 
     Notes:
 
@@ -749,7 +751,7 @@ def odd_series_in_blocks(
     scale: Int,
     alternating: Bool,
     size: Int = 0,
-) raises -> BigInt:
+) raises BaseError -> BigInt:
     """`x + x^3/3 + x^5/5 + ...` summed in blocks, in fixed point at `scale`.
 
     Args:
@@ -768,7 +770,7 @@ def odd_series_in_blocks(
         there are terms -- which is what the plain loop above costs too.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
 
     Notes:
 

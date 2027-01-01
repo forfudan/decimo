@@ -3341,7 +3341,7 @@ except BaseError as e:
 | `.overflow`      | `OverflowError()`       | A result that is too large or too small      |
 | `.zero_division` | `ZeroDivisionError()`   | A division by zero, `cot(0)`                 |
 | `.index`         | `IndexError()`          | An index out of range                        |
-| `.key`           | `KeyError()`            | Not raised by Decimo yet                     |
+| `.key`           | `KeyError()`            | A key that is not in a `Dict`                |
 | `.type`          | `TypeError()`           | Not raised by Decimo yet                     |
 | `.runtime`       | `RuntimeError()`        | A failure that is not caused by the argument |
 | `.other`         |                         | An error that does not come from Decimo      |
@@ -3354,29 +3354,29 @@ with colours. For a log file or a user, print `e.message`.
 `ValueError` there as the name of a new variable, so the clause catches every
 error. Always write `except BaseError as e:`.
 
-The clause also catches an error that does not come from Decimo, and gives it
-the kind `.other`.
-Some functions of Mojo raise a type of their own, such as the lookup in a `Dict`
-or `open()`. If one of them is in the same `try`, add a last clause for it:
+The clause also catches errors that do not come from Decimo. A key that is not in
+a `Dict` has the kind `.key`, and every other error, such as that of `open()`, the
+kind `.other`:
 
 ```mojo
 var prices: Dict[String, String] = {"tea": "2.50"}
 try:
     print(Decimal(prices["coffee"]) * 2)
 except BaseError as e:
-    print("not a price:", e.message)
-except as e:
-    print("no such item")               # this branch runs
+    print(e.message)        # The key is not in the Dict.
 ```
 
-You can raise the same errors in your own code. The file and the line are added
-by themselves:
+You can raise the same errors in your own code. Declare the function with
+`raises BaseError`, as every function of Decimo is. With a plain `raises` the
+error becomes an `Error`, which is only text. `except BaseError as e:` reads the
+kind back from that text, but it is better not to lose it. The file and the line
+are added by themselves:
 
 ```mojo
-from decimo import Decimal
+from decimo import BaseError, Decimal
 from decimo.errors import ValueError
 
-def discount(price: Decimal, percent: Int) raises -> Decimal:
+def discount(price: Decimal, percent: Int) raises BaseError -> Decimal:
     if percent < 0 or percent > 100:
         raise ValueError(t"{percent} is not a percentage")
     return price * Decimal(100 - percent) / Decimal(100)
@@ -3389,7 +3389,7 @@ def main() raises:
 something to an error, raise a new one and pass the old one as `previous_error`:
 
 ```mojo
-def read_price(text: String) raises -> Decimal:
+def read_price(text: String) raises BaseError -> Decimal:
     try:
         return Decimal(text)
     except e:
@@ -3401,6 +3401,19 @@ Do not write `raise Error("the price is not valid: " + String(e))`, as the kind
 is lost then and becomes `.other`.
 
 A later version may add kinds, so a `match` on a kind needs a `case _`.
+
+A function of Decimo does not fit where a function with a plain `raises` is
+asked for. Wrap it in a `lambda`:
+
+```mojo
+def twice(
+    f: def(Decimal) thin raises -> Decimal, x: Decimal
+) raises -> Decimal:
+    return f(f(x))
+
+def main() raises:
+    print(twice(lambda x: x.sqrt(), Decimal(16)))       # 2
+```
 
 <!-- mdbook: part title="Appendices" -->
 <!-- mdbook: skip -->
@@ -3471,10 +3484,10 @@ from decimo.expression import tokenize, parse_to_rpn, evaluate_rpn
 <!-- mdbook: page file="appendix/traits.md" -->
 ### Appendix B — Traits Implemented
 
-Most of these traits come from the Mojo standard library. Three are defined
-by Decimo, in `decimo.traits`: **`Numeric`**, **`Parsable`** and
-**`Rootable`**. `BigInt`, `BigDecimal`, `BigFloat` and `Decimal128` conform to
-all three, and `Rational` and `BigComplex` to `Numeric` and `Parsable`. Mojo checks conformance
+Most of these traits come from the Mojo standard library. Four are defined
+by Decimo, in `decimo.traits`: **`Numeric`**, **`Parsable`**, **`Rootable`**
+and **`Fallible`**, which the others build on. `BigInt`, `BigDecimal`, `BigFloat` and `Decimal128` conform to
+all of them, and `Rational` and `BigComplex` to `Numeric` and `Parsable`. Mojo checks conformance
 by name, so these traits have to be defined in Decimo, not in the code that
 uses them.
 
@@ -3487,6 +3500,11 @@ build values from text. Use `T: Numeric & Parsable` to get both. The two
 traits are separate because some types have only one: `MPF` (in the source,
 not exported) can parse, but it is not `Copyable`, so it can never be
 `Numeric`.
+
+`Fallible` says what the operations of a type raise, as `T.Failure`. It is
+`BaseError` for the types of Decimo and `Error` for a type that does not set it.
+A generic function can declare `raises T.Failure` to pass the error on with its
+kind.
 
 `Rootable` requires `sqrt()`, which is what a Cholesky or QR factorization
 needs beyond arithmetic. Use `T: Numeric & Rootable` to get both. It is

@@ -75,7 +75,7 @@ from decimo.bigfloat.rounding import (
 )
 from decimo.bigfloat.trigonometric import _cot_kernel, _sin_kernel
 from decimo.bigint.bigint import BigInt
-from decimo.errors import OverflowError, RuntimeError
+from decimo.errors import BaseError, OverflowError, RuntimeError
 from decimo.rounding_mode import RoundingMode
 
 
@@ -121,7 +121,7 @@ def _shift_target(working: Int) -> Int:
 
 def _stirling_sum[
     derivative: Bool = False
-](z: BigFloat, scale: Int) raises -> BigInt:
+](z: BigFloat, scale: Int) raises BaseError -> BigInt:
     """`S(z)`, the part of Stirling's series that is a sum.
 
     Parameters:
@@ -136,7 +136,7 @@ def _stirling_sum[
         The sum times `2^scale`, off by less than one unit for each term.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
 
     Notes:
 
@@ -223,7 +223,7 @@ def _cut_to(mut value: BigInt, mut places: Int, bits: Int):
         places -= extra
 
 
-def _log_gamma_of_large(z: BigFloat, working: Int) raises -> BigFloat:
+def _log_gamma_of_large(z: BigFloat, working: Int) raises BaseError -> BigFloat:
     """`ln gamma(z)` by Stirling's series.
 
     Args:
@@ -234,7 +234,7 @@ def _log_gamma_of_large(z: BigFloat, working: Int) raises -> BigFloat:
         The logarithm, within a few units of `working` bits.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
     """
     var half = BigFloat.power_of_two(-1)
     var total = bigfloat_arithmetics.multiply(
@@ -265,7 +265,7 @@ def _log_gamma_of_large(z: BigFloat, working: Int) raises -> BigFloat:
 # ===----------------------------------------------------------------------=== #
 
 
-def _steps_up(x: BigFloat, working: Int) raises -> Int:
+def _steps_up(x: BigFloat, working: Int) raises BaseError -> Int:
     """How many whole steps bring `x` to where the series is used.
 
     Args:
@@ -277,7 +277,7 @@ def _steps_up(x: BigFloat, working: Int) raises -> Int:
         otherwise one more than a multiple of eight.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
     """
     var target = _shift_target(working)
     var leading = leading_bit_position(x)
@@ -295,7 +295,9 @@ def _steps_up(x: BigFloat, working: Int) raises -> Int:
     return (target - whole + 6) // 8 * 8 + 1
 
 
-def _rising_product(x: BigFloat, steps: Int, working: Int) raises -> BigFloat:
+def _rising_product(
+    x: BigFloat, steps: Int, working: Int
+) raises BaseError -> BigFloat:
     """`x (x + 1) ... (x + steps - 1)`.
 
     Args:
@@ -307,7 +309,7 @@ def _rising_product(x: BigFloat, steps: Int, working: Int) raises -> BigFloat:
         The product, off by about one unit for each factor at most.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
 
     Notes:
 
@@ -335,7 +337,7 @@ def _rising_product(x: BigFloat, steps: Int, working: Int) raises -> BigFloat:
 
 def _blocks_of_eight(
     x: BigInt, square: BigInt, places: Int, start: Int, stop: Int, bits: Int
-) raises -> Tuple[BigInt, Int]:
+) raises BaseError -> Tuple[BigInt, Int]:
     """The product of some blocks of eight factors; see `_rising_product()`.
 
     Args:
@@ -350,7 +352,7 @@ def _blocks_of_eight(
         An integer, and the power of two it is divided by.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
 
     Notes:
 
@@ -384,7 +386,7 @@ def _blocks_of_eight(
 
 def _fixed_point_of(
     x: BigFloat, working: Int
-) raises -> Tuple[BigInt, BigInt, Int]:
+) raises BaseError -> Tuple[BigInt, BigInt, Int]:
     """`x` and its square, as the blocks of eight take them.
 
     Args:
@@ -396,7 +398,7 @@ def _fixed_point_of(
         The two integers, and the power of two both are divided by.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
     """
     var short = tightened(x)
     if short.exponent > -(working // 2):
@@ -416,7 +418,7 @@ def _fixed_point_of(
 
 def _sum_of_reciprocals(
     x: BigFloat, steps: Int, working: Int
-) raises -> BigFloat:
+) raises BaseError -> BigFloat:
     """`1/x + 1/(x + 1) + ... + 1/(x + steps - 1)`.
 
     Args:
@@ -428,7 +430,7 @@ def _sum_of_reciprocals(
         The sum, off by about one unit for each term at most.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
 
     Notes:
 
@@ -453,7 +455,7 @@ def _sum_of_reciprocals(
 
 def _blocks_and_derivative(
     x: BigInt, square: BigInt, places: Int, start: Int, stop: Int, bits: Int
-) raises -> Tuple[BigInt, BigInt, Int]:
+) raises BaseError -> Tuple[BigInt, BigInt, Int]:
     """What `_blocks_of_eight()` returns, and its derivative in `x`.
 
     Args:
@@ -469,7 +471,7 @@ def _blocks_and_derivative(
         by.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
 
     Notes:
 
@@ -542,7 +544,7 @@ def _cut_both_to(
 # ===----------------------------------------------------------------------=== #
 
 
-def _nearest_integer(x: BigFloat) raises -> Tuple[BigInt, BigFloat]:
+def _nearest_integer(x: BigFloat) raises BaseError -> Tuple[BigInt, BigFloat]:
     """The integer nearest to `x`, and what is left over.
 
     Args:
@@ -553,7 +555,7 @@ def _nearest_integer(x: BigFloat) raises -> Tuple[BigInt, BigFloat]:
         magnitude.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
     """
     if x.is_zero() or leading_bit_position(x) < BigInt(-1):
         return (BigInt.zero(), x.copy())
@@ -591,7 +593,7 @@ def _is_odd(value: BigInt) -> Bool:
     return not value.is_zero() and value.trailing_zeros() == 0
 
 
-def _pi_over_sine(rest: BigFloat, working: Int) raises -> BigFloat:
+def _pi_over_sine(rest: BigFloat, working: Int) raises BaseError -> BigFloat:
     """`pi / sin(pi rest)`.
 
     Args:
@@ -602,7 +604,7 @@ def _pi_over_sine(rest: BigFloat, working: Int) raises -> BigFloat:
         The quotient, within a few units, with the sign of `rest`.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
     """
     var turn = pi(working)
     return bigfloat_arithmetics.divide(
@@ -614,7 +616,7 @@ def _pi_over_sine(rest: BigFloat, working: Int) raises -> BigFloat:
     )
 
 
-def _bits_of_log_gamma(x: BigFloat, working: Int) raises -> Int:
+def _bits_of_log_gamma(x: BigFloat, working: Int) raises BaseError -> Int:
     """How many bits the whole part of `ln gamma` takes near `x`.
 
     Args:
@@ -626,7 +628,7 @@ def _bits_of_log_gamma(x: BigFloat, working: Int) raises -> Int:
         series is given.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
     """
     var bits = Int(bit_width(UInt(_shift_target(working)))) + 1
     var leading = leading_bit_position(x)
@@ -640,7 +642,7 @@ def _bits_of_log_gamma(x: BigFloat, working: Int) raises -> Int:
 # ===----------------------------------------------------------------------=== #
 
 
-def gamma_at_width(x: BigFloat, width: Int) raises -> BigFloat:
+def gamma_at_width(x: BigFloat, width: Int) raises BaseError -> BigFloat:
     """`gamma(x)` to `width` bits.
 
     Args:
@@ -652,7 +654,7 @@ def gamma_at_width(x: BigFloat, width: Int) raises -> BigFloat:
 
     Raises:
         OverflowError: If the value is too large or too small to represent.
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
 
     Notes:
 
@@ -695,7 +697,7 @@ def gamma_at_width(x: BigFloat, width: Int) raises -> BigFloat:
     )
 
 
-def _gamma_of_positive(x: BigFloat, working: Int) raises -> BigFloat:
+def _gamma_of_positive(x: BigFloat, working: Int) raises BaseError -> BigFloat:
     """`gamma(x)` for a positive `x`.
 
     Args:
@@ -706,7 +708,7 @@ def _gamma_of_positive(x: BigFloat, working: Int) raises -> BigFloat:
         The value. Its error is about `ln gamma(z)` units of `working` bits.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
     """
     var steps = _steps_up(x, working)
     if steps == 0:
@@ -719,7 +721,7 @@ def _gamma_of_positive(x: BigFloat, working: Int) raises -> BigFloat:
     )
 
 
-def lgamma_at_width(x: BigFloat, width: Int) raises -> BigFloat:
+def lgamma_at_width(x: BigFloat, width: Int) raises BaseError -> BigFloat:
     """`ln |gamma(x)|` to `width` bits.
 
     Args:
@@ -731,7 +733,7 @@ def lgamma_at_width(x: BigFloat, width: Int) raises -> BigFloat:
         The value, within `GAMMA_SLACK` units of the last place.
 
     Raises:
-        Error: Propagated from the arithmetic, or if the value is too close
+        BaseError: Propagated from the arithmetic, or if the value is too close
             to zero to be found.
 
     Notes:
@@ -799,7 +801,7 @@ def lgamma_at_width(x: BigFloat, width: Int) raises -> BigFloat:
 
 def _parts_of_lgamma(
     x: BigFloat, working: Int
-) raises -> Tuple[BigFloat, BigFloat, BigFloat]:
+) raises BaseError -> Tuple[BigFloat, BigFloat, BigFloat]:
     """The two numbers whose sum is `ln |gamma(x)|`.
 
     Args:
@@ -811,7 +813,7 @@ def _parts_of_lgamma(
         added up to make them.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
     """
     var argument = x.copy()
     if x.sign:
@@ -841,7 +843,7 @@ def _parts_of_lgamma(
     return (first^, second^, largest^)
 
 
-def digamma_at_width(x: BigFloat, width: Int) raises -> BigFloat:
+def digamma_at_width(x: BigFloat, width: Int) raises BaseError -> BigFloat:
     """`psi(x)` to `width` bits.
 
     Args:
@@ -852,7 +854,7 @@ def digamma_at_width(x: BigFloat, width: Int) raises -> BigFloat:
         The value, within `GAMMA_SLACK` units of the last place.
 
     Raises:
-        Error: Propagated from the arithmetic, or if the value is too close
+        BaseError: Propagated from the arithmetic, or if the value is too close
             to zero to be found.
 
     Notes:
@@ -890,7 +892,7 @@ def digamma_at_width(x: BigFloat, width: Int) raises -> BigFloat:
 
 def _digamma_and_largest(
     x: BigFloat, working: Int
-) raises -> Tuple[BigFloat, BigInt]:
+) raises BaseError -> Tuple[BigFloat, BigInt]:
     """`psi(x)`, and the size of the largest part that was added up.
 
     Args:
@@ -902,7 +904,7 @@ def _digamma_and_largest(
         by a few units of `working` bits of that part.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
     """
     var argument = x.copy()
     if x.sign:
@@ -959,7 +961,7 @@ def _digamma_and_largest(
 # ===----------------------------------------------------------------------=== #
 
 
-def _is_a_pole(x: BigFloat) raises -> Bool:
+def _is_a_pole(x: BigFloat) raises BaseError -> Bool:
     """Whether `x` is zero or a negative integer.
 
     Args:
@@ -969,14 +971,14 @@ def _is_a_pole(x: BigFloat) raises -> Bool:
         True at a pole of `gamma`.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
     """
     return x.is_zero() or (x.sign and is_integer(x))
 
 
 def _beside_an_exact_value(
     x: BigFloat, precision: Int, rounding_mode: RoundingMode
-) raises -> Optional[BigFloat]:
+) raises BaseError -> Optional[BigFloat]:
     """`gamma(x)` when `x` is an integer or very close to one.
 
     Args:
@@ -988,7 +990,7 @@ def _beside_an_exact_value(
         The rounded value, or nothing when the loop can settle.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
 
     Notes:
 
@@ -1054,7 +1056,7 @@ def _beside_an_exact_value(
 
 def _digamma_beside_a_pole(
     x: BigFloat, precision: Int, rounding_mode: RoundingMode
-) raises -> Optional[BigFloat]:
+) raises BaseError -> Optional[BigFloat]:
     """`psi(x)` when `x` is so close to a pole that `-1/d` is nearly exact.
 
     Args:
@@ -1066,7 +1068,7 @@ def _digamma_beside_a_pole(
         The rounded value, or nothing when the loop can settle.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
 
     Notes:
 
@@ -1111,7 +1113,7 @@ def gamma(
     x: BigFloat,
     precision: Int,
     rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
-) raises -> BigFloat:
+) raises BaseError -> BigFloat:
     """The gamma function of a value, correctly rounded.
 
     Args:
@@ -1125,7 +1127,7 @@ def gamma(
     Raises:
         ValueError: If `precision` is not positive.
         OverflowError: If the result is too large or too small to represent.
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
 
     Notes:
 
@@ -1156,7 +1158,7 @@ def lgamma(
     x: BigFloat,
     precision: Int,
     rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
-) raises -> BigFloat:
+) raises BaseError -> BigFloat:
     """The natural logarithm of `|gamma(x)|`, correctly rounded.
 
     Args:
@@ -1169,7 +1171,7 @@ def lgamma(
 
     Raises:
         ValueError: If `precision` is not positive.
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
 
     Notes:
 
@@ -1196,7 +1198,7 @@ def digamma(
     x: BigFloat,
     precision: Int,
     rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
-) raises -> BigFloat:
+) raises BaseError -> BigFloat:
     """The digamma function of a value, correctly rounded.
 
     Args:
@@ -1211,7 +1213,7 @@ def digamma(
     Raises:
         ValueError: If `precision` is not positive.
         OverflowError: If the result is too large to represent.
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
 
     Notes:
 

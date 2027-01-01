@@ -62,7 +62,7 @@ import decimo.bigfloat.trigonometric as bigfloat_trigonometric
 import decimo.bigfloat.zeta as bigfloat_zeta
 from decimo.bigint.bigint import BigInt
 from decimo.bigint.bitwise import test_bit, trailing_zeros
-from decimo.errors import ValueError, ZeroDivisionError
+from decimo.errors import BaseError, ValueError, ZeroDivisionError
 from decimo.rounding_mode import RoundingMode
 from decimo.traits import Numeric, Parsable, Rootable
 
@@ -103,6 +103,9 @@ struct BigFloat(
     time.
     """
 
+    comptime Failure = BaseError
+    """What an operation raises."""
+
     var significand: BigInt
     """The significand, never negative. Exactly `precision` bits when finite
     and non-zero."""
@@ -135,7 +138,7 @@ struct BigFloat(
         precision: Int,
         sign: Bool,
         kind: UInt8 = _KIND_FINITE,
-    ) raises:
+    ) raises BaseError:
         """Builds a value from its parts, already normalized.
 
         Args:
@@ -186,14 +189,14 @@ struct BigFloat(
         self.kind = kind
 
     @implicit
-    def __init__(out self, value: Int) raises:
+    def __init__(out self, value: Int) raises BaseError:
         """Builds the float equal to an integer, exactly.
 
         Args:
             value: The integer.
 
         Raises:
-            Error: Propagated from the conversion, which does not round.
+            BaseError: Propagated from the conversion, which does not round.
 
         Notes:
 
@@ -209,7 +212,7 @@ struct BigFloat(
         value: Int,
         precision: Int,
         rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
-    ) raises:
+    ) raises BaseError:
         """Builds the nearest float to an integer at a given precision.
 
         Args:
@@ -219,12 +222,12 @@ struct BigFloat(
 
         Raises:
             ValueError: If `precision` is not positive.
-            Error: Propagated from the rounding.
+            BaseError: Propagated from the rounding.
         """
         self = Self.from_int(value, precision, rounding_mode)
 
     @implicit
-    def __init__(out self, value: BigInt) raises:
+    def __init__(out self, value: BigInt) raises BaseError:
         """Builds the float equal to a `BigInt`, exactly.
 
         See `from_bigint_exactly()`.
@@ -233,7 +236,7 @@ struct BigFloat(
             value: The integer.
 
         Raises:
-            Error: Propagated from the conversion, which does not round.
+            BaseError: Propagated from the conversion, which does not round.
         """
         self = Self.from_bigint_exactly(value)
 
@@ -242,7 +245,7 @@ struct BigFloat(
         value: BigInt,
         precision: Int,
         rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
-    ) raises:
+    ) raises BaseError:
         """Builds the nearest float to a `BigInt` at a given precision.
 
         See `from_bigint()`.
@@ -254,14 +257,14 @@ struct BigFloat(
 
         Raises:
             ValueError: If `precision` is not positive.
-            Error: Propagated from the rounding.
+            BaseError: Propagated from the rounding.
         """
         self = Self.from_bigint(value, precision, rounding_mode)
 
     @implicit
     def __init__[
         v: __mlir_type.`!pop.int_literal`
-    ](out self, value: IntLiteral[v]) raises:
+    ](out self, value: IntLiteral[v]) raises BaseError:
         """Builds the float equal to an integer literal of any size, exactly.
 
         This is what lets a literal wider than `Int` be written directly:
@@ -277,7 +280,7 @@ struct BigFloat(
             value: The integer literal.
 
         Raises:
-            Error: Propagated from the conversion, which does not round.
+            BaseError: Propagated from the conversion, which does not round.
 
         Notes:
 
@@ -293,7 +296,7 @@ struct BigFloat(
         value: IntLiteral[v],
         precision: Int,
         rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
-    ) raises:
+    ) raises BaseError:
         """Builds the nearest float to an integer literal at a given precision.
 
         Parameters:
@@ -306,19 +309,19 @@ struct BigFloat(
 
         Raises:
             ValueError: If `precision` is not positive.
-            Error: Propagated from the rounding.
+            BaseError: Propagated from the rounding.
         """
         self = Self.from_bigint(BigInt(value), precision, rounding_mode)
 
     @implicit
-    def __init__(out self, value: Float64) raises:
+    def __init__(out self, value: Float64) raises BaseError:
         """Builds the float equal to a `Float64`, exactly, at 53 bits.
 
         Args:
             value: The double. Its infinities and NaN carry across.
 
         Raises:
-            Error: Propagated from the conversion, which does not round.
+            BaseError: Propagated from the conversion, which does not round.
         """
         self = Self.from_float64(value)
 
@@ -327,7 +330,7 @@ struct BigFloat(
         value: Float64,
         precision: Int,
         rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
-    ) raises:
+    ) raises BaseError:
         """Builds the nearest float to a `Float64` at a given precision.
 
         Args:
@@ -338,11 +341,11 @@ struct BigFloat(
 
         Raises:
             ValueError: If `precision` is not positive.
-            Error: Propagated from the rounding.
+            BaseError: Propagated from the rounding.
         """
         self = Self.from_float64(value, precision, rounding_mode)
 
-    def __init__(out self, value: StringSpan) raises:
+    def __init__(out self, value: StringSpan) raises BaseError:
         """Parses decimal text at the default precision.
 
         Args:
@@ -359,7 +362,7 @@ struct BigFloat(
         value: StringSpan,
         precision: Int,
         rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
-    ) raises:
+    ) raises BaseError:
         """Parses decimal text, rounded once to a given precision.
 
         Args:
@@ -408,7 +411,7 @@ struct BigFloat(
         return Self()
 
     @staticmethod
-    def zero(precision: Int, sign: Bool = False) raises -> Self:
+    def zero(precision: Int, sign: Bool = False) raises BaseError -> Self:
         """Constructs a signed zero.
 
         Args:
@@ -442,7 +445,7 @@ struct BigFloat(
         return result^
 
     @staticmethod
-    def one(precision: Int) raises -> Self:
+    def one(precision: Int) raises BaseError -> Self:
         """Constructs one at a given precision.
 
         Args:
@@ -457,7 +460,9 @@ struct BigFloat(
         return Self.from_int(1, precision)
 
     @staticmethod
-    def infinity(precision: Int = PRECISION, sign: Bool = False) raises -> Self:
+    def infinity(
+        precision: Int = PRECISION, sign: Bool = False
+    ) raises BaseError -> Self:
         """Constructs a signed infinity.
 
         Args:
@@ -479,7 +484,7 @@ struct BigFloat(
         )
 
     @staticmethod
-    def nan(precision: Int = PRECISION) raises -> Self:
+    def nan(precision: Int = PRECISION) raises BaseError -> Self:
         """Constructs the NaN.
 
         There is one, not two: no signalling NaN, which decimo has no signals
@@ -543,7 +548,7 @@ struct BigFloat(
         value: BigInt,
         precision: Int = PRECISION,
         rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
-    ) raises -> Self:
+    ) raises BaseError -> Self:
         """Builds the nearest float to an integer.
 
         Args:
@@ -557,7 +562,7 @@ struct BigFloat(
 
         Raises:
             ValueError: If `precision` is not positive.
-            Error: Propagated from the rounding.
+            BaseError: Propagated from the rounding.
         """
         if value.is_zero():
             return Self.zero(precision)
@@ -573,7 +578,7 @@ struct BigFloat(
         )
 
     @staticmethod
-    def from_bigint_exactly(value: BigInt) raises -> Self:
+    def from_bigint_exactly(value: BigInt) raises BaseError -> Self:
         """Builds the float equal to an integer, with no rounding.
 
         The precision is the default 53 bits, or the integer's own count of
@@ -596,7 +601,7 @@ struct BigFloat(
             The float equal to `value`.
 
         Raises:
-            Error: Propagated from the conversion, which does not round.
+            BaseError: Propagated from the conversion, which does not round.
         """
         var precision = PRECISION
         if not value.is_zero():
@@ -611,7 +616,7 @@ struct BigFloat(
         denominator: BigInt,
         precision: Int = PRECISION,
         rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
-    ) raises -> Self:
+    ) raises BaseError -> Self:
         """Builds the nearest float to `numerator / denominator`.
 
         The quotient is taken from the exact integers and rounded once, so
@@ -635,7 +640,7 @@ struct BigFloat(
                 infinity, but a fraction with a zero denominator is not a
                 number to round.
             ValueError: If `precision` is not positive.
-            Error: Propagated from the division.
+            BaseError: Propagated from the division.
         """
         if denominator.is_zero():
             raise ZeroDivisionError(
@@ -660,7 +665,7 @@ struct BigFloat(
         value: Int,
         precision: Int = PRECISION,
         rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
-    ) raises -> Self:
+    ) raises BaseError -> Self:
         """Builds the nearest float to a native integer.
 
         Args:
@@ -673,7 +678,7 @@ struct BigFloat(
 
         Raises:
             ValueError: If `precision` is not positive.
-            Error: Propagated from the rounding.
+            BaseError: Propagated from the rounding.
         """
         return Self.from_bigint(BigInt(value), precision, rounding_mode)
 
@@ -682,7 +687,7 @@ struct BigFloat(
         value: Float64,
         precision: Int = PRECISION,
         rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
-    ) raises -> Self:
+    ) raises BaseError -> Self:
         """Builds a float from a `Float64`, exactly where it fits.
 
         Args:
@@ -696,7 +701,7 @@ struct BigFloat(
 
         Raises:
             ValueError: If `precision` is not positive.
-            Error: Propagated from the rounding.
+            BaseError: Propagated from the rounding.
 
         Notes:
 
@@ -737,14 +742,14 @@ struct BigFloat(
             sign=sign,
         )
 
-    def to_float64(self) raises -> Float64:
+    def to_float64(self) raises BaseError -> Float64:
         """The nearest `Float64` to this value.
 
         Returns:
             The double, with the infinities and the NaN carried across.
 
         Raises:
-            Error: Propagated from the rounding.
+            BaseError: Propagated from the rounding.
 
         Notes:
 
@@ -827,7 +832,9 @@ struct BigFloat(
 
         return self._to_subnormal_float64(sign_bit)
 
-    def _to_subnormal_float64(self, sign_bit: UInt64) raises -> Float64:
+    def _to_subnormal_float64(
+        self, sign_bit: UInt64
+    ) raises BaseError -> Float64:
         """The nearest double below the normal range.
 
         Args:
@@ -838,7 +845,7 @@ struct BigFloat(
             rounding carries that far.
 
         Raises:
-            Error: Propagated from the arithmetic.
+            BaseError: Propagated from the arithmetic.
 
         Notes:
 
@@ -900,7 +907,7 @@ struct BigFloat(
     # ===------------------------------------------------------------------=== #
 
     @staticmethod
-    def power_of_two(exponent: Int) raises -> Self:
+    def power_of_two(exponent: Int) raises BaseError -> Self:
         """`2^exponent`, held in a single bit.
 
         Args:
@@ -911,7 +918,7 @@ struct BigFloat(
             dividing by it is exact at every precision.
 
         Raises:
-            Error: Propagated from the construction.
+            BaseError: Propagated from the construction.
 
         Notes:
 
@@ -935,7 +942,7 @@ struct BigFloat(
         negative: Bool,
         rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
         inexact_below: Bool = False,
-    ) raises -> Self:
+    ) raises BaseError -> Self:
         """Rounds a magnitude and an exponent into a value.
 
         Args:
@@ -952,7 +959,7 @@ struct BigFloat(
             The value, normalized to `precision` bits.
 
         Raises:
-            Error: Propagated from the rounding.
+            BaseError: Propagated from the rounding.
 
         Notes:
 
@@ -976,7 +983,7 @@ struct BigFloat(
             sign=negative,
         )
 
-    def __add__(self, other: Self) raises -> Self:
+    def __add__(self, other: Self) raises BaseError -> Self:
         """The sum, correctly rounded.
 
         Args:
@@ -988,7 +995,7 @@ struct BigFloat(
             takes both as arguments.
 
         Raises:
-            Error: Propagated from the arithmetic.
+            BaseError: Propagated from the arithmetic.
         """
         return bigfloat_arithmetics.add(
             self,
@@ -997,7 +1004,7 @@ struct BigFloat(
             > other.precision else (other.precision),
         )
 
-    def __sub__(self, other: Self) raises -> Self:
+    def __sub__(self, other: Self) raises BaseError -> Self:
         """The difference, correctly rounded.
 
         Args:
@@ -1008,7 +1015,7 @@ struct BigFloat(
             to even.
 
         Raises:
-            Error: Propagated from the arithmetic.
+            BaseError: Propagated from the arithmetic.
         """
         return bigfloat_arithmetics.subtract(
             self,
@@ -1017,7 +1024,7 @@ struct BigFloat(
             > other.precision else (other.precision),
         )
 
-    def __mul__(self, other: Self) raises -> Self:
+    def __mul__(self, other: Self) raises BaseError -> Self:
         """The product, correctly rounded.
 
         Args:
@@ -1028,7 +1035,7 @@ struct BigFloat(
             even.
 
         Raises:
-            Error: Propagated from the arithmetic.
+            BaseError: Propagated from the arithmetic.
         """
         return bigfloat_arithmetics.multiply(
             self,
@@ -1037,7 +1044,7 @@ struct BigFloat(
             > other.precision else (other.precision),
         )
 
-    def sqrt(self) raises -> Self:
+    def sqrt(self) raises BaseError -> Self:
         """The square root, correctly rounded.
 
         Returns:
@@ -1046,7 +1053,7 @@ struct BigFloat(
             `Rootable` allows and what `MPF` does.
 
         Raises:
-            Error: Propagated from the arithmetic.
+            BaseError: Propagated from the arithmetic.
         """
         return bigfloat_exponential.sqrt(self, self.precision)
 
@@ -1054,7 +1061,7 @@ struct BigFloat(
         self,
         precision: Int,
         rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
-    ) raises -> Self:
+    ) raises BaseError -> Self:
         """Returns the square root, correctly rounded.
 
         Args:
@@ -1066,11 +1073,11 @@ struct BigFloat(
 
         Raises:
             ValueError: If `precision` is not positive.
-            Error: Propagated from the arithmetic.
+            BaseError: Propagated from the arithmetic.
         """
         return bigfloat_exponential.sqrt(self, precision, rounding_mode)
 
-    def root(self, degree: Int) raises -> Self:
+    def root(self, degree: Int) raises BaseError -> Self:
         """The `degree`-th root, correctly rounded.
 
         Args:
@@ -1084,7 +1091,7 @@ struct BigFloat(
 
         Raises:
             ValueError: If `degree` is not positive.
-            Error: Propagated from the arithmetic.
+            BaseError: Propagated from the arithmetic.
         """
         return bigfloat_exponential.root(self, degree, self.precision)
 
@@ -1093,7 +1100,7 @@ struct BigFloat(
         degree: Int,
         precision: Int,
         rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
-    ) raises -> Self:
+    ) raises BaseError -> Self:
         """The `degree`-th root, correctly rounded.
 
         Args:
@@ -1106,11 +1113,11 @@ struct BigFloat(
 
         Raises:
             ValueError: If `degree` or `precision` is not positive.
-            Error: Propagated from the arithmetic.
+            BaseError: Propagated from the arithmetic.
         """
         return bigfloat_exponential.root(self, degree, precision, rounding_mode)
 
-    def cbrt(self) raises -> Self:
+    def cbrt(self) raises BaseError -> Self:
         """Returns the cube root, correctly rounded.
 
         Returns:
@@ -1119,7 +1126,7 @@ struct BigFloat(
             power keeps its sign.
 
         Raises:
-            Error: Propagated from the arithmetic.
+            BaseError: Propagated from the arithmetic.
         """
         return bigfloat_exponential.cbrt(self, self.precision)
 
@@ -1127,7 +1134,7 @@ struct BigFloat(
         self,
         precision: Int,
         rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
-    ) raises -> Self:
+    ) raises BaseError -> Self:
         """Returns the cube root, correctly rounded.
 
         Args:
@@ -1139,11 +1146,11 @@ struct BigFloat(
 
         Raises:
             ValueError: If `precision` is not positive.
-            Error: Propagated from the arithmetic.
+            BaseError: Propagated from the arithmetic.
         """
         return bigfloat_exponential.cbrt(self, precision, rounding_mode)
 
-    def hypot(self, *, other: Self) raises -> Self:
+    def hypot(self, *, other: Self) raises BaseError -> Self:
         """Returns the hypotenuse of this value and another, correctly rounded.
 
         Args:
@@ -1155,7 +1162,7 @@ struct BigFloat(
             that is exact is exact: `BFlt(3).hypot(other=BFlt(4))` is five.
 
         Raises:
-            Error: Propagated from the arithmetic.
+            BaseError: Propagated from the arithmetic.
         """
         return bigfloat_exponential.hypot(
             self,
@@ -1170,7 +1177,7 @@ struct BigFloat(
         rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
         *,
         other: Self,
-    ) raises -> Self:
+    ) raises BaseError -> Self:
         """Returns the hypotenuse of this value and another, correctly rounded.
 
         Args:
@@ -1183,11 +1190,11 @@ struct BigFloat(
 
         Raises:
             ValueError: If `precision` is not positive.
-            Error: Propagated from the arithmetic.
+            BaseError: Propagated from the arithmetic.
         """
         return bigfloat_exponential.hypot(self, other, precision, rounding_mode)
 
-    def arctan2(self, *, other: Self) raises -> Self:
+    def arctan2(self, *, other: Self) raises BaseError -> Self:
         """Returns the angle of the point whose coordinates are `other` and `self`.
 
         Args:
@@ -1199,7 +1206,7 @@ struct BigFloat(
             that `y.arctan2(other=x)` reads in the order the function is named for.
 
         Raises:
-            Error: Propagated from the arithmetic.
+            BaseError: Propagated from the arithmetic.
         """
         return bigfloat_trigonometric.arctan2(
             self,
@@ -1214,7 +1221,7 @@ struct BigFloat(
         rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
         *,
         other: Self,
-    ) raises -> Self:
+    ) raises BaseError -> Self:
         """Returns the angle of the point whose coordinates are `other` and `self`.
 
         Args:
@@ -1227,7 +1234,7 @@ struct BigFloat(
 
         Raises:
             ValueError: If `precision` is not positive.
-            Error: Propagated from the arithmetic.
+            BaseError: Propagated from the arithmetic.
         """
         return bigfloat_trigonometric.arctan2(
             self, other, precision, rounding_mode
@@ -1237,14 +1244,14 @@ struct BigFloat(
     # The circular and the hyperbolic functions
     # ===------------------------------------------------------------------=== #
 
-    def sin(self) raises -> Self:
+    def sin(self) raises BaseError -> Self:
         """Returns the sine of this value, in radians, correctly rounded.
 
         Returns:
             The value at this value's own precision, rounded half to even.
 
         Raises:
-            Error: Propagated from the arithmetic.
+            BaseError: Propagated from the arithmetic.
         """
         return bigfloat_trigonometric.sin(self, self.precision)
 
@@ -1252,7 +1259,7 @@ struct BigFloat(
         self,
         precision: Int,
         rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
-    ) raises -> Self:
+    ) raises BaseError -> Self:
         """Returns the sine of this value, in radians, correctly rounded.
 
         Args:
@@ -1264,18 +1271,18 @@ struct BigFloat(
 
         Raises:
             ValueError: If `precision` is not positive.
-            Error: Propagated from the arithmetic.
+            BaseError: Propagated from the arithmetic.
         """
         return bigfloat_trigonometric.sin(self, precision, rounding_mode)
 
-    def cos(self) raises -> Self:
+    def cos(self) raises BaseError -> Self:
         """Returns the cosine of this value, in radians, correctly rounded.
 
         Returns:
             The value at this value's own precision, rounded half to even.
 
         Raises:
-            Error: Propagated from the arithmetic.
+            BaseError: Propagated from the arithmetic.
         """
         return bigfloat_trigonometric.cos(self, self.precision)
 
@@ -1283,7 +1290,7 @@ struct BigFloat(
         self,
         precision: Int,
         rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
-    ) raises -> Self:
+    ) raises BaseError -> Self:
         """Returns the cosine of this value, in radians, correctly rounded.
 
         Args:
@@ -1295,18 +1302,18 @@ struct BigFloat(
 
         Raises:
             ValueError: If `precision` is not positive.
-            Error: Propagated from the arithmetic.
+            BaseError: Propagated from the arithmetic.
         """
         return bigfloat_trigonometric.cos(self, precision, rounding_mode)
 
-    def tan(self) raises -> Self:
+    def tan(self) raises BaseError -> Self:
         """Returns the tangent of this value, in radians, correctly rounded.
 
         Returns:
             The value at this value's own precision, rounded half to even.
 
         Raises:
-            Error: Propagated from the arithmetic.
+            BaseError: Propagated from the arithmetic.
         """
         return bigfloat_trigonometric.tan(self, self.precision)
 
@@ -1314,7 +1321,7 @@ struct BigFloat(
         self,
         precision: Int,
         rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
-    ) raises -> Self:
+    ) raises BaseError -> Self:
         """Returns the tangent of this value, in radians, correctly rounded.
 
         Args:
@@ -1326,18 +1333,18 @@ struct BigFloat(
 
         Raises:
             ValueError: If `precision` is not positive.
-            Error: Propagated from the arithmetic.
+            BaseError: Propagated from the arithmetic.
         """
         return bigfloat_trigonometric.tan(self, precision, rounding_mode)
 
-    def cot(self) raises -> Self:
+    def cot(self) raises BaseError -> Self:
         """Returns the cotangent of this value, in radians, correctly rounded.
 
         Returns:
             The value at this value's own precision, rounded half to even.
 
         Raises:
-            Error: Propagated from the arithmetic.
+            BaseError: Propagated from the arithmetic.
         """
         return bigfloat_trigonometric.cot(self, self.precision)
 
@@ -1345,7 +1352,7 @@ struct BigFloat(
         self,
         precision: Int,
         rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
-    ) raises -> Self:
+    ) raises BaseError -> Self:
         """Returns the cotangent of this value, in radians, correctly rounded.
 
         Args:
@@ -1357,18 +1364,18 @@ struct BigFloat(
 
         Raises:
             ValueError: If `precision` is not positive.
-            Error: Propagated from the arithmetic.
+            BaseError: Propagated from the arithmetic.
         """
         return bigfloat_trigonometric.cot(self, precision, rounding_mode)
 
-    def csc(self) raises -> Self:
+    def csc(self) raises BaseError -> Self:
         """Returns the cosecant of this value, in radians, correctly rounded.
 
         Returns:
             The value at this value's own precision, rounded half to even.
 
         Raises:
-            Error: Propagated from the arithmetic.
+            BaseError: Propagated from the arithmetic.
         """
         return bigfloat_trigonometric.csc(self, self.precision)
 
@@ -1376,7 +1383,7 @@ struct BigFloat(
         self,
         precision: Int,
         rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
-    ) raises -> Self:
+    ) raises BaseError -> Self:
         """Returns the cosecant of this value, in radians, correctly rounded.
 
         Args:
@@ -1388,18 +1395,18 @@ struct BigFloat(
 
         Raises:
             ValueError: If `precision` is not positive.
-            Error: Propagated from the arithmetic.
+            BaseError: Propagated from the arithmetic.
         """
         return bigfloat_trigonometric.csc(self, precision, rounding_mode)
 
-    def sec(self) raises -> Self:
+    def sec(self) raises BaseError -> Self:
         """Returns the secant of this value, in radians, correctly rounded.
 
         Returns:
             The value at this value's own precision, rounded half to even.
 
         Raises:
-            Error: Propagated from the arithmetic.
+            BaseError: Propagated from the arithmetic.
         """
         return bigfloat_trigonometric.sec(self, self.precision)
 
@@ -1407,7 +1414,7 @@ struct BigFloat(
         self,
         precision: Int,
         rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
-    ) raises -> Self:
+    ) raises BaseError -> Self:
         """Returns the secant of this value, in radians, correctly rounded.
 
         Args:
@@ -1419,18 +1426,18 @@ struct BigFloat(
 
         Raises:
             ValueError: If `precision` is not positive.
-            Error: Propagated from the arithmetic.
+            BaseError: Propagated from the arithmetic.
         """
         return bigfloat_trigonometric.sec(self, precision, rounding_mode)
 
-    def arcsin(self) raises -> Self:
+    def arcsin(self) raises BaseError -> Self:
         """Returns the inverse sine of this value, correctly rounded.
 
         Returns:
             The value at this value's own precision, rounded half to even.
 
         Raises:
-            Error: Propagated from the arithmetic.
+            BaseError: Propagated from the arithmetic.
         """
         return bigfloat_trigonometric.arcsin(self, self.precision)
 
@@ -1438,7 +1445,7 @@ struct BigFloat(
         self,
         precision: Int,
         rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
-    ) raises -> Self:
+    ) raises BaseError -> Self:
         """Returns the inverse sine of this value, correctly rounded.
 
         Args:
@@ -1450,18 +1457,18 @@ struct BigFloat(
 
         Raises:
             ValueError: If `precision` is not positive.
-            Error: Propagated from the arithmetic.
+            BaseError: Propagated from the arithmetic.
         """
         return bigfloat_trigonometric.arcsin(self, precision, rounding_mode)
 
-    def arccos(self) raises -> Self:
+    def arccos(self) raises BaseError -> Self:
         """Returns the inverse cosine of this value, correctly rounded.
 
         Returns:
             The value at this value's own precision, rounded half to even.
 
         Raises:
-            Error: Propagated from the arithmetic.
+            BaseError: Propagated from the arithmetic.
         """
         return bigfloat_trigonometric.arccos(self, self.precision)
 
@@ -1469,7 +1476,7 @@ struct BigFloat(
         self,
         precision: Int,
         rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
-    ) raises -> Self:
+    ) raises BaseError -> Self:
         """Returns the inverse cosine of this value, correctly rounded.
 
         Args:
@@ -1481,18 +1488,18 @@ struct BigFloat(
 
         Raises:
             ValueError: If `precision` is not positive.
-            Error: Propagated from the arithmetic.
+            BaseError: Propagated from the arithmetic.
         """
         return bigfloat_trigonometric.arccos(self, precision, rounding_mode)
 
-    def arctan(self) raises -> Self:
+    def arctan(self) raises BaseError -> Self:
         """Returns the inverse tangent of this value, correctly rounded.
 
         Returns:
             The value at this value's own precision, rounded half to even.
 
         Raises:
-            Error: Propagated from the arithmetic.
+            BaseError: Propagated from the arithmetic.
         """
         return bigfloat_trigonometric.arctan(self, self.precision)
 
@@ -1500,7 +1507,7 @@ struct BigFloat(
         self,
         precision: Int,
         rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
-    ) raises -> Self:
+    ) raises BaseError -> Self:
         """Returns the inverse tangent of this value, correctly rounded.
 
         Args:
@@ -1512,18 +1519,18 @@ struct BigFloat(
 
         Raises:
             ValueError: If `precision` is not positive.
-            Error: Propagated from the arithmetic.
+            BaseError: Propagated from the arithmetic.
         """
         return bigfloat_trigonometric.arctan(self, precision, rounding_mode)
 
-    def sinh(self) raises -> Self:
+    def sinh(self) raises BaseError -> Self:
         """Returns the hyperbolic sine of this value, correctly rounded.
 
         Returns:
             The value at this value's own precision, rounded half to even.
 
         Raises:
-            Error: Propagated from the arithmetic.
+            BaseError: Propagated from the arithmetic.
         """
         return bigfloat_hyperbolic.sinh(self, self.precision)
 
@@ -1531,7 +1538,7 @@ struct BigFloat(
         self,
         precision: Int,
         rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
-    ) raises -> Self:
+    ) raises BaseError -> Self:
         """Returns the hyperbolic sine of this value, correctly rounded.
 
         Args:
@@ -1543,18 +1550,18 @@ struct BigFloat(
 
         Raises:
             ValueError: If `precision` is not positive.
-            Error: Propagated from the arithmetic.
+            BaseError: Propagated from the arithmetic.
         """
         return bigfloat_hyperbolic.sinh(self, precision, rounding_mode)
 
-    def cosh(self) raises -> Self:
+    def cosh(self) raises BaseError -> Self:
         """Returns the hyperbolic cosine of this value, correctly rounded.
 
         Returns:
             The value at this value's own precision, rounded half to even.
 
         Raises:
-            Error: Propagated from the arithmetic.
+            BaseError: Propagated from the arithmetic.
         """
         return bigfloat_hyperbolic.cosh(self, self.precision)
 
@@ -1562,7 +1569,7 @@ struct BigFloat(
         self,
         precision: Int,
         rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
-    ) raises -> Self:
+    ) raises BaseError -> Self:
         """Returns the hyperbolic cosine of this value, correctly rounded.
 
         Args:
@@ -1574,18 +1581,18 @@ struct BigFloat(
 
         Raises:
             ValueError: If `precision` is not positive.
-            Error: Propagated from the arithmetic.
+            BaseError: Propagated from the arithmetic.
         """
         return bigfloat_hyperbolic.cosh(self, precision, rounding_mode)
 
-    def tanh(self) raises -> Self:
+    def tanh(self) raises BaseError -> Self:
         """Returns the hyperbolic tangent of this value, correctly rounded.
 
         Returns:
             The value at this value's own precision, rounded half to even.
 
         Raises:
-            Error: Propagated from the arithmetic.
+            BaseError: Propagated from the arithmetic.
         """
         return bigfloat_hyperbolic.tanh(self, self.precision)
 
@@ -1593,7 +1600,7 @@ struct BigFloat(
         self,
         precision: Int,
         rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
-    ) raises -> Self:
+    ) raises BaseError -> Self:
         """Returns the hyperbolic tangent of this value, correctly rounded.
 
         Args:
@@ -1605,18 +1612,18 @@ struct BigFloat(
 
         Raises:
             ValueError: If `precision` is not positive.
-            Error: Propagated from the arithmetic.
+            BaseError: Propagated from the arithmetic.
         """
         return bigfloat_hyperbolic.tanh(self, precision, rounding_mode)
 
-    def arcsinh(self) raises -> Self:
+    def arcsinh(self) raises BaseError -> Self:
         """Returns the inverse hyperbolic sine of this value, correctly rounded.
 
         Returns:
             The value at this value's own precision, rounded half to even.
 
         Raises:
-            Error: Propagated from the arithmetic.
+            BaseError: Propagated from the arithmetic.
         """
         return bigfloat_hyperbolic.arcsinh(self, self.precision)
 
@@ -1624,7 +1631,7 @@ struct BigFloat(
         self,
         precision: Int,
         rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
-    ) raises -> Self:
+    ) raises BaseError -> Self:
         """Returns the inverse hyperbolic sine of this value, correctly rounded.
 
         Args:
@@ -1636,18 +1643,18 @@ struct BigFloat(
 
         Raises:
             ValueError: If `precision` is not positive.
-            Error: Propagated from the arithmetic.
+            BaseError: Propagated from the arithmetic.
         """
         return bigfloat_hyperbolic.arcsinh(self, precision, rounding_mode)
 
-    def arccosh(self) raises -> Self:
+    def arccosh(self) raises BaseError -> Self:
         """Returns the inverse hyperbolic cosine of this value, correctly rounded.
 
         Returns:
             The value at this value's own precision, rounded half to even.
 
         Raises:
-            Error: Propagated from the arithmetic.
+            BaseError: Propagated from the arithmetic.
         """
         return bigfloat_hyperbolic.arccosh(self, self.precision)
 
@@ -1655,7 +1662,7 @@ struct BigFloat(
         self,
         precision: Int,
         rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
-    ) raises -> Self:
+    ) raises BaseError -> Self:
         """Returns the inverse hyperbolic cosine of this value, correctly rounded.
 
         Args:
@@ -1667,18 +1674,18 @@ struct BigFloat(
 
         Raises:
             ValueError: If `precision` is not positive.
-            Error: Propagated from the arithmetic.
+            BaseError: Propagated from the arithmetic.
         """
         return bigfloat_hyperbolic.arccosh(self, precision, rounding_mode)
 
-    def arctanh(self) raises -> Self:
+    def arctanh(self) raises BaseError -> Self:
         """Returns the inverse hyperbolic tangent of this value, correctly rounded.
 
         Returns:
             The value at this value's own precision, rounded half to even.
 
         Raises:
-            Error: Propagated from the arithmetic.
+            BaseError: Propagated from the arithmetic.
         """
         return bigfloat_hyperbolic.arctanh(self, self.precision)
 
@@ -1686,7 +1693,7 @@ struct BigFloat(
         self,
         precision: Int,
         rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
-    ) raises -> Self:
+    ) raises BaseError -> Self:
         """Returns the inverse hyperbolic tangent of this value, correctly rounded.
 
         Args:
@@ -1698,18 +1705,18 @@ struct BigFloat(
 
         Raises:
             ValueError: If `precision` is not positive.
-            Error: Propagated from the arithmetic.
+            BaseError: Propagated from the arithmetic.
         """
         return bigfloat_hyperbolic.arctanh(self, precision, rounding_mode)
 
-    def gamma(self) raises -> Self:
+    def gamma(self) raises BaseError -> Self:
         """Returns the gamma function of this value, correctly rounded.
 
         Returns:
             The value at this value's own precision, rounded half to even.
 
         Raises:
-            Error: Propagated from the arithmetic.
+            BaseError: Propagated from the arithmetic.
         """
         return bigfloat_gamma.gamma(self, self.precision)
 
@@ -1717,7 +1724,7 @@ struct BigFloat(
         self,
         precision: Int,
         rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
-    ) raises -> Self:
+    ) raises BaseError -> Self:
         """Returns the gamma function of this value, correctly rounded.
 
         Args:
@@ -1731,18 +1738,18 @@ struct BigFloat(
             ValueError: If `precision` is not positive.
             OverflowError: If the result is too large or too small to
                 represent.
-            Error: Propagated from the arithmetic.
+            BaseError: Propagated from the arithmetic.
         """
         return bigfloat_gamma.gamma(self, precision, rounding_mode)
 
-    def lgamma(self) raises -> Self:
+    def lgamma(self) raises BaseError -> Self:
         """Returns the logarithm of `|gamma(x)|` for this value, correctly rounded.
 
         Returns:
             The value at this value's own precision, rounded half to even.
 
         Raises:
-            Error: Propagated from the arithmetic.
+            BaseError: Propagated from the arithmetic.
         """
         return bigfloat_gamma.lgamma(self, self.precision)
 
@@ -1750,7 +1757,7 @@ struct BigFloat(
         self,
         precision: Int,
         rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
-    ) raises -> Self:
+    ) raises BaseError -> Self:
         """Returns the logarithm of `|gamma(x)|` for this value, correctly rounded.
 
         Args:
@@ -1762,11 +1769,11 @@ struct BigFloat(
 
         Raises:
             ValueError: If `precision` is not positive.
-            Error: Propagated from the arithmetic.
+            BaseError: Propagated from the arithmetic.
         """
         return bigfloat_gamma.lgamma(self, precision, rounding_mode)
 
-    def digamma(self) raises -> Self:
+    def digamma(self) raises BaseError -> Self:
         """Returns the digamma function of this value, correctly rounded.
 
         Returns:
@@ -1774,7 +1781,7 @@ struct BigFloat(
 
         Raises:
             OverflowError: If the result is too large to represent.
-            Error: Propagated from the arithmetic.
+            BaseError: Propagated from the arithmetic.
         """
         return bigfloat_gamma.digamma(self, self.precision)
 
@@ -1782,7 +1789,7 @@ struct BigFloat(
         self,
         precision: Int,
         rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
-    ) raises -> Self:
+    ) raises BaseError -> Self:
         """Returns the digamma function of this value, correctly rounded.
 
         Args:
@@ -1795,11 +1802,11 @@ struct BigFloat(
         Raises:
             ValueError: If `precision` is not positive.
             OverflowError: If the result is too large to represent.
-            Error: Propagated from the arithmetic.
+            BaseError: Propagated from the arithmetic.
         """
         return bigfloat_gamma.digamma(self, precision, rounding_mode)
 
-    def beta(self, *, other: Self) raises -> Self:
+    def beta(self, *, other: Self) raises BaseError -> Self:
         """Returns the beta function of this value and another, correctly rounded.
 
         Args:
@@ -1813,7 +1820,7 @@ struct BigFloat(
             OverflowError: If the result is too large or too small to
                 represent, or an argument is too close to the smallest
                 exponent to work with.
-            Error: Propagated from the arithmetic.
+            BaseError: Propagated from the arithmetic.
         """
         return bigfloat_beta.beta(
             self, other, max(self.precision, other.precision)
@@ -1825,7 +1832,7 @@ struct BigFloat(
         rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
         *,
         other: Self,
-    ) raises -> Self:
+    ) raises BaseError -> Self:
         """Returns the beta function of this value and another, correctly rounded.
 
         Args:
@@ -1841,11 +1848,11 @@ struct BigFloat(
             OverflowError: If the result is too large or too small to
                 represent, or an argument is too close to the smallest
                 exponent to work with.
-            Error: Propagated from the arithmetic.
+            BaseError: Propagated from the arithmetic.
         """
         return bigfloat_beta.beta(self, other, precision, rounding_mode)
 
-    def erf(self) raises -> Self:
+    def erf(self) raises BaseError -> Self:
         """Returns the error function of this value, correctly rounded.
 
         Returns:
@@ -1854,7 +1861,7 @@ struct BigFloat(
         Raises:
             OverflowError: If this value is too close to the smallest exponent
                 to work with.
-            Error: Propagated from the arithmetic.
+            BaseError: Propagated from the arithmetic.
         """
         return bigfloat_erf.erf(self, self.precision)
 
@@ -1862,7 +1869,7 @@ struct BigFloat(
         self,
         precision: Int,
         rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
-    ) raises -> Self:
+    ) raises BaseError -> Self:
         """Returns the error function of this value, correctly rounded.
 
         Args:
@@ -1876,11 +1883,11 @@ struct BigFloat(
             ValueError: If `precision` is not positive.
             OverflowError: If this value is too close to the smallest exponent
                 to work with.
-            Error: Propagated from the arithmetic.
+            BaseError: Propagated from the arithmetic.
         """
         return bigfloat_erf.erf(self, precision, rounding_mode)
 
-    def erfc(self) raises -> Self:
+    def erfc(self) raises BaseError -> Self:
         """Returns `1 - erf(x)` for this value, correctly rounded.
 
         Returns:
@@ -1888,7 +1895,7 @@ struct BigFloat(
 
         Raises:
             OverflowError: If the result is too small to represent.
-            Error: Propagated from the arithmetic.
+            BaseError: Propagated from the arithmetic.
         """
         return bigfloat_erf.erfc(self, self.precision)
 
@@ -1896,7 +1903,7 @@ struct BigFloat(
         self,
         precision: Int,
         rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
-    ) raises -> Self:
+    ) raises BaseError -> Self:
         """Returns `1 - erf(x)` for this value, correctly rounded.
 
         Args:
@@ -1909,11 +1916,11 @@ struct BigFloat(
         Raises:
             ValueError: If `precision` is not positive.
             OverflowError: If the result is too small to represent.
-            Error: Propagated from the arithmetic.
+            BaseError: Propagated from the arithmetic.
         """
         return bigfloat_erf.erfc(self, precision, rounding_mode)
 
-    def zeta(self) raises -> Self:
+    def zeta(self) raises BaseError -> Self:
         """Returns the Riemann zeta function of this value, correctly rounded.
 
         Returns:
@@ -1921,7 +1928,7 @@ struct BigFloat(
 
         Raises:
             OverflowError: If the result is too large to represent.
-            Error: Propagated from the arithmetic.
+            BaseError: Propagated from the arithmetic.
         """
         return bigfloat_zeta.zeta(self, self.precision)
 
@@ -1929,7 +1936,7 @@ struct BigFloat(
         self,
         precision: Int,
         rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
-    ) raises -> Self:
+    ) raises BaseError -> Self:
         """Returns the Riemann zeta function of this value, correctly rounded.
 
         Args:
@@ -1942,7 +1949,7 @@ struct BigFloat(
         Raises:
             ValueError: If `precision` is not positive.
             OverflowError: If the result is too large to represent.
-            Error: Propagated from the arithmetic.
+            BaseError: Propagated from the arithmetic.
         """
         return bigfloat_zeta.zeta(self, precision, rounding_mode)
 
@@ -1955,14 +1962,14 @@ struct BigFloat(
     # precision and for the default rounding. With a precision, and optionally
     # a rounding mode, it is the free function asked for those.
 
-    def exp(self) raises -> Self:
+    def exp(self) raises BaseError -> Self:
         """Returns `e` to the power of this value, correctly rounded.
 
         Returns:
             The value at this value's own precision, rounded half to even.
 
         Raises:
-            Error: Propagated from the arithmetic.
+            BaseError: Propagated from the arithmetic.
         """
         return bigfloat_exponential.exp(self, self.precision)
 
@@ -1970,7 +1977,7 @@ struct BigFloat(
         self,
         precision: Int,
         rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
-    ) raises -> Self:
+    ) raises BaseError -> Self:
         """Returns `e` to the power of this value, correctly rounded.
 
         Args:
@@ -1982,11 +1989,11 @@ struct BigFloat(
 
         Raises:
             ValueError: If `precision` is not positive.
-            Error: Propagated from the arithmetic.
+            BaseError: Propagated from the arithmetic.
         """
         return bigfloat_exponential.exp(self, precision, rounding_mode)
 
-    def exp2(self) raises -> Self:
+    def exp2(self) raises BaseError -> Self:
         """Returns two to the power of this value, correctly rounded.
 
         Returns:
@@ -1994,7 +2001,7 @@ struct BigFloat(
             whole exponent gives an exact answer.
 
         Raises:
-            Error: Propagated from the arithmetic.
+            BaseError: Propagated from the arithmetic.
         """
         return bigfloat_exponential.exp2(self, self.precision)
 
@@ -2002,7 +2009,7 @@ struct BigFloat(
         self,
         precision: Int,
         rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
-    ) raises -> Self:
+    ) raises BaseError -> Self:
         """Returns two to the power of this value, correctly rounded.
 
         Args:
@@ -2014,11 +2021,11 @@ struct BigFloat(
 
         Raises:
             ValueError: If `precision` is not positive.
-            Error: Propagated from the arithmetic.
+            BaseError: Propagated from the arithmetic.
         """
         return bigfloat_exponential.exp2(self, precision, rounding_mode)
 
-    def exp10(self) raises -> Self:
+    def exp10(self) raises BaseError -> Self:
         """Returns ten to the power of this value, correctly rounded.
 
         Returns:
@@ -2026,7 +2033,7 @@ struct BigFloat(
             whole exponent at nought or above gives an exact answer.
 
         Raises:
-            Error: Propagated from the arithmetic.
+            BaseError: Propagated from the arithmetic.
         """
         return bigfloat_exponential.exp10(self, self.precision)
 
@@ -2034,7 +2041,7 @@ struct BigFloat(
         self,
         precision: Int,
         rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
-    ) raises -> Self:
+    ) raises BaseError -> Self:
         """Returns ten to the power of this value, correctly rounded.
 
         Args:
@@ -2046,11 +2053,11 @@ struct BigFloat(
 
         Raises:
             ValueError: If `precision` is not positive.
-            Error: Propagated from the arithmetic.
+            BaseError: Propagated from the arithmetic.
         """
         return bigfloat_exponential.exp10(self, precision, rounding_mode)
 
-    def expm1(self) raises -> Self:
+    def expm1(self) raises BaseError -> Self:
         """Returns `exp(x) - 1`, correctly rounded, without the cancellation.
 
         Returns:
@@ -2059,7 +2066,7 @@ struct BigFloat(
             computed as it reads keeps none.
 
         Raises:
-            Error: Propagated from the arithmetic.
+            BaseError: Propagated from the arithmetic.
         """
         return bigfloat_exponential.expm1(self, self.precision)
 
@@ -2067,7 +2074,7 @@ struct BigFloat(
         self,
         precision: Int,
         rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
-    ) raises -> Self:
+    ) raises BaseError -> Self:
         """Returns `exp(x) - 1`, correctly rounded, without the cancellation.
 
         Args:
@@ -2079,11 +2086,11 @@ struct BigFloat(
 
         Raises:
             ValueError: If `precision` is not positive.
-            Error: Propagated from the arithmetic.
+            BaseError: Propagated from the arithmetic.
         """
         return bigfloat_exponential.expm1(self, precision, rounding_mode)
 
-    def ln(self) raises -> Self:
+    def ln(self) raises BaseError -> Self:
         """Returns the natural logarithm of this value, correctly rounded.
 
         Returns:
@@ -2092,7 +2099,7 @@ struct BigFloat(
             rather than raising.
 
         Raises:
-            Error: Propagated from the arithmetic.
+            BaseError: Propagated from the arithmetic.
         """
         return bigfloat_exponential.ln(self, self.precision)
 
@@ -2100,7 +2107,7 @@ struct BigFloat(
         self,
         precision: Int,
         rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
-    ) raises -> Self:
+    ) raises BaseError -> Self:
         """Returns the natural logarithm of this value, correctly rounded.
 
         Args:
@@ -2112,11 +2119,11 @@ struct BigFloat(
 
         Raises:
             ValueError: If `precision` is not positive.
-            Error: Propagated from the arithmetic.
+            BaseError: Propagated from the arithmetic.
         """
         return bigfloat_exponential.ln(self, precision, rounding_mode)
 
-    def log2(self) raises -> Self:
+    def log2(self) raises BaseError -> Self:
         """Returns the base-two logarithm of this value, correctly rounded.
 
         Returns:
@@ -2124,7 +2131,7 @@ struct BigFloat(
             A power of two gives an exact answer.
 
         Raises:
-            Error: Propagated from the arithmetic.
+            BaseError: Propagated from the arithmetic.
         """
         return bigfloat_exponential.log2(self, self.precision)
 
@@ -2132,7 +2139,7 @@ struct BigFloat(
         self,
         precision: Int,
         rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
-    ) raises -> Self:
+    ) raises BaseError -> Self:
         """Returns the base-two logarithm of this value, correctly rounded.
 
         Args:
@@ -2144,11 +2151,11 @@ struct BigFloat(
 
         Raises:
             ValueError: If `precision` is not positive.
-            Error: Propagated from the arithmetic.
+            BaseError: Propagated from the arithmetic.
         """
         return bigfloat_exponential.log2(self, precision, rounding_mode)
 
-    def log10(self) raises -> Self:
+    def log10(self) raises BaseError -> Self:
         """Returns the base-ten logarithm of this value, correctly rounded.
 
         Returns:
@@ -2156,7 +2163,7 @@ struct BigFloat(
             A power of ten gives an exact answer.
 
         Raises:
-            Error: Propagated from the arithmetic.
+            BaseError: Propagated from the arithmetic.
         """
         return bigfloat_exponential.log10(self, self.precision)
 
@@ -2164,7 +2171,7 @@ struct BigFloat(
         self,
         precision: Int,
         rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
-    ) raises -> Self:
+    ) raises BaseError -> Self:
         """Returns the base-ten logarithm of this value, correctly rounded.
 
         Args:
@@ -2176,11 +2183,11 @@ struct BigFloat(
 
         Raises:
             ValueError: If `precision` is not positive.
-            Error: Propagated from the arithmetic.
+            BaseError: Propagated from the arithmetic.
         """
         return bigfloat_exponential.log10(self, precision, rounding_mode)
 
-    def log(self, *, base: Self) raises -> Self:
+    def log(self, *, base: Self) raises BaseError -> Self:
         """Returns the logarithm of this value in an arbitrary base, correctly rounded.
 
         Args:
@@ -2192,7 +2199,7 @@ struct BigFloat(
             not a base gives a NaN rather than raising.
 
         Raises:
-            Error: Propagated from the arithmetic.
+            BaseError: Propagated from the arithmetic.
         """
         return bigfloat_exponential.log(
             self,
@@ -2207,7 +2214,7 @@ struct BigFloat(
         rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
         *,
         base: Self,
-    ) raises -> Self:
+    ) raises BaseError -> Self:
         """Returns the logarithm of this value in an arbitrary base, correctly rounded.
 
         Args:
@@ -2220,11 +2227,11 @@ struct BigFloat(
 
         Raises:
             ValueError: If `precision` is not positive.
-            Error: Propagated from the arithmetic.
+            BaseError: Propagated from the arithmetic.
         """
         return bigfloat_exponential.log(self, base, precision, rounding_mode)
 
-    def log1p(self) raises -> Self:
+    def log1p(self) raises BaseError -> Self:
         """Returns `ln(1 + x)`, correctly rounded, without the cancellation.
 
         Returns:
@@ -2233,7 +2240,7 @@ struct BigFloat(
             computed as it reads keeps none.
 
         Raises:
-            Error: Propagated from the arithmetic.
+            BaseError: Propagated from the arithmetic.
         """
         return bigfloat_exponential.log1p(self, self.precision)
 
@@ -2241,7 +2248,7 @@ struct BigFloat(
         self,
         precision: Int,
         rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
-    ) raises -> Self:
+    ) raises BaseError -> Self:
         """Returns `ln(1 + x)`, correctly rounded, without the cancellation.
 
         Args:
@@ -2253,7 +2260,7 @@ struct BigFloat(
 
         Raises:
             ValueError: If `precision` is not positive.
-            Error: Propagated from the arithmetic.
+            BaseError: Propagated from the arithmetic.
         """
         return bigfloat_exponential.log1p(self, precision, rounding_mode)
 
@@ -2261,7 +2268,7 @@ struct BigFloat(
     # The power
     # ===------------------------------------------------------------------=== #
 
-    def power(self, *, exponent: Self) raises -> Self:
+    def power(self, *, exponent: Self) raises BaseError -> Self:
         """Returns this value raised to a power, correctly rounded.
 
         Args:
@@ -2275,7 +2282,7 @@ struct BigFloat(
 
         Raises:
             OverflowError: If the answer's exponent would not fit an `Int`.
-            Error: Propagated from the arithmetic.
+            BaseError: Propagated from the arithmetic.
         """
         return bigfloat_power.power(
             self,
@@ -2290,7 +2297,7 @@ struct BigFloat(
         rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
         *,
         exponent: Self,
-    ) raises -> Self:
+    ) raises BaseError -> Self:
         """Returns this value raised to a power, correctly rounded.
 
         Args:
@@ -2304,11 +2311,11 @@ struct BigFloat(
         Raises:
             ValueError: If `precision` is not positive.
             OverflowError: If the answer's exponent would not fit an `Int`.
-            Error: Propagated from the arithmetic.
+            BaseError: Propagated from the arithmetic.
         """
         return bigfloat_power.power(self, exponent, precision, rounding_mode)
 
-    def __pow__(self, exponent: Self) raises -> Self:
+    def __pow__(self, exponent: Self) raises BaseError -> Self:
         """Returns this value raised to a power, correctly rounded.
 
         Args:
@@ -2319,11 +2326,11 @@ struct BigFloat(
 
         Raises:
             OverflowError: If the answer's exponent would not fit an `Int`.
-            Error: Propagated from the arithmetic.
+            BaseError: Propagated from the arithmetic.
         """
         return self.power(exponent=exponent)
 
-    def __truediv__(self, other: Self) raises -> Self:
+    def __truediv__(self, other: Self) raises BaseError -> Self:
         """Returns the quotient, correctly rounded.
 
         Args:
@@ -2335,7 +2342,7 @@ struct BigFloat(
             float.
 
         Raises:
-            Error: Propagated from the arithmetic.
+            BaseError: Propagated from the arithmetic.
         """
         return bigfloat_arithmetics.divide(
             self,
@@ -2349,7 +2356,7 @@ struct BigFloat(
     # implicit constructor and handed to these. The in-place ones round as
     # the plain operators do, to the wider of the two precisions.
 
-    def __radd__(self, other: Self) raises -> Self:
+    def __radd__(self, other: Self) raises BaseError -> Self:
         """The sum with the value on the left, correctly rounded.
 
         Args:
@@ -2359,11 +2366,11 @@ struct BigFloat(
             What `other + self` returns.
 
         Raises:
-            Error: Propagated from the arithmetic.
+            BaseError: Propagated from the arithmetic.
         """
         return other + self
 
-    def __rsub__(self, other: Self) raises -> Self:
+    def __rsub__(self, other: Self) raises BaseError -> Self:
         """The difference with the value on the left, correctly rounded.
 
         Args:
@@ -2373,11 +2380,11 @@ struct BigFloat(
             What `other - self` returns.
 
         Raises:
-            Error: Propagated from the arithmetic.
+            BaseError: Propagated from the arithmetic.
         """
         return other - self
 
-    def __rmul__(self, other: Self) raises -> Self:
+    def __rmul__(self, other: Self) raises BaseError -> Self:
         """The product with the value on the left, correctly rounded.
 
         Args:
@@ -2387,11 +2394,11 @@ struct BigFloat(
             What `other * self` returns.
 
         Raises:
-            Error: Propagated from the arithmetic.
+            BaseError: Propagated from the arithmetic.
         """
         return other * self
 
-    def __rtruediv__(self, other: Self) raises -> Self:
+    def __rtruediv__(self, other: Self) raises BaseError -> Self:
         """The quotient with the value on the left, correctly rounded.
 
         Args:
@@ -2401,11 +2408,11 @@ struct BigFloat(
             What `other / self` returns.
 
         Raises:
-            Error: Propagated from the arithmetic.
+            BaseError: Propagated from the arithmetic.
         """
         return other / self
 
-    def __rpow__(self, base: Self) raises -> Self:
+    def __rpow__(self, base: Self) raises BaseError -> Self:
         """The base on the left raised to this value, correctly rounded.
 
         Args:
@@ -2416,55 +2423,55 @@ struct BigFloat(
 
         Raises:
             OverflowError: If the answer's exponent would not fit an `Int`.
-            Error: Propagated from the arithmetic.
+            BaseError: Propagated from the arithmetic.
         """
         return base**self
 
-    def __iadd__(mut self, other: Self) raises:
+    def __iadd__(mut self, other: Self) raises BaseError:
         """Adds in place, at the wider of the two precisions.
 
         Args:
             other: The value to add.
 
         Raises:
-            Error: Propagated from the arithmetic.
+            BaseError: Propagated from the arithmetic.
         """
         self = self + other
 
-    def __isub__(mut self, other: Self) raises:
+    def __isub__(mut self, other: Self) raises BaseError:
         """Subtracts in place, at the wider of the two precisions.
 
         Args:
             other: The value to take away.
 
         Raises:
-            Error: Propagated from the arithmetic.
+            BaseError: Propagated from the arithmetic.
         """
         self = self - other
 
-    def __imul__(mut self, other: Self) raises:
+    def __imul__(mut self, other: Self) raises BaseError:
         """Multiplies in place, at the wider of the two precisions.
 
         Args:
             other: The value to multiply by.
 
         Raises:
-            Error: Propagated from the arithmetic.
+            BaseError: Propagated from the arithmetic.
         """
         self = self * other
 
-    def __itruediv__(mut self, other: Self) raises:
+    def __itruediv__(mut self, other: Self) raises BaseError:
         """Divides in place, at the wider of the two precisions.
 
         Args:
             other: The value to divide by.
 
         Raises:
-            Error: Propagated from the arithmetic.
+            BaseError: Propagated from the arithmetic.
         """
         self = self / other
 
-    def __ipow__(mut self, exponent: Self) raises:
+    def __ipow__(mut self, exponent: Self) raises BaseError:
         """Raises to a power in place, at the wider of the two precisions.
 
         Args:
@@ -2472,7 +2479,7 @@ struct BigFloat(
 
         Raises:
             OverflowError: If the answer's exponent would not fit an `Int`.
-            Error: Propagated from the arithmetic.
+            BaseError: Propagated from the arithmetic.
         """
         self = self**exponent
 
@@ -2568,7 +2575,7 @@ struct BigFloat(
         *,
         rel_tol: Self = bigfloat_comparison.default_rel_tol(),
         abs_tol: Self = Self(),
-    ) raises -> Bool:
+    ) raises BaseError -> Bool:
         """Returns whether two values are close, as Python's `math.isclose()`
         does: `|a - b| <= max(rel_tol * max(|a|, |b|), abs_tol)`.
 
@@ -2588,7 +2595,7 @@ struct BigFloat(
             ValueError: If a tolerance is negative.
             OverflowError: If the exponents are so near the ends of `Int` that
                 the difference or the tolerance has none.
-            Error: If the underlying arithmetic fails.
+            BaseError: If the underlying arithmetic fails.
         """
         return bigfloat_comparison.is_close(self, other, rel_tol, abs_tol)
 
@@ -2631,7 +2638,7 @@ struct BigFloat(
     # where the reasoning lives. They are here because a caller holding a
     # value reaches for `x.logb()` before reaching for a module.
 
-    def next_plus(self, precision: Int) raises -> Self:
+    def next_plus(self, precision: Int) raises BaseError -> Self:
         """The smallest representable value above this one.
 
         Args:
@@ -2641,11 +2648,11 @@ struct BigFloat(
             The next value toward positive infinity, at `precision` bits.
 
         Raises:
-            Error: Propagated from `ieee.next_plus()`.
+            BaseError: Propagated from `ieee.next_plus()`.
         """
         return bigfloat_ieee.next_plus(self, precision)
 
-    def next_minus(self, precision: Int) raises -> Self:
+    def next_minus(self, precision: Int) raises BaseError -> Self:
         """The largest representable value below this one.
 
         Args:
@@ -2655,11 +2662,11 @@ struct BigFloat(
             The next value toward negative infinity, at `precision` bits.
 
         Raises:
-            Error: Propagated from `ieee.next_minus()`.
+            BaseError: Propagated from `ieee.next_minus()`.
         """
         return bigfloat_ieee.next_minus(self, precision)
 
-    def next_toward(self, other: Self, precision: Int) raises -> Self:
+    def next_toward(self, other: Self, precision: Int) raises BaseError -> Self:
         """The value next to this one in the direction of `other`.
 
         Args:
@@ -2671,11 +2678,11 @@ struct BigFloat(
             `other`'s sign when the two are numerically equal.
 
         Raises:
-            Error: Propagated from `ieee.next_toward()`.
+            BaseError: Propagated from `ieee.next_toward()`.
         """
         return bigfloat_ieee.next_toward(self, other, precision)
 
-    def logb(self) raises -> BigInt:
+    def logb(self) raises BaseError -> BigInt:
         """Where this value's leading bit sits, which is `floor(log2(|x|))`.
 
         Returns:
@@ -2683,12 +2690,12 @@ struct BigFloat(
             that gives it can leave an `Int`.
 
         Raises:
-            Error: Propagated from `ieee.logb()`, which refuses a zero, an
+            BaseError: Propagated from `ieee.logb()`, which refuses a zero, an
                 infinity and a NaN.
         """
         return bigfloat_ieee.logb(self)
 
-    def scaleb(self, n: Int) raises -> Self:
+    def scaleb(self, n: Int) raises BaseError -> Self:
         """This value times `2^n`, exactly.
 
         Args:
@@ -2698,7 +2705,7 @@ struct BigFloat(
             The scaled value, at this one's own precision.
 
         Raises:
-            Error: Propagated from `ieee.scaleb()`.
+            BaseError: Propagated from `ieee.scaleb()`.
         """
         return bigfloat_ieee.scaleb(self, n)
 
@@ -2746,7 +2753,7 @@ struct BigFloat(
         """
         return bigfloat_ieee.is_integer(self)
 
-    def truncate(self) raises -> Self:
+    def truncate(self) raises BaseError -> Self:
         """This value with its fractional part removed.
 
         Returns:
@@ -2754,35 +2761,35 @@ struct BigFloat(
             precision.
 
         Raises:
-            Error: Propagated from `ieee.truncate()`.
+            BaseError: Propagated from `ieee.truncate()`.
         """
         return bigfloat_ieee.truncate(self)
 
-    def floor(self) raises -> Self:
+    def floor(self) raises BaseError -> Self:
         """The largest whole number at or below this value.
 
         Returns:
             The floor, at this value's own precision.
 
         Raises:
-            Error: Propagated from `ieee.floor()`.
+            BaseError: Propagated from `ieee.floor()`.
         """
         return bigfloat_ieee.floor(self)
 
-    def ceil(self) raises -> Self:
+    def ceil(self) raises BaseError -> Self:
         """The smallest whole number at or above this value.
 
         Returns:
             The ceiling, at this value's own precision.
 
         Raises:
-            Error: Propagated from `ieee.ceil()`.
+            BaseError: Propagated from `ieee.ceil()`.
         """
         return bigfloat_ieee.ceil(self)
 
     def round_to_integer(
         self, rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN
-    ) raises -> Self:
+    ) raises BaseError -> Self:
         """This value rounded to a whole number in any of the seven modes.
 
         Args:
@@ -2793,11 +2800,11 @@ struct BigFloat(
             precision.
 
         Raises:
-            Error: Propagated from `ieee.round_to_integer()`.
+            BaseError: Propagated from `ieee.round_to_integer()`.
         """
         return bigfloat_ieee.round_to_integer(self, rounding_mode)
 
-    def __trunc__(self) raises -> Self:
+    def __trunc__(self) raises BaseError -> Self:
         """This value truncated toward zero.
 
         Returns:
@@ -2805,29 +2812,29 @@ struct BigFloat(
             for.
 
         Raises:
-            Error: Propagated from `truncate()`.
+            BaseError: Propagated from `truncate()`.
         """
         return self.truncate()
 
-    def __floor__(self) raises -> Self:
+    def __floor__(self) raises BaseError -> Self:
         """The largest whole number at or below this value.
 
         Returns:
             What `floor()` returns, under the name `math.floor()` asks for.
 
         Raises:
-            Error: Propagated from `floor()`.
+            BaseError: Propagated from `floor()`.
         """
         return self.floor()
 
-    def __ceil__(self) raises -> Self:
+    def __ceil__(self) raises BaseError -> Self:
         """The smallest whole number at or above this value.
 
         Returns:
             What `ceil()` returns, under the name `math.ceil()` asks for.
 
         Raises:
-            Error: Propagated from `ceil()`.
+            BaseError: Propagated from `ceil()`.
         """
         return self.ceil()
 
@@ -2837,7 +2844,7 @@ struct BigFloat(
         third: Self,
         precision: Int,
         rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
-    ) raises -> Self:
+    ) raises BaseError -> Self:
         """`self * other + third` with a single rounding.
 
         Args:
@@ -2851,7 +2858,7 @@ struct BigFloat(
             product having been formed without rounding.
 
         Raises:
-            Error: Propagated from `ieee.fma()`.
+            BaseError: Propagated from `ieee.fma()`.
         """
         return bigfloat_ieee.fma(self, other, third, precision, rounding_mode)
 
@@ -2860,7 +2867,7 @@ struct BigFloat(
         other: Self,
         precision: Int,
         rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
-    ) raises -> Self:
+    ) raises BaseError -> Self:
         """IEEE 754's remainder: `self - other * n`, `n` the nearest integer.
 
         Args:
@@ -2873,7 +2880,7 @@ struct BigFloat(
             The remainder, at most half of `other` in magnitude.
 
         Raises:
-            Error: Propagated from `ieee.remainder()`.
+            BaseError: Propagated from `ieee.remainder()`.
         """
         return bigfloat_ieee.remainder(self, other, precision, rounding_mode)
 
@@ -2882,7 +2889,7 @@ struct BigFloat(
         other: Self,
         precision: Int,
         rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
-    ) raises -> Self:
+    ) raises BaseError -> Self:
         """C's `fmod`: `self - other * n`, `n` the quotient truncated.
 
         Args:
@@ -2896,7 +2903,7 @@ struct BigFloat(
             `other`'s.
 
         Raises:
-            Error: Propagated from `ieee.fmod()`.
+            BaseError: Propagated from `ieee.fmod()`.
         """
         return bigfloat_ieee.fmod(self, other, precision, rounding_mode)
 
@@ -2909,7 +2916,7 @@ struct BigFloat(
         value: BigDecimal,
         precision: Int = PRECISION,
         rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
-    ) raises -> Self:
+    ) raises BaseError -> Self:
         """Builds the nearest float to a decimal value.
 
         Args:
@@ -2923,7 +2930,7 @@ struct BigFloat(
 
         Raises:
             ValueError: If `precision` is not positive.
-            Error: Propagated from the conversion.
+            BaseError: Propagated from the conversion.
         """
         var parts = from_decimal_parts(
             BigInt.from_biguint(value.coefficient),
@@ -2940,7 +2947,7 @@ struct BigFloat(
         )
 
     @staticmethod
-    def from_string(value: StringSpan) raises -> Self:
+    def from_string(value: StringSpan) raises BaseError -> Self:
         """Parses decimal text at the default precision.
 
         Args:
@@ -2950,7 +2957,7 @@ struct BigFloat(
             The value, at `PRECISION` bits.
 
         Raises:
-            Error: Propagated from the parsing.
+            BaseError: Propagated from the parsing.
 
         Notes:
 
@@ -2966,7 +2973,7 @@ struct BigFloat(
         text: StringSpan,
         precision: Int,
         rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
-    ) raises -> Self:
+    ) raises BaseError -> Self:
         """Parses decimal text, or one of the three names.
 
         Args:
@@ -2982,7 +2989,7 @@ struct BigFloat(
 
         Raises:
             ValueError: If `precision` is not positive.
-            Error: If the text is not a number, propagated from `BigDecimal`.
+            BaseError: If the text is not a number, propagated from `BigDecimal`.
 
         Notes:
 
@@ -3005,7 +3012,7 @@ struct BigFloat(
             return Self.infinity(precision, True)
         return Self.from_bigdecimal(BigDecimal(text), precision, rounding_mode)
 
-    def to_bigdecimal(self) raises -> BigDecimal:
+    def to_bigdecimal(self) raises BaseError -> BigDecimal:
         """This value as an exact decimal.
 
         Returns:
@@ -3015,7 +3022,7 @@ struct BigFloat(
         Raises:
             ValueError: If the value is infinite or a NaN, neither of which a
                 `BigDecimal` can hold.
-            Error: Propagated from the conversion.
+            BaseError: Propagated from the conversion.
 
         Notes:
 
@@ -3040,7 +3047,7 @@ struct BigFloat(
         self,
         digits: Int,
         rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
-    ) raises -> BigDecimal:
+    ) raises BaseError -> BigDecimal:
         """This value as a decimal of `digits` significant digits.
 
         Args:
@@ -3053,7 +3060,7 @@ struct BigFloat(
         Raises:
             ValueError: If `digits` is not positive, or the value is infinite
                 or a NaN.
-            Error: Propagated from the conversion.
+            BaseError: Propagated from the conversion.
 
         Notes:
 
@@ -3101,7 +3108,7 @@ struct BigFloat(
         self,
         digits: Int = 0,
         rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
-    ) raises -> String:
+    ) raises BaseError -> String:
         """This value as decimal text.
 
         Args:
@@ -3113,7 +3120,7 @@ struct BigFloat(
             The text, with `NaN`, `Infinity` and `-Infinity` spelled out.
 
         Raises:
-            Error: Propagated from the conversion.
+            BaseError: Propagated from the conversion.
         """
         if self.is_nan():
             return String("NaN")
@@ -3122,7 +3129,7 @@ struct BigFloat(
         var wanted = digits if digits > 0 else self.decimal_digits()
         return String(self.to_bigdecimal_rounded(wanted, rounding_mode))
 
-    def internal_representation(self) raises -> String:
+    def internal_representation(self) raises BaseError -> String:
         """The parts, for looking at what a value really holds.
 
         Returns:
@@ -3130,7 +3137,7 @@ struct BigFloat(
             `significand p exponent @ precision`.
 
         Raises:
-            Error: Propagated from the formatting.
+            BaseError: Propagated from the formatting.
         """
         if self.is_nan():
             return String("NaN")

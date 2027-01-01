@@ -67,7 +67,7 @@ from decimo.bigfloat.rounding import (
 from decimo.bigint.bigint import BigInt
 from decimo.bigint.bitwise import trailing_zeros
 from decimo.bigint.exponential import sqrt_rem
-from decimo.errors import OverflowError, RuntimeError
+from decimo.errors import BaseError, OverflowError, RuntimeError
 from decimo.rounding_mode import RoundingMode
 
 
@@ -122,7 +122,7 @@ def _is_one(x: BigFloat) -> Bool:
     return trailing_zeros(x.significand) == x.precision - 1
 
 
-def _odd_part_position(x: BigFloat) raises -> BigInt:
+def _odd_part_position(x: BigFloat) raises BaseError -> BigInt:
     """Where `x`'s odd part sits: `x` is `odd * 2^position`.
 
     Args:
@@ -132,7 +132,7 @@ def _odd_part_position(x: BigFloat) raises -> BigInt:
         The position, as a `BigInt`.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
 
     Notes:
 
@@ -145,7 +145,7 @@ def _odd_part_position(x: BigFloat) raises -> BigInt:
     return BigInt(x.exponent) + BigInt(trailing_zeros(x.significand))
 
 
-def _as_exponent(value: BigInt) raises -> Int:
+def _as_exponent(value: BigInt) raises BaseError -> Int:
     """An exponent worked out in `BigInt`, back as an `Int`.
 
     Args:
@@ -167,7 +167,7 @@ def _as_exponent(value: BigInt) raises -> Int:
         )
 
 
-def _whole_degree(y: BigFloat) raises -> Optional[Int]:
+def _whole_degree(y: BigFloat) raises BaseError -> Optional[Int]:
     """A whole exponent as an `Int`, with its sign.
 
     Args:
@@ -178,7 +178,7 @@ def _whole_degree(y: BigFloat) raises -> Optional[Int]:
         fit one.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
 
     Notes:
 
@@ -223,7 +223,7 @@ def _dyadic_parts(y: BigFloat) -> Tuple[BigInt, Int]:
     return (y.significand >> zeros, -(y.exponent + zeros))
 
 
-def _exact_square_root(x: BigFloat) raises -> Optional[BigFloat]:
+def _exact_square_root(x: BigFloat) raises BaseError -> Optional[BigFloat]:
     """The square root of a positive value, when it is exact.
 
     Args:
@@ -234,7 +234,7 @@ def _exact_square_root(x: BigFloat) raises -> Optional[BigFloat]:
         otherwise.
 
     Raises:
-        Error: Propagated from the root.
+        BaseError: Propagated from the root.
 
     Notes:
 
@@ -263,7 +263,7 @@ def _exact_square_root(x: BigFloat) raises -> Optional[BigFloat]:
 
 def _integer_power_at_width(
     x: BigFloat, degree: Int, width: Int
-) raises -> BigFloat:
+) raises BaseError -> BigFloat:
     """`x` to a whole `degree` by squaring, to `width` bits.
 
     Args:
@@ -276,7 +276,7 @@ def _integer_power_at_width(
 
     Raises:
         OverflowError: If the answer's exponent would not fit an `Int`.
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
 
     Notes:
 
@@ -323,7 +323,7 @@ def _integer_power_at_width(
 
 def _integer_power(
     x: BigFloat, degree: Int, precision: Int, rounding_mode: RoundingMode
-) raises -> BigFloat:
+) raises BaseError -> BigFloat:
     """`x` to a whole `degree`, correctly rounded.
 
     Args:
@@ -337,7 +337,7 @@ def _integer_power(
 
     Raises:
         OverflowError: If the answer's exponent would not fit an `Int`.
-        Error: If the rounding cannot be decided, or propagated from the
+        BaseError: If the rounding cannot be decided, or propagated from the
             arithmetic.
 
     Notes:
@@ -449,7 +449,7 @@ def _integer_power(
 
 def _exact_dyadic_power(
     x: BigFloat, y: BigFloat, precision: Int, rounding_mode: RoundingMode
-) raises -> Optional[BigFloat]:
+) raises BaseError -> Optional[BigFloat]:
     """`x ** y` for a fractional `y`, when the answer is exact.
 
     Args:
@@ -465,7 +465,7 @@ def _exact_dyadic_power(
 
     Raises:
         OverflowError: If the answer's exponent would not fit an `Int`.
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
 
     Notes:
 
@@ -517,7 +517,7 @@ def _exact_dyadic_power(
     return _integer_power(root, degree, precision, rounding_mode)
 
 
-def _magnitude(x: BigFloat) raises -> BigFloat:
+def _magnitude(x: BigFloat) raises BaseError -> BigFloat:
     """`|x|` for a finite value.
 
     Args:
@@ -527,7 +527,7 @@ def _magnitude(x: BigFloat) raises -> BigFloat:
         The same value without its sign.
 
     Raises:
-        Error: Propagated from the construction.
+        BaseError: Propagated from the construction.
     """
     return BigFloat(
         significand=x.significand,
@@ -539,7 +539,7 @@ def _magnitude(x: BigFloat) raises -> BigFloat:
 
 def _power_at_width(
     x: BigFloat, y: BigFloat, width: Int, negative: Bool
-) raises -> BigFloat:
+) raises BaseError -> BigFloat:
     """`x ** y` to `width` bits, as `exp(y ln x)`.
 
     Args:
@@ -555,7 +555,7 @@ def _power_at_width(
 
     Raises:
         OverflowError: If the answer's exponent would not fit an `Int`.
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
 
     Notes:
 
@@ -603,7 +603,7 @@ def power(
     y: BigFloat,
     precision: Int,
     rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
-) raises -> BigFloat:
+) raises BaseError -> BigFloat:
     """One value raised to the power of another, correctly rounded.
 
     Args:
@@ -618,7 +618,7 @@ def power(
     Raises:
         ValueError: If `precision` is not positive.
         OverflowError: If the answer's exponent would not fit an `Int`.
-        Error: If the rounding cannot be decided, or propagated from the
+        BaseError: If the rounding cannot be decided, or propagated from the
             arithmetic.
 
     Notes:

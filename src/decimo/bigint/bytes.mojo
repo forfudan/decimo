@@ -21,7 +21,7 @@ The bytes are those of Python's `int.to_bytes()` and `int.from_bytes()`: base
 """
 
 from decimo.bigint.bigint import BigInt, Magnitude
-from decimo.errors import OverflowError, ValueError
+from decimo.errors import BaseError, OverflowError, ValueError
 
 
 def _shortest_length(value: BigInt, signed: Bool) -> Int:
@@ -46,7 +46,7 @@ def _shortest_length(value: BigInt, signed: Bool) -> Int:
 
 def to_bytes(
     value: BigInt, length: Optional[Int], little_endian: Bool, signed: Bool
-) raises -> List[UInt8]:
+) raises BaseError -> List[UInt8]:
     """Returns the bytes of a value.
 
     Args:

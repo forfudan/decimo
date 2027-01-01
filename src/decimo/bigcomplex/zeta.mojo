@@ -117,7 +117,7 @@ has to be added up. Each prime takes a logarithm with as many digits."""
 
 def zeta(
     z: BigComplex, precision: Int, rounding_mode: RoundingMode
-) raises -> BigComplex:
+) raises BaseError -> BigComplex:
     """Returns the Riemann zeta function, each part correctly rounded.
 
     For a real `z` the imaginary part is a zero, with the sign that makes
@@ -135,7 +135,7 @@ def zeta(
         ValueError: If `z` is one, or the precision is not positive.
         OverflowError: If a part is too large or too small to hold, or the
             imaginary part of `z` is so large that the sum has too many terms.
-        Error: If the rounding of a part could not be decided.
+        BaseError: If the rounding of a part could not be decided.
     """
     _check_precision(precision, "BigComplex.zeta()")
     ref a = z.real
@@ -190,7 +190,7 @@ def zeta(
     return answer.conjugate() if z.imag.sign else answer^
 
 
-def _is_falling(a: BigDecimal, most: Int) raises -> Bool:
+def _is_falling(a: BigDecimal, most: Int) raises BaseError -> Bool:
     """Returns whether `zeta'(a)` is negative.
 
     Args:
@@ -202,7 +202,7 @@ def _is_falling(a: BigDecimal, most: Int) raises -> Bool:
         neighbours of `-2`, `-4`, `-6` and so on.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
     """
     if not a.sign or a >= BigDecimal(-2):
         return True
@@ -234,7 +234,7 @@ def _beside_the_pole[
     is_real: Bool
 ](
     a: BigDecimal, b: BigDecimal, precision: Int, rounding_mode: RoundingMode
-) raises -> Optional[BigDecimal]:
+) raises BaseError -> Optional[BigDecimal]:
     """Returns a part of `zeta(a + bi)` close to the pole.
 
     With `w = d + bi` the distance to one, Euler's constant `g` and another
@@ -260,7 +260,7 @@ def _beside_the_pole[
 
     Raises:
         OverflowError: If the part is too large or too small to hold.
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
     """
     if _size(b) > _CLOSE or a.sign or _size(a) < 0 or _size(a) > 1:
         return None
@@ -302,7 +302,7 @@ def _beside_the_pole[
     )
 
 
-def _slope_at_the_pole(width: Int) raises -> BigDecimal:
+def _slope_at_the_pole(width: Int) raises BaseError -> BigDecimal:
     """Returns the derivative of `zeta(z) - 1/(z - 1)` at one.
 
     Args:
@@ -312,7 +312,7 @@ def _slope_at_the_pole(width: Int) raises -> BigDecimal:
         The value, `0.0728...`, off by about a unit.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
     """
     # At `1 + hi` the imaginary part is `-1/h` and `h` times the value.
     var place = -(width // 2) - 2
@@ -330,7 +330,7 @@ def _slope_at_the_pole(width: Int) raises -> BigDecimal:
 
 def _beside_minus_a_half(
     a: BigDecimal, b: BigDecimal, precision: Int, rounding_mode: RoundingMode
-) raises -> Optional[BigDecimal]:
+) raises BaseError -> Optional[BigDecimal]:
     """Returns the real part of `zeta(a + bi)` close to zero.
 
     It is `-1/2 - 0.918... a + 1.003... (b^2 - a^2)` there, so only the side
@@ -347,7 +347,7 @@ def _beside_minus_a_half(
         the side is not clear.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
     """
     if _size(a) >= -(precision + 4) or _size(b) >= -(precision + 4) // 2:
         return None
@@ -387,7 +387,7 @@ def _beside_minus_a_half(
 # ===----------------------------------------------------------------------=== #
 
 
-def _steepness(a: BigDecimal) raises -> Int:
+def _steepness(a: BigDecimal) raises BaseError -> Int:
     """Returns the `m` with derivatives of `zeta` at `a` below `10^m` times the
     one before.
 
@@ -401,7 +401,7 @@ def _steepness(a: BigDecimal) raises -> Int:
         The power of ten.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
     """
     if a.sign:
         # `ln |a|` and a little.
@@ -409,7 +409,7 @@ def _steepness(a: BigDecimal) raises -> Int:
     return max(-_from_one(a, 5).adjusted(), 0) + 1
 
 
-def _from_one(a: BigDecimal, digits: Int) raises -> BigDecimal:
+def _from_one(a: BigDecimal, digits: Int) raises BaseError -> BigDecimal:
     """Returns `a - 1`.
 
     Args:
@@ -420,14 +420,14 @@ def _from_one(a: BigDecimal, digits: Int) raises -> BigDecimal:
         The difference, exact if `a` is close to one.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
     """
     if _size(a) == 0 or _size(a) == 1:
         return a.subtract(BigDecimal(1))
     return a.subtract(BigDecimal(1), digits)
 
 
-def _uses_reflection(a: BigDecimal) raises -> Bool:
+def _uses_reflection(a: BigDecimal) raises BaseError -> Bool:
     """Returns whether `a` is below `-1/2`.
 
     Args:
@@ -437,12 +437,12 @@ def _uses_reflection(a: BigDecimal) raises -> Bool:
         The answer.
 
     Raises:
-        Error: Propagated from the comparison.
+        BaseError: Propagated from the comparison.
     """
     return a.sign and a < BigDecimal("-0.5")
 
 
-def _envelope(a: BigDecimal) raises -> Int:
+def _envelope(a: BigDecimal) raises BaseError -> Int:
     """Returns the size of `2 (2 pi)^(a - 1) gamma(1 - a)`, by which `zeta`
     swings to the left of zero.
 
@@ -454,7 +454,7 @@ def _envelope(a: BigDecimal) raises -> Int:
 
     Raises:
         OverflowError: If it is far too large to hold.
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
     """
     var t = BigDecimal(1).subtract(a, 25)
     var log = t.lgamma(25).subtract(
@@ -465,7 +465,7 @@ def _envelope(a: BigDecimal) raises -> Int:
     return Int(log.multiply(BigDecimal("0.4342944819032518277"), 25)) + 2
 
 
-def _on_the_axis(a: BigDecimal, width: Int) raises -> BigDecimal:
+def _on_the_axis(a: BigDecimal, width: Int) raises BaseError -> BigDecimal:
     """Returns `zeta(a)` for a real `a`.
 
     Args:
@@ -476,7 +476,7 @@ def _on_the_axis(a: BigDecimal, width: Int) raises -> BigDecimal:
         The value, within `_SLACK` units.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
     """
     if a.is_zero():
         return BigDecimal("-0.5")
@@ -485,7 +485,7 @@ def _on_the_axis(a: BigDecimal, width: Int) raises -> BigDecimal:
     return _zeta_in_binary(a, width)
 
 
-def _slope(a: BigDecimal, width: Int, most: Int) raises -> BigDecimal:
+def _slope(a: BigDecimal, width: Int, most: Int) raises BaseError -> BigDecimal:
     """Returns `zeta'(a)`, within `_SLACK` units.
 
     It is the imaginary part of `zeta(a + hi) / h` for a small enough `h`.
@@ -499,7 +499,7 @@ def _slope(a: BigDecimal, width: Int, most: Int) raises -> BigDecimal:
         The value.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
     """
     var steep = _steepness(a)
     var short = 0
@@ -519,7 +519,7 @@ def _slope(a: BigDecimal, width: Int, most: Int) raises -> BigDecimal:
         short = 2 * needed
 
 
-def _curve(a: BigDecimal, width: Int, most: Int) raises -> BigDecimal:
+def _curve(a: BigDecimal, width: Int, most: Int) raises BaseError -> BigDecimal:
     """Returns `zeta''(a) / 2`, good to about `width` digits.
 
     The real part of `zeta(a + hi)` is `zeta(a)` less `h^2` times that.
@@ -533,7 +533,7 @@ def _curve(a: BigDecimal, width: Int, most: Int) raises -> BigDecimal:
         The value.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
     """
     var steep = _steepness(a)
     var place = -steep - width // 2 - 4
@@ -557,7 +557,7 @@ def _wide_zeta(
     most: Int,
     want_real: Bool,
     want_imag: Bool,
-) raises -> BigComplex:
+) raises BaseError -> BigComplex:
     """Returns `zeta(a + bi)` with each part within `_SLACK` units.
 
     Args:
@@ -574,7 +574,7 @@ def _wide_zeta(
     Raises:
         OverflowError: If a part is too large or too small to hold, or the sum
             has too many terms.
-        Error: If a part is too close to zero for `most`.
+        BaseError: If a part is too close to zero for `most`.
     """
     var real = BigDecimal()
     var imag = BigDecimal()
@@ -624,7 +624,7 @@ def _beside_an_even_integer(
     most: Int,
     tiny: Int,
     envelope: Int,
-) raises -> Optional[BigDecimal]:
+) raises BaseError -> Optional[BigDecimal]:
     """Returns `zeta(a) - b^2 zeta''(a) / 2`, the real part of `zeta(a + bi)`
     for a tiny `b` and an `a` next to a negative even integer.
 
@@ -640,7 +640,7 @@ def _beside_an_even_integer(
         The value, within `_SLACK` units, or `None` if the next terms matter.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
     """
     var digits = width + 3
     while digits <= most:
@@ -672,7 +672,7 @@ def _from_binary(
     want_real: Bool,
     want_imag: Bool,
     less_one: Bool = False,
-) raises -> BigComplex:
+) raises BaseError -> BigComplex:
     """Returns `zeta(a + bi)`, worked out in the binary layer.
 
     Args:
@@ -691,7 +691,7 @@ def _from_binary(
     Raises:
         OverflowError: If a part is too large or too small to hold, or the sum
             has too many terms.
-        Error: If a part is too close to zero for `most`.
+        BaseError: If a part is too close to zero for `most`.
     """
     var target = _bits_for_digits(width)
     var is_left = _uses_reflection(a)
@@ -733,7 +733,9 @@ def _from_binary(
 # ===----------------------------------------------------------------------=== #
 
 
-def _on_the_left(a: BigDecimal, b: BigDecimal, working: Int) raises -> _Parts:
+def _on_the_left(
+    a: BigDecimal, b: BigDecimal, working: Int
+) raises BaseError -> _Parts:
     """Returns `zeta(a + bi)` by the reflection formula.
 
     Args:
@@ -747,7 +749,7 @@ def _on_the_left(a: BigDecimal, b: BigDecimal, working: Int) raises -> _Parts:
     Raises:
         OverflowError: If the value is too large to hold, its angle is too
             large to reduce, or the sum has too many terms.
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
     """
     if _size(b) > _MOST_PLACES and -a <= BigDecimal(2 * working + 3):
         # The sum for `zeta(1 - z)` would raise too, but later.
@@ -822,7 +824,7 @@ def _on_the_left(a: BigDecimal, b: BigDecimal, working: Int) raises -> _Parts:
     )
 
 
-def _to_bits(x: BigDecimal, working: Int) raises -> BigFloat:
+def _to_bits(x: BigDecimal, working: Int) raises BaseError -> BigFloat:
     """Returns a value in binary, or zero if it is too small to matter.
 
     Args:
@@ -834,7 +836,7 @@ def _to_bits(x: BigDecimal, working: Int) raises -> BigFloat:
         The value.
 
     Raises:
-        Error: Propagated from the conversion.
+        BaseError: Propagated from the conversion.
     """
     if _size(x) < -working:
         return BigFloat.zero(working)
@@ -846,7 +848,9 @@ def _to_bits(x: BigDecimal, working: Int) raises -> BigFloat:
 # ===----------------------------------------------------------------------=== #
 
 
-def _less_one(a: BigDecimal, b: BigDecimal, working: Int) raises -> _Parts:
+def _less_one(
+    a: BigDecimal, b: BigDecimal, working: Int
+) raises BaseError -> _Parts:
     """Returns `zeta(a + bi) - 1`.
 
     Args:
@@ -860,7 +864,7 @@ def _less_one(a: BigDecimal, b: BigDecimal, working: Int) raises -> _Parts:
     Raises:
         OverflowError: If the value is too small to hold, its angle is too
             large to reduce, or the sum has too many terms.
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
     """
     if a > BigDecimal(8_000_000_000_000_000_000):
         raise _out_of_range(True, "BigComplex.zeta()")
@@ -967,7 +971,7 @@ def _less_one(a: BigDecimal, b: BigDecimal, working: Int) raises -> _Parts:
 
 def _cosine_and_sine(
     angle: BigFloat, working: Int
-) raises -> Tuple[BigFloat, BigFloat]:
+) raises BaseError -> Tuple[BigFloat, BigFloat]:
     """Returns the cosine and the sine of an angle that can be extremely small.
 
     Args:
@@ -978,14 +982,14 @@ def _cosine_and_sine(
         The two values.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
     """
     if _leading(angle) < -working:
         return (BigFloat.from_int(1, 1), angle.copy())
     return (_cos_kernel(angle, working), _sin_kernel(angle, working))
 
 
-def _to_float64(x: BigDecimal) raises -> Float64:
+def _to_float64(x: BigDecimal) raises BaseError -> Float64:
     """Returns a value as a `Float64`.
 
     Args:
@@ -995,14 +999,14 @@ def _to_float64(x: BigDecimal) raises -> Float64:
         The nearest `Float64`, or zero for a very small value.
 
     Raises:
-        Error: Propagated from the conversion.
+        BaseError: Propagated from the conversion.
     """
     return 0.0 if _size(x) < -100 else Float64(x)
 
 
 def _sum_of_powers(
     a: BigDecimal, b: BigDecimal, count: Int, scale: Int
-) raises -> Tuple[_Scaled, _Scaled]:
+) raises BaseError -> Tuple[_Scaled, _Scaled]:
     """Returns the sum of `k^(-z)` for `z = a + bi`, from two up to `count`,
     with half of the last term.
 
@@ -1017,7 +1021,7 @@ def _sum_of_powers(
         prime factor of its `k`, times its square root for a negative `a`.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
 
     Notes:
 
@@ -1095,7 +1099,7 @@ def _add_corrections(
     b: BigDecimal,
     count: Int,
     scale: Int,
-) raises:
+) raises BaseError:
     """Adds the terms of the Euler-Maclaurin formula with Bernoulli numbers.
 
     With `N` for the count they are
@@ -1113,7 +1117,7 @@ def _add_corrections(
         scale: The bits of the fixed point.
 
     Raises:
-        Error: Propagated from the arithmetic, or if the terms start to grow
+        BaseError: Propagated from the arithmetic, or if the terms start to grow
             before they are small enough.
     """
     var wide = scale + max(max(_size(a), _size(b)), 0) * 10 // 3 + 4
@@ -1172,7 +1176,7 @@ def _add_corrections(
         j += 1
 
 
-def _divide(mut x: _Scaled, divisor: BigInt, places: Int) raises:
+def _divide(mut x: _Scaled, divisor: BigInt, places: Int) raises BaseError:
     """Divides a complex number by an integer.
 
     Args:
@@ -1181,7 +1185,7 @@ def _divide(mut x: _Scaled, divisor: BigInt, places: Int) raises:
         places: How many more places to keep.
 
     Raises:
-        Error: Propagated from the division.
+        BaseError: Propagated from the division.
     """
     x.real = (x.real << places).truncate_divide(divisor)
     x.imag = (x.imag << places).truncate_divide(divisor)

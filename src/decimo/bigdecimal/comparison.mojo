@@ -20,7 +20,7 @@ Implements functions for comparison operations on BigDecimal objects.
 
 from decimo.bigdecimal.bigdecimal import BigDecimal
 from decimo.biguint.biguint import BigUInt
-from decimo.errors import ValueError
+from decimo.errors import BaseError, ValueError
 from decimo.rounding_mode import RoundingMode
 
 
@@ -278,7 +278,7 @@ def compare_total_absolute(x1: BigDecimal, x2: BigDecimal) -> Int8:
 
 def clamp(
     x: BigDecimal, lower: BigDecimal, upper: BigDecimal
-) raises -> BigDecimal:
+) raises BaseError -> BigDecimal:
     """Clamps `x` into the closed interval `[lower, upper]`.
 
     Args:
@@ -318,7 +318,7 @@ def is_close(
     x2: BigDecimal,
     rel_tol: BigDecimal,
     abs_tol: BigDecimal,
-) raises -> Bool:
+) raises BaseError -> Bool:
     """Returns whether two values are close, by the rule of Python's
     `math.isclose()`: `|x1 - x2| <= max(rel_tol * max(|x1|, |x2|), abs_tol)`.
 
@@ -333,7 +333,7 @@ def is_close(
 
     Raises:
         ValueError: If a tolerance is negative.
-        Error: If the underlying arithmetic fails.
+        BaseError: If the underlying arithmetic fails.
     """
     if (rel_tol.sign and not rel_tol.is_zero()) or (
         abs_tol.sign and not abs_tol.is_zero()
@@ -359,7 +359,7 @@ def is_close(
 
 def _differ_by_at_most(
     x1: BigDecimal, x2: BigDecimal, tolerance: BigDecimal
-) raises -> Bool:
+) raises BaseError -> Bool:
     """Returns whether `|x1 - x2| <= tolerance`, for two different values.
 
     Args:
@@ -371,7 +371,7 @@ def _differ_by_at_most(
         True if the difference is no larger than the tolerance.
 
     Raises:
-        Error: If the subtraction fails.
+        BaseError: If the subtraction fails.
     """
     if tolerance.is_zero():
         return False

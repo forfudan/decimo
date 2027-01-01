@@ -38,6 +38,7 @@ from std.math import log2
 from std.memory import ArcPointer
 
 from decimo.bigint.bigint import BigInt
+from decimo.errors import BaseError
 
 
 comptime _TABLE_FLOOR = 32
@@ -55,14 +56,14 @@ struct BernoulliTable(Movable):
     var denominator: List[BigInt]
     """The denominator of `|B(2k)|`, at index `k - 1`."""
 
-    def __init__(out self, count: Int) raises:
+    def __init__(out self, count: Int) raises BaseError:
         """Computes the first `count` even Bernoulli numbers.
 
         Args:
             count: How many, at least one.
 
         Raises:
-            Error: Propagated from the arithmetic.
+            BaseError: Propagated from the arithmetic.
         """
         self.denominator = _denominators(count)
         self.numerator = List[BigInt](capacity=count)
@@ -85,7 +86,7 @@ struct BernoulliTable(Movable):
         return len(self.numerator)
 
 
-def _tangent_numbers(count: Int) raises -> List[BigInt]:
+def _tangent_numbers(count: Int) raises BaseError -> List[BigInt]:
     """The tangent numbers `T(1)` to `T(count)`: 1, 2, 16, 272, 7936.
 
     Args:
@@ -95,7 +96,7 @@ def _tangent_numbers(count: Int) raises -> List[BigInt]:
         The numbers.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
     """
     var tangent = List[BigInt](capacity=count)
     tangent.append(BigInt.one())
@@ -110,7 +111,7 @@ def _tangent_numbers(count: Int) raises -> List[BigInt]:
     return tangent^
 
 
-def _denominators(count: Int) raises -> List[BigInt]:
+def _denominators(count: Int) raises BaseError -> List[BigInt]:
     """The denominators of `B(2)` to `B(2 count)` in lowest terms.
 
     Args:
@@ -120,7 +121,7 @@ def _denominators(count: Int) raises -> List[BigInt]:
         The denominators: 6, 30, 42, 30, 66.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
     """
     # Two and three divide every one of them.
     var result = List[BigInt](capacity=count)
@@ -174,7 +175,7 @@ A thread that finds it busy builds its own table and does not store it.
 """
 
 
-def bernoulli_table(count: Int) raises -> ArcPointer[BernoulliTable]:
+def bernoulli_table(count: Int) raises BaseError -> ArcPointer[BernoulliTable]:
     """A table of at least `count` even Bernoulli numbers.
 
     Args:
@@ -184,7 +185,7 @@ def bernoulli_table(count: Int) raises -> ArcPointer[BernoulliTable]:
         The table, shared and never changed once built.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
 
     Notes:
 

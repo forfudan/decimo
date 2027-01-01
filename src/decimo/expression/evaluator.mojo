@@ -22,7 +22,7 @@ Evaluates a Reverse Polish Notation token list using BigDecimal arithmetic.
 
 from std.collections import Dict
 
-from decimo.errors import ValueError, ZeroDivisionError
+from decimo.errors import BaseError, ValueError, ZeroDivisionError
 
 from ..bigdecimal.bigdecimal import Decimal
 from ..rounding_mode import RoundingMode
@@ -87,7 +87,7 @@ def _rounded_to_odd(var down: Decimal, up: Decimal) -> Decimal:
 
 def _call_func(
     name: String, mut stack: List[Decimal], precision: Int, position: Int
-) raises:
+) raises BaseError:
     """Pop argument(s) from `stack`, call the named Decimo function,
     and push the result back.
 
@@ -231,7 +231,7 @@ def evaluate_rpn(
     rpn: List[Token],
     precision: Int,
     variables: Dict[String, Decimal] = Dict[String, Decimal](),
-) raises -> Decimal:
+) raises BaseError -> Decimal:
     """Evaluate an RPN token list using BigDecimal arithmetic.
 
     Internally uses `working_precision = precision + GUARD_DIGITS` for all
@@ -250,7 +250,7 @@ def evaluate_rpn(
         The evaluated Decimal result before final rounding.
 
     Raises:
-        Error: On division by zero, missing operands, or other runtime
+        BaseError: On division by zero, missing operands, or other runtime
             errors — with source position when available.
     """
     # BigUInt uses base-1e9 words (~9 decimal digits per word).
@@ -414,7 +414,7 @@ def final_round(
     value: Decimal,
     precision: Int,
     rounding_mode: RoundingMode = RoundingMode.half_even,
-) raises -> Decimal:
+) raises BaseError -> Decimal:
     """Round a BigDecimal to `precision` significant digits.
 
     This should be called on the result of `evaluate_rpn` before
@@ -430,7 +430,7 @@ def final_round(
         A new Decimal rounded to the requested precision.
 
     Raises:
-        Error: If `precision` is invalid for the underlying rounding
+        BaseError: If `precision` is invalid for the underlying rounding
             operation.
     """
     if value.is_zero():
@@ -447,7 +447,7 @@ def eval(
     precision: Int = 50,
     variables: Dict[String, Decimal] = Dict[String, Decimal](),
     rounding_mode: RoundingMode = RoundingMode.half_even,
-) raises -> Decimal:
+) raises BaseError -> Decimal:
     """Evaluate a math expression string and return a BigDecimal result.
 
     This is the high-level entry point for the Decimo expression engine.
@@ -488,7 +488,7 @@ def eval(
         The result as a BigDecimal, rounded to `precision` significant digits.
 
     Raises:
-        Error: If the expression cannot be tokenized, parsed, or
+        BaseError: If the expression cannot be tokenized, parsed, or
             evaluated (e.g., syntax error, unknown identifier, division
             by zero, domain error in a math function).
     """
@@ -503,7 +503,7 @@ def evaluate(
     precision: Int = 50,
     variables: Dict[String, Decimal] = Dict[String, Decimal](),
     rounding_mode: RoundingMode = RoundingMode.half_even,
-) raises -> Decimal:
+) raises BaseError -> Decimal:
     """Alias of `eval` kept for backwards compatibility.
 
     See `eval` for the full description and examples.
@@ -519,6 +519,6 @@ def evaluate(
         The result as a BigDecimal, rounded to `precision` significant digits.
 
     Raises:
-        Error: If the expression cannot be tokenized, parsed, or evaluated.
+        BaseError: If the expression cannot be tokenized, parsed, or evaluated.
     """
     return eval(expr, precision, variables, rounding_mode)

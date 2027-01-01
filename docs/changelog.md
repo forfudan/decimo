@@ -25,6 +25,7 @@ This is a list of changes for the Decimo package (formerly DeciMojo).
 1. `BigDecimal` and `BigFloat` have `is_close()`, with the rule and the defaults of Python's `math.isclose()` (PR #442).
 1. The Python package has `BigInt`, with the operators, methods and exceptions of Python's `int`. It multiplies and divides large numbers faster than `int`, and has no limit on the digits of its text. The number theory functions come with it, such as `is_prime()` and `factor()` (PR #443).
 1. An error has a kind: `except BaseError as e:`, then `e.kind == .zero_division`. It also has the message, file, line and function. `ValueError("...")` and the others can be called with only a message, which may be a t-string (PR #446).
+1. The trait `Fallible` says what the operations of a type raise, as `T.Failure`. `Numeric`, `Parsable` and `Rootable` build on it (PR #447).
 
 ### 🦋 Changed in v0.18.0
 
@@ -81,6 +82,7 @@ This is a list of changes for the Decimo package (formerly DeciMojo).
 1. `ConversionError` is deprecated, and Decimo no longer raises it. Text that is not a number raises `ValueError`, and a value that does not fit raises `OverflowError`. `DecimoError` and the parameter of `BaseError` are gone. The text of an error of `evaluate()` starts with a traceback now; its `message` is the line for the user (PR #446).
 1. Some errors have another kind. `cot()` and `csc()` of zero raise `ZeroDivisionError`, and `Int(x)` of a `BigDecimal` out of range, `to_ieee754_decimal128()` with an exponent out of range and `power()` of an integer with an exponent of 10^9 or more raise `OverflowError`. So does a `factorial()`, `fibonacci()` or the like that is too large to compute, and `Decimal128.round()` when the result does not fit. All raised `ValueError` (PR #446).
 1. In Python, a method of `Decimal` or `Decimal128` raises `TypeError` for an operand of the wrong type. Most raised a plain `Exception`. `Decimal128(0).cot()` and `csc()` raise `ZeroDivisionError` (PR #446).
+1. Public functions declare `raises BaseError`, so `except e:` gives an error with its kind. A function of Decimo no longer fits where a function with a plain `raises` is asked for. Write `lambda x: x.sqrt()` there. A function that calls Decimo may keep its plain `raises` (PR #447).
 
 ## 20261218 (v0.17.0)
 

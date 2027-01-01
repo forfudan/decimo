@@ -50,6 +50,7 @@ from std.ffi import _Global
 
 from decimo.bigdecimal.bigdecimal import BigDecimal
 from decimo.bigdecimal.exponential import _settled_answer
+from decimo.errors import BaseError
 from decimo.rounding_mode import RoundingMode
 
 
@@ -151,7 +152,7 @@ struct Kept(Copyable, Movable):
         self.digits = digits
 
 
-def held(which: Int, wanted: Int) raises -> Optional[Kept]:
+def held(which: Int, wanted: Int) raises BaseError -> Optional[Kept]:
     """A copy of a kept constant, when it carries `wanted` digits or more.
 
     Args:
@@ -163,7 +164,7 @@ def held(which: Int, wanted: Int) raises -> Optional[Kept]:
         narrow, or another thread is inside the cache.
 
     Raises:
-        Error: Propagated from the copy.
+        BaseError: Propagated from the copy.
     """
     var cache = _KEPT.get_or_create_ptr()
     if cache[].busy.fetch_add(1) != 0:
@@ -177,7 +178,7 @@ def held(which: Int, wanted: Int) raises -> Optional[Kept]:
     return answer^
 
 
-def keep(which: Int, digits: Int, value: BigDecimal) raises:
+def keep(which: Int, digits: Int, value: BigDecimal) raises BaseError:
     """Keeps a constant, when it is wider than what is kept already.
 
     Args:
@@ -186,7 +187,7 @@ def keep(which: Int, digits: Int, value: BigDecimal) raises:
         value: The value.
 
     Raises:
-        Error: Propagated from the copy.
+        BaseError: Propagated from the copy.
     """
     var cache = _KEPT.get_or_create_ptr()
     if cache[].busy.fetch_add(1) != 0:
@@ -211,7 +212,7 @@ def _settled_from(
     slack: Int,
     precision: Int,
     rounding_mode: RoundingMode,
-) raises -> Optional[BigDecimal]:
+) raises BaseError -> Optional[BigDecimal]:
     """The answer a kept value settles on, if it settles on one.
 
     Args:
@@ -226,7 +227,7 @@ def _settled_from(
         to one answer at both ends, and nothing when it straddles a boundary.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
 
     Notes:
 
@@ -252,8 +253,10 @@ def _settled_from(
 
 
 def rounded[
-    kernel: def(Int) thin raises -> BigDecimal, slack: Int
-](which: Int, precision: Int, rounding_mode: RoundingMode) raises -> BigDecimal:
+    kernel: def(Int) thin raises BaseError -> BigDecimal, slack: Int
+](
+    which: Int, precision: Int, rounding_mode: RoundingMode
+) raises BaseError -> BigDecimal:
     """A constant rounded to `precision` digits, kept between calls.
 
     Parameters:
@@ -271,7 +274,7 @@ def rounded[
         `kernel` gives at that precision.
 
     Raises:
-        Error: Propagated from the kernel or the arithmetic.
+        BaseError: Propagated from the kernel or the arithmetic.
 
     Notes:
 

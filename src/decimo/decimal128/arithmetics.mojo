@@ -30,12 +30,12 @@ from std import testing, time
 from decimo.decimal128.decimal128 import Decimal128
 import decimo.decimal128.utility as decimal128_utility
 from decimo.decimal128.wide import Wide
-from decimo.errors import OverflowError, ZeroDivisionError
+from decimo.errors import BaseError, OverflowError, ZeroDivisionError
 from decimo.rounding_mode import RoundingMode
 
 
 @always_inline
-def add(x1: Decimal128, x2: Decimal128) raises -> Decimal128:
+def add(x1: Decimal128, x2: Decimal128) raises BaseError -> Decimal128:
     """
     Adds two Decimal128 values and returns a new Decimal128 containing the sum.
     The result is rounded half to even if it has too many digits.
@@ -233,7 +233,7 @@ def add(x1: Decimal128, x2: Decimal128) raises -> Decimal128:
 
 
 @always_inline
-def subtract(x1: Decimal128, x2: Decimal128) raises -> Decimal128:
+def subtract(x1: Decimal128, x2: Decimal128) raises BaseError -> Decimal128:
     """
     Subtracts the x2 Decimal128 from x1 and returns a new Decimal128.
 
@@ -475,7 +475,7 @@ def absolute(x: Decimal128) -> Decimal128:
 
 
 @always_inline
-def multiply(x1: Decimal128, x2: Decimal128) raises -> Decimal128:
+def multiply(x1: Decimal128, x2: Decimal128) raises BaseError -> Decimal128:
     """
     Multiplies two Decimal128 values and returns a new Decimal128 containing the product.
 
@@ -767,7 +767,27 @@ def multiply(x1: Decimal128, x2: Decimal128) raises -> Decimal128:
     return Decimal128(low, mid, high, UInt32(final_scale), is_negative)
 
 
-def divide(x1: Decimal128, x2: Decimal128) raises -> Decimal128:
+# The errors of `divide()` are built out of line. Built in place, they made some
+# programs run the successful path slower.
+
+
+@no_inline
+def _division_by_zero() -> BaseError:
+    return ZeroDivisionError(
+        message="Division by zero.",
+        function="divide()",
+    )
+
+
+@no_inline
+def _quotient_too_large() -> BaseError:
+    return OverflowError(
+        message="Decimal128 overflow in division.",
+        function="divide()",
+    )
+
+
+def divide(x1: Decimal128, x2: Decimal128) raises BaseError -> Decimal128:
     """
     Divides x1 by x2 and returns a new Decimal128 containing the quotient.
     The quotient is taken with one wide division and rounded once.
@@ -791,10 +811,7 @@ def divide(x1: Decimal128, x2: Decimal128) raises -> Decimal128:
     # 特例: 除數爲零
     # Check for division by zero
     if x2.is_zero():
-        raise ZeroDivisionError(
-            message="Division by zero.",
-            function="divide()",
-        )
+        raise _division_by_zero()
 
     # SPECIAL CASE: zero dividend
     # If dividend is zero, return zero with appropriate scale
@@ -857,10 +874,7 @@ def divide(x1: Decimal128, x2: Decimal128) raises -> Decimal128:
                     Int(-diff_scale)
                 )
                 if quot > Decimal128.MAX_AS_UINT256:
-                    raise OverflowError(
-                        message="Decimal128 overflow in division.",
-                        function="divide()",
-                    )
+                    raise _quotient_too_large()
                 else:
                     var low = UInt32(quot & 0xFFFFFFFF)
                     var mid = UInt32((quot >> 32) & 0xFFFFFFFF)
@@ -932,10 +946,7 @@ def divide(x1: Decimal128, x2: Decimal128) raises -> Decimal128:
                     Int(-diff_scale)
                 )
                 if quot > Decimal128.MAX_AS_UINT256:
-                    raise OverflowError(
-                        message="Decimal128 overflow in division.",
-                        function="divide()",
-                    )
+                    raise _quotient_too_large()
                 else:
                     var low = UInt32(quot & 0xFFFFFFFF)
                     var mid = UInt32((quot >> 32) & 0xFFFFFFFF)
@@ -984,7 +995,7 @@ def divide(x1: Decimal128, x2: Decimal128) raises -> Decimal128:
 
 def _divide_to_integer(
     x1: Decimal128, x2: Decimal128, function: String
-) raises -> Tuple[UInt256, UInt256, Int]:
+) raises BaseError -> Tuple[UInt256, UInt256, Int]:
     """Divides the magnitudes exactly into a whole quotient and a remainder.
 
     Both values are brought to the larger of the two scales, so that their
@@ -1022,7 +1033,7 @@ def _divide_to_integer(
 
 def _quotient_from(
     x1: Decimal128, x2: Decimal128, quotient: UInt256, function: String
-) raises -> Decimal128:
+) raises BaseError -> Decimal128:
     """Returns a whole quotient of magnitudes as a `Decimal128`.
 
     Args:
@@ -1052,7 +1063,7 @@ def _quotient_from(
 
 def _remainder_from(
     x1: Decimal128, remainder: UInt256, scale: Int
-) raises -> Decimal128:
+) raises BaseError -> Decimal128:
     """Returns a remainder of magnitudes as a `Decimal128`.
 
     The remainder always fits in 96 bits: at the common scale, the operand
@@ -1069,7 +1080,7 @@ def _remainder_from(
         The remainder with the sign of `x1`. A zero remainder is positive.
 
     Raises:
-        Error: Propagated from the construction.
+        BaseError: Propagated from the construction.
     """
     return Decimal128.from_uint128(
         UInt128(remainder),
@@ -1078,7 +1089,9 @@ def _remainder_from(
     )
 
 
-def truncate_divide(x1: Decimal128, x2: Decimal128) raises -> Decimal128:
+def truncate_divide(
+    x1: Decimal128, x2: Decimal128
+) raises BaseError -> Decimal128:
     """Returns the integral part of the quotient (truncating towards zero).
     The following identity always holds: x_1 == (x_1 // x_2) * x_2 + x_1 % x_2.
 
@@ -1097,7 +1110,7 @@ def truncate_divide(x1: Decimal128, x2: Decimal128) raises -> Decimal128:
     return _quotient_from(x1, x2, parts[0], "truncate_divide()")
 
 
-def modulo(x1: Decimal128, x2: Decimal128) raises -> Decimal128:
+def modulo(x1: Decimal128, x2: Decimal128) raises BaseError -> Decimal128:
     """Returns the remainder of the division of x1 by x2.
     The following identity always holds: x_1 == (x_1 // x_2) * x_2 + x_1 % x_2.
 
@@ -1121,7 +1134,7 @@ def modulo(x1: Decimal128, x2: Decimal128) raises -> Decimal128:
 
 def truncate_divmod(
     x1: Decimal128, x2: Decimal128
-) raises -> Tuple[Decimal128, Decimal128]:
+) raises BaseError -> Tuple[Decimal128, Decimal128]:
     """Returns `(x1 // x2, x1 % x2)` from a single division.
 
     Args:
@@ -1142,7 +1155,9 @@ def truncate_divmod(
     )
 
 
-def fma(x1: Decimal128, x2: Decimal128, x3: Decimal128) raises -> Decimal128:
+def fma(
+    x1: Decimal128, x2: Decimal128, x3: Decimal128
+) raises BaseError -> Decimal128:
     """Fused multiply-add: returns `x1 * x2 + x3` with a single final rounding.
 
     Equivalent to Python's `decimal.Decimal.fma(other, third)`. The product

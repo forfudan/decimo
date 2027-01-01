@@ -70,7 +70,7 @@ from decimo.bigfloat.rounding import (
 from decimo.bigint.bigint import BigInt
 from decimo.bigint.bitwise import test_bit, trailing_zeros
 from decimo.bigint.exponential import root as bigint_root, sqrt_rem
-from decimo.errors import OverflowError, RuntimeError, ValueError
+from decimo.errors import BaseError, OverflowError, RuntimeError, ValueError
 from decimo.rounding_mode import RoundingMode
 
 
@@ -78,7 +78,7 @@ def sqrt(
     x: BigFloat,
     precision: Int,
     rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
-) raises -> BigFloat:
+) raises BaseError -> BigFloat:
     """The square root of a value, correctly rounded.
 
     Args:
@@ -91,7 +91,7 @@ def sqrt(
 
     Raises:
         ValueError: If `precision` is not positive.
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
 
     Notes:
 
@@ -165,7 +165,7 @@ unit or two of the working width.
 
 def _root_by_logarithm(
     x: BigFloat, degree: Int, precision: Int, rounding_mode: RoundingMode
-) raises -> BigFloat:
+) raises BaseError -> BigFloat:
     """The `degree`-th root of a value, through the logarithm.
 
     Args:
@@ -180,7 +180,7 @@ def _root_by_logarithm(
 
     Raises:
         OverflowError: If the answer's exponent would not fit an `Int`.
-        Error: If the rounding cannot be decided, or propagated from the
+        BaseError: If the rounding cannot be decided, or propagated from the
             arithmetic.
 
     Notes:
@@ -244,7 +244,7 @@ def root(
     degree: Int,
     precision: Int,
     rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
-) raises -> BigFloat:
+) raises BaseError -> BigFloat:
     """The `degree`-th root of a value, correctly rounded.
 
     Args:
@@ -260,7 +260,7 @@ def root(
         ValueError: If `precision` is not positive, or `degree` is not.
         OverflowError: If the working value would be longer than a precision
             may be, which takes a degree in the billions.
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
 
     Notes:
 
@@ -385,7 +385,7 @@ def hypot(
     y: BigFloat,
     precision: Int,
     rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
-) raises -> BigFloat:
+) raises BaseError -> BigFloat:
     """The hypotenuse of two legs, correctly rounded.
 
     Args:
@@ -400,7 +400,7 @@ def hypot(
     Raises:
         ValueError: If `precision` is not positive.
         OverflowError: If the answer's exponent would not fit an `Int`.
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
 
     Notes:
 
@@ -523,7 +523,7 @@ def cbrt(
     x: BigFloat,
     precision: Int,
     rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
-) raises -> BigFloat:
+) raises BaseError -> BigFloat:
     """The cube root of a value, correctly rounded.
 
     Args:
@@ -536,7 +536,7 @@ def cbrt(
 
     Raises:
         ValueError: If `precision` is not positive.
-        Error: Propagated from `root()`.
+        BaseError: Propagated from `root()`.
 
     Notes:
 
@@ -613,7 +613,7 @@ def _settled(
     slack: Int,
     precision: Int,
     rounding_mode: RoundingMode,
-) raises -> Optional[BigFloat]:
+) raises BaseError -> Optional[BigFloat]:
     """The answer, if every value the kernel's error allows rounds to it.
 
     Args:
@@ -629,7 +629,7 @@ def _settled(
         not yet decided.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
 
     Notes:
 
@@ -660,8 +660,8 @@ def _settled(
 
 
 def round_by_deciding[
-    kernel: def(Int) thin raises -> BigFloat, slack: Int
-](precision: Int, rounding_mode: RoundingMode) raises -> BigFloat:
+    kernel: def(Int) thin raises BaseError -> BigFloat, slack: Int
+](precision: Int, rounding_mode: RoundingMode) raises BaseError -> BigFloat:
     """`kernel`'s value rounded to `precision` bits, decided and not assumed.
 
     Parameters:
@@ -678,7 +678,7 @@ def round_by_deciding[
         The correctly rounded value.
 
     Raises:
-        Error: If the kernel raises, or if the width passes `_deciding_limit()`
+        BaseError: If the kernel raises, or if the width passes `_deciding_limit()`
             without the rounding settling, which would mean the kernel is
             further off than `slack` allows.
     """
@@ -716,7 +716,9 @@ comptime _LN_SLACK = 2
 """Units in the last place `ln_at_width` may be off by, for the same reasons."""
 
 
-def _truncated_to_int(value: BigFloat, function: String) raises -> Int:
+def _truncated_to_int(
+    value: BigFloat, function: String
+) raises BaseError -> Int:
     """The integer part of a finite value, toward zero.
 
     Args:
@@ -728,7 +730,7 @@ def _truncated_to_int(value: BigFloat, function: String) raises -> Int:
 
     Raises:
         OverflowError: If the integer part does not fit in an `Int`.
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
 
     Notes:
 
@@ -776,7 +778,7 @@ def _truncated_to_int(value: BigFloat, function: String) raises -> Int:
         )
 
 
-def expm1_series_at_width(x: BigFloat, width: Int) raises -> BigFloat:
+def expm1_series_at_width(x: BigFloat, width: Int) raises BaseError -> BigFloat:
     """`exp(x) - 1` for a small `x`, as a sum of its terms.
 
     Args:
@@ -788,7 +790,7 @@ def expm1_series_at_width(x: BigFloat, width: Int) raises -> BigFloat:
         The sum, within a couple of units of the last place.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
 
     Notes:
 
@@ -817,7 +819,7 @@ def expm1_series_at_width(x: BigFloat, width: Int) raises -> BigFloat:
 
 def _expm1_in_fixed_point(
     magnitude: BigInt, negative: Bool, scale: Int
-) raises -> BigInt:
+) raises BaseError -> BigInt:
     """`exp(x) - 1` for `x = (-1)^negative * magnitude * 2^-scale`.
 
     Args:
@@ -830,7 +832,7 @@ def _expm1_in_fixed_point(
         units of the true value as the series took terms.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
     """
     var total = BigInt.zero()
     var term = magnitude.copy()
@@ -881,7 +883,7 @@ def _halvings(scale: Int) -> Int:
         root = lowered
 
 
-def _exponential_of_small(x: BigFloat, width: Int) raises -> BigFloat:
+def _exponential_of_small(x: BigFloat, width: Int) raises BaseError -> BigFloat:
     """`exp(x) - 1` for an `x` below one, by halving, summing and squaring.
 
     Args:
@@ -892,7 +894,7 @@ def _exponential_of_small(x: BigFloat, width: Int) raises -> BigFloat:
         `exp(x) - 1`, within a couple of units of the last place.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
 
     Notes:
 
@@ -917,7 +919,7 @@ def _exponential_of_small(x: BigFloat, width: Int) raises -> BigFloat:
     return from_fixed_point(abs(total), scale, width, total.sign)
 
 
-def atanh_at_width(x: BigFloat, width: Int) raises -> BigFloat:
+def atanh_at_width(x: BigFloat, width: Int) raises BaseError -> BigFloat:
     """`atanh(x)` for `|x| < 1/2`, as a sum of its terms.
 
     Args:
@@ -928,7 +930,7 @@ def atanh_at_width(x: BigFloat, width: Int) raises -> BigFloat:
         The sum, within a couple of units of the last place.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
 
     Notes:
 
@@ -954,7 +956,7 @@ def atanh_at_width(x: BigFloat, width: Int) raises -> BigFloat:
 
 def _atanh_in_a_loop(
     magnitude: BigInt, square: BigInt, scale: Int
-) raises -> BigInt:
+) raises BaseError -> BigInt:
     """The `atanh` series summed a term at a time, in fixed point.
 
     Args:
@@ -967,7 +969,7 @@ def _atanh_in_a_loop(
         terms.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
 
     Notes:
 
@@ -988,8 +990,10 @@ def _atanh_in_a_loop(
 
 
 def round_by_deciding_at[
-    kernel: def(BigFloat, Int) thin raises -> BigFloat, slack: Int
-](x: BigFloat, precision: Int, rounding_mode: RoundingMode) raises -> BigFloat:
+    kernel: def(BigFloat, Int) thin raises BaseError -> BigFloat, slack: Int
+](
+    x: BigFloat, precision: Int, rounding_mode: RoundingMode
+) raises BaseError -> BigFloat:
     """`kernel(x)` rounded to `precision` bits, decided and not assumed.
 
     Parameters:
@@ -1007,7 +1011,7 @@ def round_by_deciding_at[
         The correctly rounded value.
 
     Raises:
-        Error: If the kernel raises, or if the width passes `_deciding_limit()`
+        BaseError: If the kernel raises, or if the width passes `_deciding_limit()`
             without the rounding settling.
     """
     _ = checked_precision(precision, "round_by_deciding_at()")
@@ -1036,13 +1040,14 @@ def round_by_deciding_at[
 
 
 def round_by_deciding_at_two[
-    kernel: def(BigFloat, BigFloat, Int) thin raises -> BigFloat, slack: Int
+    kernel: def(BigFloat, BigFloat, Int) thin raises BaseError -> BigFloat,
+    slack: Int,
 ](
     x: BigFloat,
     y: BigFloat,
     precision: Int,
     rounding_mode: RoundingMode,
-) raises -> BigFloat:
+) raises BaseError -> BigFloat:
     """`kernel(x, y)` rounded to `precision` bits, decided and not assumed.
 
     Parameters:
@@ -1061,7 +1066,7 @@ def round_by_deciding_at_two[
         The correctly rounded value.
 
     Raises:
-        Error: If the kernel raises, or if the width passes `_deciding_limit()`
+        BaseError: If the kernel raises, or if the width passes `_deciding_limit()`
             without the rounding settling.
 
     Notes:
@@ -1102,7 +1107,7 @@ def round_by_deciding_at_two[
     )
 
 
-def exp_at_width(x: BigFloat, width: Int) raises -> BigFloat:
+def exp_at_width(x: BigFloat, width: Int) raises BaseError -> BigFloat:
     """`exp(x)` to `width` bits.
 
     Args:
@@ -1114,7 +1119,7 @@ def exp_at_width(x: BigFloat, width: Int) raises -> BigFloat:
 
     Raises:
         OverflowError: If the answer's exponent would not fit in an `Int`.
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
 
     Notes:
 
@@ -1182,7 +1187,7 @@ def exp_at_width(x: BigFloat, width: Int) raises -> BigFloat:
     )
 
 
-def _agreement_with_one(value: BigFloat, limit: Int) raises -> Int:
+def _agreement_with_one(value: BigFloat, limit: Int) raises BaseError -> Int:
     """How many bits a value between a half and two shares with one.
 
     Args:
@@ -1194,7 +1199,7 @@ def _agreement_with_one(value: BigFloat, limit: Int) raises -> Int:
         than `limit`.
 
     Raises:
-        Error: Propagated from reading a bit of the significand.
+        BaseError: Propagated from reading a bit of the significand.
 
     Notes:
 
@@ -1223,7 +1228,9 @@ def _agreement_with_one(value: BigFloat, limit: Int) raises -> Int:
     return limit
 
 
-def _root_reductions(scale: Int, value: BigFloat) raises -> Tuple[Int, Int]:
+def _root_reductions(
+    scale: Int, value: BigFloat
+) raises BaseError -> Tuple[Int, Int]:
     """How many square roots to take before summing the logarithm's series.
 
     Args:
@@ -1235,7 +1242,7 @@ def _root_reductions(scale: Int, value: BigFloat) raises -> Tuple[Int, Int]:
         already shares with one. Both are nought when no root is worth it.
 
     Raises:
-        Error: Propagated from measuring the argument.
+        BaseError: Propagated from measuring the argument.
 
     Notes:
 
@@ -1267,7 +1274,7 @@ def _root_reductions(scale: Int, value: BigFloat) raises -> Tuple[Int, Int]:
     return (wanted - agreement, agreement)
 
 
-def ln_at_width(x: BigFloat, width: Int) raises -> BigFloat:
+def ln_at_width(x: BigFloat, width: Int) raises BaseError -> BigFloat:
     """`ln(x)` to `width` bits.
 
     Args:
@@ -1278,7 +1285,7 @@ def ln_at_width(x: BigFloat, width: Int) raises -> BigFloat:
         The value, within `_LN_SLACK` units of the last place.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
 
     Notes:
 
@@ -1381,7 +1388,7 @@ def exp(
     x: BigFloat,
     precision: Int,
     rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
-) raises -> BigFloat:
+) raises BaseError -> BigFloat:
     """`e` to the power of a value, correctly rounded.
 
     Args:
@@ -1396,7 +1403,7 @@ def exp(
         ValueError: If `precision` is not positive.
         OverflowError: If the answer's exponent would not fit in an `Int`,
             which happens exactly when `x / ln 2` does not.
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
 
     Notes:
 
@@ -1438,7 +1445,7 @@ def exp(
 
 def _logarithm_beside_one(
     x: BigFloat, precision: Int, rounding_mode: RoundingMode
-) raises -> Optional[BigFloat]:
+) raises BaseError -> Optional[BigFloat]:
     """`ln(x)` for an argument so near one that the loop cannot place it.
 
     Args:
@@ -1451,7 +1458,7 @@ def _logarithm_beside_one(
         loop should have it.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
 
     Notes:
 
@@ -1500,7 +1507,7 @@ def ln(
     x: BigFloat,
     precision: Int,
     rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
-) raises -> BigFloat:
+) raises BaseError -> BigFloat:
     """The natural logarithm of a value, correctly rounded.
 
     Args:
@@ -1513,7 +1520,7 @@ def ln(
 
     Raises:
         ValueError: If `precision` is not positive.
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
 
     Notes:
 
@@ -1567,7 +1574,7 @@ below its last place, so what is left is the one rounding, worth half a unit.
 """
 
 
-def _at_width(value: BigFloat, width: Int) raises -> BigFloat:
+def _at_width(value: BigFloat, width: Int) raises BaseError -> BigFloat:
     """Rounds a value computed at a working width into the width to return.
 
     Args:
@@ -1578,7 +1585,7 @@ def _at_width(value: BigFloat, width: Int) raises -> BigFloat:
         The value at `width` bits, sign and all.
 
     Raises:
-        Error: Propagated from the rounding.
+        BaseError: Propagated from the rounding.
     """
     if not value.is_finite():
         if value.is_nan():
@@ -1591,7 +1598,7 @@ def _at_width(value: BigFloat, width: Int) raises -> BigFloat:
     )
 
 
-def _odd_part(x: BigFloat) raises -> Tuple[BigInt, BigInt]:
+def _odd_part(x: BigFloat) raises BaseError -> Tuple[BigInt, BigInt]:
     """A finite non-zero magnitude as an odd integer times a power of two.
 
     Args:
@@ -1601,7 +1608,7 @@ def _odd_part(x: BigFloat) raises -> Tuple[BigInt, BigInt]:
         A pair `(m, e)` with `|x| = m * 2^e` and `m` odd.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
 
     Notes:
 
@@ -1640,7 +1647,7 @@ def _is_even(value: BigInt) -> Bool:
 
 def _exact_power_exponent(
     magnitude: BigInt, base: BigInt
-) raises -> Optional[Int]:
+) raises BaseError -> Optional[Int]:
     """The `k` above nought with `base^k == magnitude`, where there is one.
 
     Args:
@@ -1651,7 +1658,7 @@ def _exact_power_exponent(
         The exponent, or nothing when the value is no power of the base.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
 
     Notes:
 
@@ -1685,7 +1692,7 @@ def _exact_integer_log(
     power: BigInt,
     base_magnitude: BigInt,
     base_power: BigInt,
-) raises -> Optional[BigInt]:
+) raises BaseError -> Optional[BigInt]:
     """The whole `k` with `m * 2^e == (n * 2^f)^k`, where there is one.
 
     Args:
@@ -1699,7 +1706,7 @@ def _exact_integer_log(
         base.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
 
     Notes:
 
@@ -1757,7 +1764,7 @@ def _exact_integer_log(
 
 def _halved_base(
     base_magnitude: BigInt, base_power: BigInt
-) raises -> Tuple[BigInt, BigInt, Int]:
+) raises BaseError -> Tuple[BigInt, BigInt, Int]:
     """A base reduced by every exact square root it has.
 
     Args:
@@ -1770,7 +1777,7 @@ def _halved_base(
         rational.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
 
     Notes:
 
@@ -1806,7 +1813,9 @@ def _halved_base(
     return (odd^, power^, taken)
 
 
-def _whole_beside(x: BigFloat) raises -> Optional[Tuple[Int, BigFloat]]:
+def _whole_beside(
+    x: BigFloat,
+) raises BaseError -> Optional[Tuple[Int, BigFloat]]:
     """The whole number nearest `x`, with the exact distance to it.
 
     Args:
@@ -1818,7 +1827,7 @@ def _whole_beside(x: BigFloat) raises -> Optional[Tuple[Int, BigFloat]]:
         sits outside what an `Int` holds.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
 
     Notes:
 
@@ -1874,7 +1883,9 @@ def _whole_beside(x: BigFloat) raises -> Optional[Tuple[Int, BigFloat]]:
     return (whole_number, difference^)
 
 
-def _is_below_two_to_minus(difference: BigFloat, headroom: Int) raises -> Bool:
+def _is_below_two_to_minus(
+    difference: BigFloat, headroom: Int
+) raises BaseError -> Bool:
     """Whether `|difference|` is below `2^-headroom`.
 
     Args:
@@ -1885,7 +1896,7 @@ def _is_below_two_to_minus(difference: BigFloat, headroom: Int) raises -> Bool:
         True when `|difference| < 2^-headroom`.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
 
     Notes:
 
@@ -1902,7 +1913,7 @@ def _is_below_two_to_minus(difference: BigFloat, headroom: Int) raises -> Bool:
     return leading_bit_position(difference) <= BigInt(-headroom - 1)
 
 
-def _integer_argument(x: BigFloat) raises -> Optional[Int]:
+def _integer_argument(x: BigFloat) raises BaseError -> Optional[Int]:
     """The value of `x` where it is a whole number an `Int` holds.
 
     Args:
@@ -1913,7 +1924,7 @@ def _integer_argument(x: BigFloat) raises -> Optional[Int]:
         large for an `Int`.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
 
     Notes:
 
@@ -1940,7 +1951,7 @@ def _integer_argument(x: BigFloat) raises -> Optional[Int]:
     return -value if x.sign else value
 
 
-def log2_at_width(x: BigFloat, width: Int) raises -> BigFloat:
+def log2_at_width(x: BigFloat, width: Int) raises BaseError -> BigFloat:
     """`log2(x)` to `width` bits.
 
     Args:
@@ -1951,7 +1962,7 @@ def log2_at_width(x: BigFloat, width: Int) raises -> BigFloat:
         The value, within `_OTHER_BASE_SLACK` units of the last place.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
 
     Notes:
 
@@ -1976,7 +1987,7 @@ def log2_at_width(x: BigFloat, width: Int) raises -> BigFloat:
     )
 
 
-def log10_at_width(x: BigFloat, width: Int) raises -> BigFloat:
+def log10_at_width(x: BigFloat, width: Int) raises BaseError -> BigFloat:
     """`log10(x)` to `width` bits.
 
     Args:
@@ -1987,7 +1998,7 @@ def log10_at_width(x: BigFloat, width: Int) raises -> BigFloat:
         The value, within `_OTHER_BASE_SLACK` units of the last place.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
 
     Notes:
 
@@ -2002,7 +2013,9 @@ def log10_at_width(x: BigFloat, width: Int) raises -> BigFloat:
     )
 
 
-def log_at_width(x: BigFloat, base: BigFloat, width: Int) raises -> BigFloat:
+def log_at_width(
+    x: BigFloat, base: BigFloat, width: Int
+) raises BaseError -> BigFloat:
     """`log(x) / log(base)` to `width` bits.
 
     Args:
@@ -2014,7 +2027,7 @@ def log_at_width(x: BigFloat, base: BigFloat, width: Int) raises -> BigFloat:
         The value, within `_OTHER_BASE_SLACK` units of the last place.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
 
     Notes:
 
@@ -2039,7 +2052,7 @@ def log_at_width(x: BigFloat, base: BigFloat, width: Int) raises -> BigFloat:
     )
 
 
-def exp2_at_width(x: BigFloat, width: Int) raises -> BigFloat:
+def exp2_at_width(x: BigFloat, width: Int) raises BaseError -> BigFloat:
     """`2^x` to `width` bits.
 
     Args:
@@ -2052,7 +2065,7 @@ def exp2_at_width(x: BigFloat, width: Int) raises -> BigFloat:
     Raises:
         OverflowError: If the answer's exponent would not fit in an `Int`,
             which happens exactly when the whole part of `x` does not.
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
 
     Notes:
 
@@ -2090,7 +2103,7 @@ def exp2_at_width(x: BigFloat, width: Int) raises -> BigFloat:
     )
 
 
-def exp10_at_width(x: BigFloat, width: Int) raises -> BigFloat:
+def exp10_at_width(x: BigFloat, width: Int) raises BaseError -> BigFloat:
     """`10^x` to `width` bits.
 
     Args:
@@ -2103,7 +2116,7 @@ def exp10_at_width(x: BigFloat, width: Int) raises -> BigFloat:
     Raises:
         OverflowError: If the answer's exponent would not fit in an `Int`,
             which happens exactly when `x log2(10)` does not.
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
 
     Notes:
 
@@ -2133,7 +2146,7 @@ def exp10_at_width(x: BigFloat, width: Int) raises -> BigFloat:
     )
 
 
-def expm1_at_width(x: BigFloat, width: Int) raises -> BigFloat:
+def expm1_at_width(x: BigFloat, width: Int) raises BaseError -> BigFloat:
     """`exp(x) - 1` to `width` bits, without the cancellation the name avoids.
 
     Args:
@@ -2144,7 +2157,7 @@ def expm1_at_width(x: BigFloat, width: Int) raises -> BigFloat:
         The value, within a handful of units of the last place.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
 
     Notes:
 
@@ -2165,7 +2178,7 @@ def expm1_at_width(x: BigFloat, width: Int) raises -> BigFloat:
     )
 
 
-def log1p_at_width(x: BigFloat, width: Int) raises -> BigFloat:
+def log1p_at_width(x: BigFloat, width: Int) raises BaseError -> BigFloat:
     """`ln(1 + x)` to `width` bits, without the cancellation the name avoids.
 
     Args:
@@ -2176,7 +2189,7 @@ def log1p_at_width(x: BigFloat, width: Int) raises -> BigFloat:
         The value, within a handful of units of the last place.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
 
     Notes:
 
@@ -2203,7 +2216,7 @@ def log1p_at_width(x: BigFloat, width: Int) raises -> BigFloat:
     )
 
 
-def _expm1_kernel(x: BigFloat, width: Int) raises -> BigFloat:
+def _expm1_kernel(x: BigFloat, width: Int) raises BaseError -> BigFloat:
     """`exp(x) - 1` to `width` bits, without the cancellation.
 
     Args:
@@ -2215,7 +2228,7 @@ def _expm1_kernel(x: BigFloat, width: Int) raises -> BigFloat:
 
     Raises:
         OverflowError: If the answer's exponent would not fit in an `Int`.
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
 
     Notes:
 
@@ -2238,7 +2251,7 @@ def _expm1_kernel(x: BigFloat, width: Int) raises -> BigFloat:
     return _at_width(expm1_at_width(x, working_width(width)), width)
 
 
-def _log1p_kernel(x: BigFloat, width: Int) raises -> BigFloat:
+def _log1p_kernel(x: BigFloat, width: Int) raises BaseError -> BigFloat:
     """`ln(1 + x)` to `width` bits, without the cancellation.
 
     Args:
@@ -2249,7 +2262,7 @@ def _log1p_kernel(x: BigFloat, width: Int) raises -> BigFloat:
         The value, within `_OTHER_BASE_SLACK` units of the last place.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
 
     Notes:
 
@@ -2288,7 +2301,9 @@ def _log1p_kernel(x: BigFloat, width: Int) raises -> BigFloat:
     return _at_width(log1p_at_width(x, working_width(width)), width)
 
 
-def _square_term_is_below_a_guard_unit(x: BigFloat, guards: Int) raises -> Bool:
+def _square_term_is_below_a_guard_unit(
+    x: BigFloat, guards: Int
+) raises BaseError -> Bool:
     """Whether `x^2` is small enough for a guard unit to stand in for it.
 
     Args:
@@ -2301,7 +2316,7 @@ def _square_term_is_below_a_guard_unit(x: BigFloat, guards: Int) raises -> Bool:
         of every rounding boundary as the true value does.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
 
     Notes:
 
@@ -2325,7 +2340,7 @@ def _square_term_is_below_a_guard_unit(x: BigFloat, guards: Int) raises -> Bool:
     return leading_bit_position(tight) < BigInt(-(tight.precision + guards))
 
 
-def _expm1_saturation_magnitude(width: Int) raises -> BigFloat:
+def _expm1_saturation_magnitude(width: Int) raises BaseError -> BigFloat:
     """The `|x|` past which `e^-|x|` cannot reach the last place of `width`.
 
     Args:
@@ -2336,7 +2351,7 @@ def _expm1_saturation_magnitude(width: Int) raises -> BigFloat:
         minus one.
 
     Raises:
-        Error: Propagated from the construction.
+        BaseError: Propagated from the construction.
 
     Notes:
 
@@ -2360,7 +2375,7 @@ def _expm1_saturation_magnitude(width: Int) raises -> BigFloat:
 
 def _saturated_expm1(
     precision: Int, rounding_mode: RoundingMode
-) raises -> BigFloat:
+) raises BaseError -> BigFloat:
     """`expm1` of an argument below `-_expm1_saturation_magnitude(precision)`.
 
     Args:
@@ -2372,7 +2387,7 @@ def _saturated_expm1(
         that round that way.
 
     Raises:
-        Error: Propagated from the construction.
+        BaseError: Propagated from the construction.
 
     Notes:
 
@@ -2419,7 +2434,9 @@ def _saturated_expm1(
     )
 
 
-def _power_of_ten_beside(x: BigFloat, precision: Int) raises -> Optional[Int]:
+def _power_of_ten_beside(
+    x: BigFloat, precision: Int
+) raises BaseError -> Optional[Int]:
     """The `k` with `10^k` close enough to `x` to be worth forming.
 
     Args:
@@ -2430,7 +2447,7 @@ def _power_of_ten_beside(x: BigFloat, precision: Int) raises -> Optional[Int]:
         The candidate `k`, or nothing when there is none worth the work.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
 
     Notes:
 
@@ -2472,7 +2489,7 @@ def _logarithm_beside_a_power(
     power: BigFloat,
     precision: Int,
     rounding_mode: RoundingMode,
-) raises -> Optional[BigFloat]:
+) raises BaseError -> Optional[BigFloat]:
     """The answer for an argument a hair off a point where it is whole.
 
     Args:
@@ -2487,7 +2504,7 @@ def _logarithm_beside_a_power(
         the move to stand in for the correction.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
 
     Notes:
 
@@ -2556,7 +2573,7 @@ def _at_least_one(value: Int) -> Int:
 
 def _exact_log2(
     x: BigFloat, precision: Int, rounding_mode: RoundingMode
-) raises -> Optional[BigFloat]:
+) raises BaseError -> Optional[BigFloat]:
     """`log2(x)` where it is exact, and nothing where it is not.
 
     Args:
@@ -2569,7 +2586,7 @@ def _exact_log2(
         The answer for a power of two, and nothing otherwise.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
     """
     var parts = _odd_part(x)
     if not parts[0].is_one():
@@ -2579,7 +2596,7 @@ def _exact_log2(
 
 def _exact_log10(
     x: BigFloat, precision: Int, rounding_mode: RoundingMode
-) raises -> Optional[BigFloat]:
+) raises BaseError -> Optional[BigFloat]:
     """`log10(x)` where it is exact, and nothing where it is not.
 
     Args:
@@ -2593,7 +2610,7 @@ def _exact_log10(
         otherwise.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
 
     Notes:
 
@@ -2629,7 +2646,7 @@ def _exact_log(
     base: BigFloat,
     precision: Int,
     rounding_mode: RoundingMode,
-) raises -> Optional[BigFloat]:
+) raises BaseError -> Optional[BigFloat]:
     """`log(x, base)` where it is exactly representable, and nothing where not.
 
     Args:
@@ -2643,7 +2660,7 @@ def _exact_log(
         The answer where it is a dyadic rational, and nothing otherwise.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
 
     Notes:
 
@@ -2672,7 +2689,7 @@ def _log_rounded(
     base: BigFloat,
     precision: Int,
     rounding_mode: RoundingMode,
-) raises -> BigFloat:
+) raises BaseError -> BigFloat:
     """`log_at_width(x, base)` rounded, decided and not assumed.
 
     Args:
@@ -2685,7 +2702,7 @@ def _log_rounded(
         The correctly rounded value.
 
     Raises:
-        Error: If the width passes `_deciding_limit()` without the rounding
+        BaseError: If the width passes `_deciding_limit()` without the rounding
             settling, or from the arithmetic.
 
     Notes:
@@ -2705,7 +2722,7 @@ def log2(
     x: BigFloat,
     precision: Int,
     rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
-) raises -> BigFloat:
+) raises BaseError -> BigFloat:
     """The base-two logarithm of a value, correctly rounded.
 
     Args:
@@ -2718,7 +2735,7 @@ def log2(
 
     Raises:
         ValueError: If `precision` is not positive.
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
 
     Notes:
 
@@ -2783,7 +2800,7 @@ def log10(
     x: BigFloat,
     precision: Int,
     rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
-) raises -> BigFloat:
+) raises BaseError -> BigFloat:
     """The base-ten logarithm of a value, correctly rounded.
 
     Args:
@@ -2796,7 +2813,7 @@ def log10(
 
     Raises:
         ValueError: If `precision` is not positive.
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
 
     Notes:
 
@@ -2857,7 +2874,7 @@ def log(
     base: BigFloat,
     precision: Int,
     rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
-) raises -> BigFloat:
+) raises BaseError -> BigFloat:
     """The logarithm of a value in an arbitrary base, correctly rounded.
 
     Args:
@@ -2871,7 +2888,7 @@ def log(
 
     Raises:
         ValueError: If `precision` is not positive.
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
 
     Notes:
 
@@ -2945,7 +2962,7 @@ def exp2(
     x: BigFloat,
     precision: Int,
     rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
-) raises -> BigFloat:
+) raises BaseError -> BigFloat:
     """Two to the power of a value, correctly rounded.
 
     Args:
@@ -2960,7 +2977,7 @@ def exp2(
         ValueError: If `precision` is not positive.
         OverflowError: If the answer's exponent would not fit in an `Int`,
             which happens exactly when the whole part of `x` does not.
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
 
     Notes:
 
@@ -3029,7 +3046,7 @@ def exp10(
     x: BigFloat,
     precision: Int,
     rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
-) raises -> BigFloat:
+) raises BaseError -> BigFloat:
     """Ten to the power of a value, correctly rounded.
 
     Args:
@@ -3044,7 +3061,7 @@ def exp10(
         ValueError: If `precision` is not positive.
         OverflowError: If the answer's exponent would not fit in an `Int`,
             which happens exactly when `x log2(10)` does not.
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
 
     Notes:
 
@@ -3123,7 +3140,7 @@ def expm1(
     x: BigFloat,
     precision: Int,
     rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
-) raises -> BigFloat:
+) raises BaseError -> BigFloat:
     """`exp(x) - 1`, correctly rounded, without the cancellation.
 
     Args:
@@ -3137,7 +3154,7 @@ def expm1(
     Raises:
         ValueError: If `precision` is not positive.
         OverflowError: If the answer's exponent would not fit in an `Int`.
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
 
     Notes:
 
@@ -3200,7 +3217,7 @@ def log1p(
     x: BigFloat,
     precision: Int,
     rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
-) raises -> BigFloat:
+) raises BaseError -> BigFloat:
     """`ln(1 + x)`, correctly rounded, without the cancellation.
 
     Args:
@@ -3213,7 +3230,7 @@ def log1p(
 
     Raises:
         ValueError: If `precision` is not positive.
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
 
     Notes:
 

@@ -56,7 +56,7 @@ from decimo.bigdecimal.exponential import (
 )
 from decimo.bigdecimal.hyperbolic import arcsinh as _arcsinh
 from decimo.bigdecimal.trigonometric import _arctangent_in_binary
-from decimo.errors import ValueError
+from decimo.errors import BaseError, ValueError
 from decimo.rounding_mode import RoundingMode
 
 
@@ -101,7 +101,7 @@ A precision is never this large.
 
 def arcsin(
     z: BigComplex, precision: Int, rounding_mode: RoundingMode
-) raises -> BigComplex:
+) raises BaseError -> BigComplex:
     """Returns the inverse sine, each part correctly rounded.
 
     The branch cuts are on the real axis outside `[-1, 1]`. The sign of a
@@ -118,7 +118,7 @@ def arcsin(
     Raises:
         ValueError: If the precision is not positive.
         OverflowError: If a part is too small to hold.
-        Error: Propagated from the `BigDecimal` functions.
+        BaseError: Propagated from the `BigDecimal` functions.
     """
     _check_precision(precision, "BigComplex.arcsin()")
     return BigComplex(
@@ -133,7 +133,7 @@ def arcsin(
 
 def arccos(
     z: BigComplex, precision: Int, rounding_mode: RoundingMode
-) raises -> BigComplex:
+) raises BaseError -> BigComplex:
     """Returns the inverse cosine, each part correctly rounded.
 
     The branch cuts are those of `arcsin()`. The real part is between `0` and
@@ -150,7 +150,7 @@ def arccos(
     Raises:
         ValueError: If the precision is not positive.
         OverflowError: If a part is too small to hold.
-        Error: Propagated from the `BigDecimal` functions.
+        BaseError: Propagated from the `BigDecimal` functions.
     """
     _check_precision(precision, "BigComplex.arccos()")
     return BigComplex(
@@ -163,7 +163,7 @@ def arccos(
 
 def arctan(
     z: BigComplex, precision: Int, rounding_mode: RoundingMode
-) raises -> BigComplex:
+) raises BaseError -> BigComplex:
     """Returns the inverse tangent, each part correctly rounded.
 
     This is `arctanh(iz) / i`. The branch cuts are on the imaginary axis
@@ -181,7 +181,7 @@ def arctan(
     Raises:
         ValueError: If the precision is not positive, or `z` is `i` or `-i`.
         OverflowError: If a part is too small to hold.
-        Error: Propagated from the `BigDecimal` functions.
+        BaseError: Propagated from the `BigDecimal` functions.
     """
     _check_precision(precision, "BigComplex.arctan()")
     if z.real.is_zero() and abs(z.imag) == BigDecimal.one():
@@ -201,7 +201,7 @@ def arctan(
 
 def arcsinh(
     z: BigComplex, precision: Int, rounding_mode: RoundingMode
-) raises -> BigComplex:
+) raises BaseError -> BigComplex:
     """Returns the inverse hyperbolic sine, each part correctly rounded.
 
     This is `arcsin(iz) / i`. The branch cuts are on the imaginary axis
@@ -219,7 +219,7 @@ def arcsinh(
     Raises:
         ValueError: If the precision is not positive.
         OverflowError: If a part is too small to hold.
-        Error: Propagated from the `BigDecimal` functions.
+        BaseError: Propagated from the `BigDecimal` functions.
     """
     _check_precision(precision, "BigComplex.arcsinh()")
     return BigComplex(
@@ -234,7 +234,7 @@ def arcsinh(
 
 def arccosh(
     z: BigComplex, precision: Int, rounding_mode: RoundingMode
-) raises -> BigComplex:
+) raises BaseError -> BigComplex:
     """Returns the inverse hyperbolic cosine, each part correctly rounded.
 
     This is `arccos(z)` times `i` or `-i`, whichever makes the real part
@@ -252,7 +252,7 @@ def arccosh(
     Raises:
         ValueError: If the precision is not positive.
         OverflowError: If a part is too small to hold.
-        Error: Propagated from the `BigDecimal` functions.
+        BaseError: Propagated from the `BigDecimal` functions.
     """
     _check_precision(precision, "BigComplex.arccosh()")
     var mode = _mirrored(rounding_mode) if z.imag.sign else rounding_mode
@@ -266,7 +266,7 @@ def arccosh(
 
 def arctanh(
     z: BigComplex, precision: Int, rounding_mode: RoundingMode
-) raises -> BigComplex:
+) raises BaseError -> BigComplex:
     """Returns the inverse hyperbolic tangent, each part correctly rounded.
 
     The branch cuts are on the real axis outside `[-1, 1]`. The sign of a
@@ -283,7 +283,7 @@ def arctanh(
     Raises:
         ValueError: If the precision is not positive, or `z` is `1` or `-1`.
         OverflowError: If a part is too small to hold.
-        Error: Propagated from the `BigDecimal` functions.
+        BaseError: Propagated from the `BigDecimal` functions.
     """
     _check_precision(precision, "BigComplex.arctanh()")
     if z.imag.is_zero() and abs(z.real) == BigDecimal.one():
@@ -316,7 +316,7 @@ def _signed[
     sign: Bool,
     precision: Int,
     rounding_mode: RoundingMode,
-) raises -> BigDecimal:
+) raises BaseError -> BigDecimal:
     """Returns a part for the sizes of `x` and `y`, with the sign given.
 
     Parameters:
@@ -334,7 +334,7 @@ def _signed[
 
     Raises:
         OverflowError: If the part is too small to hold.
-        Error: If the rounding could not be decided.
+        BaseError: If the rounding could not be decided.
     """
     var mode = _mirrored(rounding_mode) if sign else rounding_mode
     var answer = _part[part](abs(x), abs(y), precision, mode)
@@ -344,7 +344,7 @@ def _signed[
 
 def _arccos_real(
     x: BigDecimal, y: BigDecimal, precision: Int, rounding_mode: RoundingMode
-) raises -> BigDecimal:
+) raises BaseError -> BigDecimal:
     """Returns the real part of `arccos(x + yi)`, correctly rounded.
 
     Args:
@@ -358,7 +358,7 @@ def _arccos_real(
 
     Raises:
         OverflowError: If the part is too small to hold.
-        Error: If the rounding could not be decided.
+        BaseError: If the rounding could not be decided.
     """
     if x.is_zero() or not x.sign:
         return _part[_ARCCOS_REAL](abs(x), abs(y), precision, rounding_mode)
@@ -375,7 +375,7 @@ def _part[
     part: Int
 ](
     x: BigDecimal, y: BigDecimal, precision: Int, rounding_mode: RoundingMode
-) raises -> BigDecimal:
+) raises BaseError -> BigDecimal:
     """Returns a part, correctly rounded.
 
     Parameters:
@@ -392,7 +392,7 @@ def _part[
 
     Raises:
         OverflowError: If the part is too small to hold.
-        Error: If the rounding could not be decided.
+        BaseError: If the rounding could not be decided.
     """
     var one = BigDecimal.one()
     if y.is_zero():
@@ -442,7 +442,7 @@ def _decided[
     part: Int
 ](
     x: BigDecimal, y: BigDecimal, precision: Int, rounding_mode: RoundingMode
-) raises -> BigDecimal:
+) raises BaseError -> BigDecimal:
     """Returns a part, worked out wider until its rounding is settled.
 
     Parameters:
@@ -460,7 +460,7 @@ def _decided[
 
     Raises:
         OverflowError: If the part is too small to hold.
-        Error: If the rounding could not be decided.
+        BaseError: If the rounding could not be decided.
     """
     var width = precision + _START
     var widest = _widest(BigComplex(x, y), precision)
@@ -485,7 +485,7 @@ def _decided[
 
 def _approximate[
     part: Int
-](x: BigDecimal, y: BigDecimal, width: Int) raises -> BigDecimal:
+](x: BigDecimal, y: BigDecimal, width: Int) raises BaseError -> BigDecimal:
     """Returns a part to about `width` digits.
 
     Parameters:
@@ -501,7 +501,7 @@ def _approximate[
         The part.
 
     Raises:
-        Error: Propagated from the `BigDecimal` functions.
+        BaseError: Propagated from the `BigDecimal` functions.
     """
     comptime if part == _ARCTANH_REAL:
         return _arctanh_real(x, y, width)
@@ -542,7 +542,7 @@ def _has_no_square(x: BigDecimal, width: Int) -> Bool:
 
 def _arcsin_part[
     part: Int
-](x: BigDecimal, y: BigDecimal, width: Int) raises -> BigDecimal:
+](x: BigDecimal, y: BigDecimal, width: Int) raises BaseError -> BigDecimal:
     """Returns a part of `arcsin(x + yi)`, or the real part of `arccos`.
 
     The angle comes from `tan(u)`, which is `x / (cos(u) cosh(v))`.
@@ -560,7 +560,7 @@ def _arcsin_part[
         The part.
 
     Raises:
-        Error: Propagated from the `BigDecimal` functions.
+        BaseError: Propagated from the `BigDecimal` functions.
     """
     var size = abs(x)
     var across: BigDecimal
@@ -604,7 +604,7 @@ def _arcsin_part[
 
 def _arctanh_real(
     x: BigDecimal, y: BigDecimal, width: Int
-) raises -> BigDecimal:
+) raises BaseError -> BigDecimal:
     """Returns the real part of `arctanh(x + yi)`.
 
     Args:
@@ -616,7 +616,7 @@ def _arctanh_real(
         The part.
 
     Raises:
-        Error: Propagated from the `BigDecimal` functions.
+        BaseError: Propagated from the `BigDecimal` functions.
     """
     if _is_far(x, y, width):
         # `x / |z|^2`
@@ -641,7 +641,7 @@ def _arctanh_real(
 
 def _arctanh_imag(
     x: BigDecimal, y: BigDecimal, width: Int
-) raises -> BigDecimal:
+) raises BaseError -> BigDecimal:
     """Returns the imaginary part of `arctanh(x + yi)`.
 
     Args:
@@ -653,7 +653,7 @@ def _arctanh_imag(
         The part.
 
     Raises:
-        Error: Propagated from the `BigDecimal` functions.
+        BaseError: Propagated from the `BigDecimal` functions.
     """
     var half = BigDecimal("0.5")
     if _is_far(x, y, width):
@@ -669,7 +669,9 @@ def _arctanh_imag(
     return _times(angle, half, width)
 
 
-def _modulus(x: BigDecimal, y: BigDecimal, width: Int) raises -> BigDecimal:
+def _modulus(
+    x: BigDecimal, y: BigDecimal, width: Int
+) raises BaseError -> BigDecimal:
     """Returns `sqrt(x^2 + y^2)`, without squaring anything above `1`.
 
     Args:
@@ -681,7 +683,7 @@ def _modulus(x: BigDecimal, y: BigDecimal, width: Int) raises -> BigDecimal:
         The modulus.
 
     Raises:
-        Error: Propagated from the `BigDecimal` arithmetic.
+        BaseError: Propagated from the `BigDecimal` arithmetic.
     """
     var larger = x.copy()
     var smaller = y.copy()
@@ -698,7 +700,9 @@ def _modulus(x: BigDecimal, y: BigDecimal, width: Int) raises -> BigDecimal:
     return _times(larger, root, width)
 
 
-def _angle(y: BigDecimal, x: BigDecimal, width: Int) raises -> BigDecimal:
+def _angle(
+    y: BigDecimal, x: BigDecimal, width: Int
+) raises BaseError -> BigDecimal:
     """Returns the angle of `x + yi`, between `0` and half of `pi`.
 
     Args:
@@ -710,7 +714,7 @@ def _angle(y: BigDecimal, x: BigDecimal, width: Int) raises -> BigDecimal:
         The angle.
 
     Raises:
-        Error: Propagated from the `BigDecimal` functions.
+        BaseError: Propagated from the `BigDecimal` functions.
     """
     if y.compare_absolute(x) > 0:
         var right = _times(BigDecimal.pi(width), BigDecimal("0.5"), width)
@@ -733,7 +737,7 @@ def _beside_a_limit[
     part: Int
 ](
     x: BigDecimal, y: BigDecimal, precision: Int, rounding_mode: RoundingMode
-) raises -> Optional[BigDecimal]:
+) raises BaseError -> Optional[BigDecimal]:
     """Returns a part that is too close to a short number for the loop.
 
     Each branch is one way for the part to approach an algebraic limit. It is
@@ -755,7 +759,7 @@ def _beside_a_limit[
 
     Raises:
         OverflowError: If the part is too small to hold.
-        Error: Propagated from the `BigDecimal` arithmetic.
+        BaseError: Propagated from the `BigDecimal` arithmetic.
     """
     var one = BigDecimal.one()
     # Exponents, held to a range in which a few of them can be added.
@@ -928,7 +932,7 @@ def _on_side(
     side: Int,
     precision: Int,
     rounding_mode: RoundingMode,
-) raises -> Optional[BigDecimal]:
+) raises BaseError -> Optional[BigDecimal]:
     """Returns the rounding of a value a hair away from a limit.
 
     Args:
@@ -942,7 +946,7 @@ def _on_side(
 
     Raises:
         OverflowError: If the value is too small to hold.
-        Error: Propagated from the `BigDecimal` arithmetic.
+        BaseError: Propagated from the `BigDecimal` arithmetic.
     """
     if not limit or side == 0:
         return None
@@ -951,7 +955,7 @@ def _on_side(
 
 def _short_quotient(
     x: BigDecimal, y: BigDecimal, precision: Int
-) raises -> Optional[BigDecimal]:
+) raises BaseError -> Optional[BigDecimal]:
     """Returns `x / y` if it has at most `precision + 2` digits.
 
     A longer one, or one that does not end, is not on a rounding boundary,
@@ -966,7 +970,7 @@ def _short_quotient(
         The exact quotient, or nothing.
 
     Raises:
-        Error: Propagated from the `BigDecimal` arithmetic.
+        BaseError: Propagated from the `BigDecimal` arithmetic.
     """
     var n = BigDecimal(x.coefficient.copy(), 0, False)
     var m = BigDecimal(y.coefficient.copy(), 0, False)
@@ -977,7 +981,7 @@ def _short_quotient(
     return quotient^
 
 
-def _exact_root(x: BigDecimal) raises -> Optional[BigDecimal]:
+def _exact_root(x: BigDecimal) raises BaseError -> Optional[BigDecimal]:
     """Returns the square root if it is a decimal number.
 
     Args:
@@ -987,7 +991,7 @@ def _exact_root(x: BigDecimal) raises -> Optional[BigDecimal]:
         The exact root, or nothing.
 
     Raises:
-        Error: Propagated from the `BigDecimal` arithmetic.
+        BaseError: Propagated from the `BigDecimal` arithmetic.
     """
     # An odd scale would make a ten part of the square.
     var odd = x.scale % 2 != 0
@@ -1009,7 +1013,7 @@ def _exact_root(x: BigDecimal) raises -> Optional[BigDecimal]:
 
 def _square_against(
     factor: Int, y: BigDecimal, bound: Int, exponent: Int
-) raises -> Int:
+) raises BaseError -> Int:
     """Returns the sign of `factor * y^2 - bound`, if the next term of the
     series cannot change it.
 
@@ -1025,7 +1029,7 @@ def _square_against(
         since the root of `bound / factor` is irrational.
 
     Raises:
-        Error: Propagated from the `BigDecimal` arithmetic.
+        BaseError: Propagated from the `BigDecimal` arithmetic.
     """
     if y.is_zero() or y.adjusted() <= -2:
         return -1
