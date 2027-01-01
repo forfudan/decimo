@@ -38,6 +38,7 @@ comptime DECIMO_VERSION_TAG = "v" + DECIMO_VERSION
 """
 
 # Traits
+from .errors import BaseError, ErrorKind
 from .traits import Numeric, Parsable, Rootable
 
 # Core types

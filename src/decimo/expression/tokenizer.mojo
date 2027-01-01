@@ -22,6 +22,8 @@ Converts an expression string into a list of tokens for the parser.
 
 from std.collections import Dict
 
+from decimo.errors import ValueError
+
 from ..bigdecimal.bigdecimal import Decimal
 
 # ===----------------------------------------------------------------------=== #
@@ -359,7 +361,7 @@ def tokenize(
                 tokens.append(Token(TOKEN_VARIABLE, name, position=start))
                 continue
 
-            raise Error(
+            raise ValueError(
                 "Error at position "
                 + String(start)
                 + ": unknown identifier '"
@@ -421,7 +423,7 @@ def tokenize(
             i += 1
             continue
 
-        raise Error(
+        raise ValueError(
             "Error at position "
             + String(i)
             + ": unexpected character '"
@@ -430,6 +432,6 @@ def tokenize(
         )
 
     if len(tokens) == 0:
-        raise Error("Empty expression")
+        raise ValueError("Empty expression")
 
     return tokens^

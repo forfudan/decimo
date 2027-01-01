@@ -27,7 +27,12 @@ import decimo.biguint.arithmetics as biguint_arithmetics
 from decimo.biguint.biguint import BigUInt
 import decimo.biguint.exponential as biguint_exponential
 import decimo.decimal128.utility as decimal128_utility
-from decimo.errors import OverflowError, ValueError, ZeroDivisionError
+from decimo.errors import (
+    OverflowError,
+    RuntimeError,
+    ValueError,
+    ZeroDivisionError,
+)
 from decimo.rounding_mode import RoundingMode
 from decimo.str import MAX_SCALE
 
@@ -88,10 +93,10 @@ def _reciprocal_sqrt_seed_f64(c: Float64) raises -> Float64:
         r = r * (1.0 + 0.5 * residual)
     if r > 0.0 and abs(1.0 - c * r * r) < 1e-12:
         return r
-    raise Error(
-        "cannot build a reciprocal square root seed for ",
-        c,
-        "; the value was expected to be normalized into [1, 100)",
+    raise RuntimeError(
+        "cannot build a reciprocal square root seed for "
+        + String(c)
+        + "; the value was expected to be normalized into [1, 100)"
     )
 
 
@@ -2561,7 +2566,7 @@ def _round_by_deciding[
         if settled:
             return settled.take()
         width += width - precision
-    raise Error(
+    raise RuntimeError(
         "the rounding of this value could not be decided; the kernel is"
         " further from the true value than its stated bound allows"
     )
@@ -3526,7 +3531,7 @@ def power_rounded(
             if settled:
                 return settled.take()
             integer_width += integer_width - precision
-        raise Error(
+        raise RuntimeError(
             "the rounding of this integer power could not be decided; the"
             " exact value was too long to form and the series is further from"
             " it than its stated bound allows"
@@ -3570,7 +3575,7 @@ def power_rounded(
         if settled:
             return settled.take()
         width += width - precision
-    raise Error(
+    raise RuntimeError(
         "the rounding of this power could not be decided; the kernel is"
         " further from the true value than its stated bound allows"
     )

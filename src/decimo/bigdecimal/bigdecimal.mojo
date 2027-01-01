@@ -41,7 +41,7 @@ from decimo.bigint.bigint import BigInt
 from decimo.bigint.number_theory import gcd
 import decimo.biguint.arithmetics as biguint_arithmetics
 from decimo.biguint.biguint import BigUInt
-from decimo.errors import ConversionError, ValueError, ZeroDivisionError
+from decimo.errors import OverflowError, ValueError, ZeroDivisionError
 import decimo.ieee754 as ieee754
 from decimo.numerals.chinese import ChineseNumeralStyle
 import decimo.numerals.chinese as decimo_chinese
@@ -309,7 +309,7 @@ struct BigDecimal(
             py: A Python `decimal.Decimal` object.
 
         Raises:
-            ConversionError: If the conversion from Python Decimal fails.
+            ValueError: If the conversion from Python Decimal fails.
         """
         self = Self.from_python_decimal(py)
 
@@ -404,7 +404,7 @@ struct BigDecimal(
 
         Raises:
             ValueError: If the value is NaN.
-            ConversionError: If the conversion from scalar to BigDecimal fails.
+            ValueError: If the conversion from scalar to BigDecimal fails.
 
         Parameters:
             dtype: The data type of the scalar.
@@ -697,7 +697,7 @@ struct BigDecimal(
             The BigDecimal representation of the Python Decimal.
 
         Raises:
-            ConversionError: If the conversion from Python Decimal fails, or if
+            ValueError: If the conversion from Python Decimal fails, or if
                 the as_tuple() method returns invalid data.
 
         Examples:
@@ -809,10 +809,10 @@ struct BigDecimal(
             return Self(coefficient=coefficient^, scale=scale, sign=sign)
 
         except e:
-            raise ConversionError(
+            raise ValueError(
                 message="Failed to convert Python Decimal to BigDecimal.",
                 function="BigDecimal.from_python_decimal()",
-                previous_error=e^,
+                previous_error=e,
             )
 
     # ===------------------------------------------------------------------=== #
@@ -828,13 +828,13 @@ struct BigDecimal(
             The integer representation, truncating any fractional part.
 
         Raises:
-            ValueError: If the value cannot be represented as an `Int`.
+            OverflowError: If the value is out of the range of `Int`.
         """
         if self.coefficient.is_zero() or self.adjusted() < 0:
             return 0
         if self.adjusted() > 18:
             # Past `Int.max`, and possibly too long to write out.
-            raise ValueError(
+            raise OverflowError(
                 message="The value is out of the range of Int.",
                 function="BigDecimal.__int__()",
             )

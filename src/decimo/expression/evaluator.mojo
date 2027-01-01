@@ -22,6 +22,8 @@ Evaluates a Reverse Polish Notation token list using BigDecimal arithmetic.
 
 from std.collections import Dict
 
+from decimo.errors import ValueError, ZeroDivisionError
+
 from ..bigdecimal.bigdecimal import Decimal
 from ..rounding_mode import RoundingMode
 from .parser import parse_to_rpn
@@ -106,7 +108,7 @@ def _call_func(
     if name == "root":
         # root(x, n): x was pushed first, then n
         if len(stack) < 2:
-            raise Error(
+            raise ValueError(
                 "Error at position "
                 + String(position)
                 + ": root() requires two arguments, e.g. root(27, 3)"
@@ -119,7 +121,7 @@ def _call_func(
     if name == "log":
         # log(x, base): x was pushed first, then base
         if len(stack) < 2:
-            raise Error(
+            raise ValueError(
                 "Error at position "
                 + String(position)
                 + ": log() requires two arguments, e.g. log(100, 10)"
@@ -131,7 +133,7 @@ def _call_func(
 
     # All remaining functions take exactly one argument
     if len(stack) < 1:
-        raise Error(
+        raise ValueError(
             "Error at position "
             + String(position)
             + ": "
@@ -142,7 +144,7 @@ def _call_func(
 
     if name == "sqrt":
         if a.is_negative():
-            raise Error(
+            raise ValueError(
                 "Error at position "
                 + String(position)
                 + ": sqrt() is undefined for negative numbers (got "
@@ -156,7 +158,7 @@ def _call_func(
         stack.append(a.cbrt(precision))
     elif name == "ln":
         if a.is_negative() or a.is_zero():
-            raise Error(
+            raise ValueError(
                 "Error at position "
                 + String(position)
                 + ": ln() is undefined for "
@@ -171,7 +173,7 @@ def _call_func(
         )
     elif name == "log10":
         if a.is_negative() or a.is_zero():
-            raise Error(
+            raise ValueError(
                 "Error at position "
                 + String(position)
                 + ": log10() is undefined for "
@@ -211,7 +213,7 @@ def _call_func(
     elif name == "abs":
         stack.append(abs(a))
     else:
-        raise Error(
+        raise ValueError(
             "Error at position "
             + String(position)
             + ": unknown function '"
@@ -271,7 +273,7 @@ def evaluate_rpn(
             elif rpn[i].value == "e":
                 stack.append(Decimal.e(working_precision))
             else:
-                raise Error(
+                raise ValueError(
                     "Error at position "
                     + String(rpn[i].position)
                     + ": unknown constant '"
@@ -284,7 +286,7 @@ def evaluate_rpn(
             if var_name in variables:
                 stack.append(variables[var_name].copy())
             else:
-                raise Error(
+                raise ValueError(
                     "Error at position "
                     + String(rpn[i].position)
                     + ": undefined variable '"
@@ -294,7 +296,7 @@ def evaluate_rpn(
 
         elif kind == TOKEN_UNARY_MINUS:
             if len(stack) < 1:
-                raise Error(
+                raise ValueError(
                     "Error at position "
                     + String(rpn[i].position)
                     + ": missing operand for negation"
@@ -304,7 +306,7 @@ def evaluate_rpn(
 
         elif kind == TOKEN_PLUS:
             if len(stack) < 2:
-                raise Error(
+                raise ValueError(
                     "Error at position "
                     + String(rpn[i].position)
                     + ": missing operand for '+'"
@@ -320,7 +322,7 @@ def evaluate_rpn(
 
         elif kind == TOKEN_MINUS:
             if len(stack) < 2:
-                raise Error(
+                raise ValueError(
                     "Error at position "
                     + String(rpn[i].position)
                     + ": missing operand for '-'"
@@ -336,7 +338,7 @@ def evaluate_rpn(
 
         elif kind == TOKEN_STAR:
             if len(stack) < 2:
-                raise Error(
+                raise ValueError(
                     "Error at position "
                     + String(rpn[i].position)
                     + ": missing operand for '*'"
@@ -352,14 +354,14 @@ def evaluate_rpn(
 
         elif kind == TOKEN_SLASH:
             if len(stack) < 2:
-                raise Error(
+                raise ValueError(
                     "Error at position "
                     + String(rpn[i].position)
                     + ": missing operand for '/'"
                 )
             var b = stack.pop()
             if b.is_zero():
-                raise Error(
+                raise ZeroDivisionError(
                     "Error at position "
                     + String(rpn[i].position)
                     + ": division by zero"
@@ -374,7 +376,7 @@ def evaluate_rpn(
 
         elif kind == TOKEN_CARET:
             if len(stack) < 2:
-                raise Error(
+                raise ValueError(
                     "Error at position "
                     + String(rpn[i].position)
                     + ": missing operand for '^'"
@@ -392,14 +394,14 @@ def evaluate_rpn(
             _call_func(rpn[i].value, stack, working_precision, rpn[i].position)
 
         else:
-            raise Error(
+            raise ValueError(
                 "Error at position "
                 + String(rpn[i].position)
                 + ": unexpected token in evaluation"
             )
 
     if len(stack) != 1:
-        raise Error(
+        raise ValueError(
             "Invalid expression: expected a single result but got "
             + String(len(stack))
             + " values"

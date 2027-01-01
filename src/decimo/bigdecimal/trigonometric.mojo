@@ -41,7 +41,7 @@ import decimo.bigdecimal.exponential as bigdecimal_exponential
 from decimo.bigfloat.bigfloat import BigFloat
 import decimo.bigfloat.trigonometric as bigfloat_trigonometric
 from decimo.biguint.biguint import BigUInt
-from decimo.errors import ValueError
+from decimo.errors import RuntimeError, ValueError, ZeroDivisionError
 from decimo.rounding_mode import RoundingMode
 
 
@@ -332,7 +332,7 @@ def sin(x: BigDecimal, precision: Int) raises -> BigDecimal:
         if attempt[1] <= budget:
             return attempt[0].copy()
         budget = _widened(attempt[1], budget, x)
-    raise Error(
+    raise RuntimeError(
         "the reduction of this argument did not settle; it lies closer to a"
         " multiple of pi/2 than four widenings could measure"
     )
@@ -561,7 +561,7 @@ def cos(x: BigDecimal, precision: Int) raises -> BigDecimal:
         if needed <= budget and not answer.is_zero():
             return answer^
         budget = _widened(needed, budget, x)
-    raise Error(
+    raise RuntimeError(
         "the reduction of this argument did not settle; it lies closer to a"
         " multiple of pi/2 than four widenings could measure"
     )
@@ -700,7 +700,7 @@ def tan_cot(x: BigDecimal, precision: Int, is_tan: Bool) raises -> BigDecimal:
         if attempt[1] <= budget:
             return attempt[0].copy()
         budget = _widened(attempt[1], budget, x)
-    raise Error(
+    raise RuntimeError(
         "the reduction of this argument did not settle; it lies closer to a"
         " multiple of pi/2 than four widenings could measure"
     )
@@ -743,7 +743,7 @@ def _tan_cot_at(
         else:
             # cot(0) is undefined, so it raises. tan(0) is defined and
             # returns 0 in the branch above.
-            raise ValueError(
+            raise ZeroDivisionError(
                 message="cot(nπ) is undefined", function="tan_cot()"
             )
 
@@ -823,7 +823,9 @@ def csc(x: BigDecimal, precision: Int) raises -> BigDecimal:
     This function calculates csc(x) = 1 / sin(x).
     """
     if x.is_zero():
-        raise ValueError(message="csc(nπ) is undefined", function="csc()")
+        raise ZeroDivisionError(
+            message="csc(nπ) is undefined", function="csc()"
+        )
 
     comptime BUFFER_DIGITS = 9
     var working_precision = precision + BUFFER_DIGITS
@@ -2009,7 +2011,7 @@ def arctan2_rounded(
         if settled:
             return settled.take()
         width += width - precision
-    raise Error(
+    raise RuntimeError(
         "the rounding of this angle could not be decided; the kernel is"
         " further from the true value than its stated bound allows"
     )

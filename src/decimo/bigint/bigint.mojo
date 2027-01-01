@@ -41,12 +41,7 @@ import decimo.bigint.radix as bigint_radix
 import decimo.bigint.random as bigint_random
 import decimo.bigint.special as bigint_special
 from decimo.biguint.biguint import BigUInt
-from decimo.errors import (
-    ConversionError,
-    OverflowError,
-    ValueError,
-    ZeroDivisionError,
-)
+from decimo.errors import OverflowError, ValueError
 from decimo.numerals.chinese import ChineseNumeralStyle
 import decimo.numerals.chinese as decimo_chinese
 import decimo.str as decimo_str
@@ -249,7 +244,7 @@ struct BigInt(
             value: The string representation of the integer.
 
         Raises:
-            ConversionError: If the string cannot be converted to a BigInt.
+            ValueError: If the string cannot be converted to a BigInt.
         """
         self = Self.from_string(value)
 
@@ -267,7 +262,7 @@ struct BigInt(
 
         Raises:
             ValueError: If the base is out of range.
-            ConversionError: If the text is not an integer in that base.
+            ValueError: If the text is not an integer in that base.
         """
         self = Self.from_string(value, base=base)
 
@@ -589,22 +584,10 @@ struct BigInt(
             The BigInt representation.
 
         Raises:
-            ConversionError: If the string cannot be parsed as an integer.
+            ValueError: If the string cannot be parsed as an integer.
         """
         # Use the shared string parser for format handling
-        var _tuple: Tuple[List[UInt8], Int, Bool]
-        try:
-            _tuple = decimo_str.parse_numeric_string(value)
-        except e:
-            raise ConversionError(
-                function="BigInt.from_string(value: String)",
-                message=(
-                    'The input value "'
-                    + value
-                    + '" cannot be parsed as an integer.\n'
-                    + String(e)
-                ),
-            )
+        var _tuple = decimo_str.parse_numeric_string(value)
         ref coef: List[UInt8] = _tuple[0]
         var scale: Int = _tuple[1]
         var sign: Bool = _tuple[2]
@@ -617,7 +600,7 @@ struct BigInt(
         # For BigInt (integer type), the fractional part must be zero.
         if scale > 0:
             if scale >= len(coef):
-                raise ConversionError(
+                raise ValueError(
                     function="BigInt.from_string(value: String)",
                     message=(
                         'The input value "'
@@ -630,7 +613,7 @@ struct BigInt(
             var coef_len = len(coef)
             for i in range(1, scale + 1):
                 if coef[coef_len - i] != 0:
-                    raise ConversionError(
+                    raise ValueError(
                         function="BigInt.from_string(value: String)",
                         message=(
                             'The input value "'
@@ -712,7 +695,7 @@ struct BigInt(
 
         Raises:
             ValueError: If the base is out of range.
-            ConversionError: If the text is not an integer in that base.
+            ValueError: If the text is not an integer in that base.
         """
         return bigint_radix.parse(value, base)
 
@@ -1413,14 +1396,7 @@ struct BigInt(
         Raises:
             ZeroDivisionError: If the divisor is zero.
         """
-        try:
-            return bigint_arithmetics.truncate_divide(self, other)
-        except e:
-            raise ZeroDivisionError(
-                message="See the above exception.",
-                function="BigInt.__truediv__()",
-                previous_error=e^,
-            )
+        return bigint_arithmetics.truncate_divide(self, other)
 
     @always_inline
     def __floordiv__(self, other: Self) raises -> Self:
@@ -1435,14 +1411,7 @@ struct BigInt(
         Raises:
             ZeroDivisionError: If the divisor is zero.
         """
-        try:
-            return bigint_arithmetics.floor_divide(self, other)
-        except e:
-            raise ZeroDivisionError(
-                message="See the above exception.",
-                function="BigInt.__floordiv__()",
-                previous_error=e^,
-            )
+        return bigint_arithmetics.floor_divide(self, other)
 
     @always_inline
     def __mod__(self, other: Self) raises -> Self:
@@ -1457,14 +1426,7 @@ struct BigInt(
         Raises:
             ZeroDivisionError: If the divisor is zero.
         """
-        try:
-            return bigint_arithmetics.floor_modulo(self, other)
-        except e:
-            raise ZeroDivisionError(
-                message="See the above exception.",
-                function="BigInt.__mod__()",
-                previous_error=e^,
-            )
+        return bigint_arithmetics.floor_modulo(self, other)
 
     @always_inline
     def __divmod__(self, other: Self) raises -> Tuple[Self, Self]:
@@ -1479,14 +1441,7 @@ struct BigInt(
         Raises:
             ZeroDivisionError: If the divisor is zero.
         """
-        try:
-            return bigint_arithmetics.floor_divmod(self, other)
-        except e:
-            raise ZeroDivisionError(
-                message="See the above exception.",
-                function="BigInt.__divmod__()",
-                previous_error=e^,
-            )
+        return bigint_arithmetics.floor_divmod(self, other)
 
     @always_inline
     def __pow__(self, exponent: Self) raises -> Self:
@@ -1983,7 +1938,7 @@ struct BigInt(
 
         Raises:
             ValueError: If the exponent is negative.
-            ValueError: If the exponent is too large (>= 1_000_000_000).
+            OverflowError: If the exponent is too large (>= 1_000_000_000).
         """
         return bigint_arithmetics.power(self, exponent)
 

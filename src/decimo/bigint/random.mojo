@@ -23,7 +23,7 @@ numbers give away all that follow.
 """
 
 from decimo.bigint.bigint import BigInt, Magnitude
-from decimo.errors import ValueError
+from decimo.errors import RuntimeError, ValueError
 
 
 struct RandomState(Copyable, Movable):
@@ -56,7 +56,7 @@ struct RandomState(Copyable, Movable):
         with open("/dev/urandom", "r") as source:
             bytes = source.read_bytes(32)
         if len(bytes) != 32:
-            raise ValueError(
+            raise RuntimeError(
                 message="The random source of the system gave too few bytes.",
                 function="RandomState()",
             )

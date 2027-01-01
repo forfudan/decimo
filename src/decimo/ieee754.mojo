@@ -118,7 +118,7 @@ def encode_decimal128(
             function="encode_decimal128()",
         )
     if exponent < DECIMAL128_MIN_EXPONENT or exponent > DECIMAL128_MAX_EXPONENT:
-        raise ValueError(
+        raise OverflowError(
             message=(
                 "The exponent is outside the range decimal128 holds, which is"
                 " -6176 to 6111."

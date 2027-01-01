@@ -20,6 +20,8 @@ Shunting-Yard parser for the Decimo expression engine.
 Converts infix token lists to Reverse Polish Notation (RPN).
 """
 
+from decimo.errors import ValueError
+
 from .tokenizer import (
     TOKEN_CARET,
     TOKEN_COMMA,
@@ -92,7 +94,7 @@ def parse_to_rpn(tokens: List[Token]) raises -> List[Token]:
                     break
                 output.append(op_stack.pop())
             if not found_lparen:
-                raise Error(
+                raise ValueError(
                     "Error at position "
                     + String(tokens[i].position)
                     + ": misplaced ',' outside of a function call"
@@ -146,7 +148,7 @@ def parse_to_rpn(tokens: List[Token]) raises -> List[Token]:
                     break
                 output.append(op_stack.pop())
             if not found_lparen:
-                raise Error(
+                raise ValueError(
                     "Error at position "
                     + String(tokens[i].position)
                     + ": unmatched ')'"
@@ -164,7 +166,7 @@ def parse_to_rpn(tokens: List[Token]) raises -> List[Token]:
     while len(op_stack) > 0:
         var top = op_stack.pop()
         if top.kind == TOKEN_LPAREN:
-            raise Error(
+            raise ValueError(
                 "Error at position " + String(top.position) + ": unmatched '('"
             )
         output.append(top^)

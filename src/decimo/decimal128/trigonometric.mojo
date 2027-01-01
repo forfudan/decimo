@@ -49,7 +49,7 @@ from decimo.decimal128.wide import (
     fixed_multiply,
     wide_from_fixed,
 )
-from decimo.errors import OverflowError, ValueError, ZeroDivisionError
+from decimo.errors import OverflowError, ZeroDivisionError
 
 
 # ===----------------------------------------------------------------------=== #

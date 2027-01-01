@@ -30,7 +30,7 @@ import decimo.bigcomplex.zeta as bigcomplex_zeta
 from decimo.bigdecimal.arithmetics import checked_scale, true_divide_general
 from decimo.bigdecimal.bigdecimal import PRECISION, BigDecimal
 from decimo.biguint.biguint import BigUInt
-from decimo.errors import ZeroDivisionError
+from decimo.errors import RuntimeError, ZeroDivisionError
 from decimo.rounding_mode import RoundingMode
 from decimo.traits import Numeric, Parsable
 
@@ -163,7 +163,7 @@ struct BigComplex(
             value: The text.
 
         Raises:
-            ConversionError: If the text is not a complex number.
+            ValueError: If the text is not a complex number.
             OverflowError: If an exponent is beyond what `BigDecimal` holds.
         """
         self = Self.from_string(value)
@@ -184,7 +184,7 @@ struct BigComplex(
             The complex number, held exactly as written.
 
         Raises:
-            ConversionError: If the text is not a complex number.
+            ValueError: If the text is not a complex number.
             OverflowError: If an exponent is beyond what `BigDecimal` holds.
         """
         return bigcomplex_conversion.parse(value)
@@ -1521,4 +1521,6 @@ def _boundary_within(
     for candidate in candidates:
         if candidate >= low and candidate <= high:
             return candidate.copy()
-    raise Error("no rounding boundary lies between two different answers")
+    raise RuntimeError(
+        "no rounding boundary lies between two different answers"
+    )

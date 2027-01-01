@@ -463,7 +463,7 @@ def test_writing_wide_values() raises:
 
 
 def test_error_types_and_messages() raises:
-    """A bad base is a `ValueError`, bad text a `ConversionError`.
+    """A bad base and bad text are both a `ValueError`.
 
     The text in the message is cut short, as Python cuts it.
     """
@@ -471,7 +471,7 @@ def test_error_types_and_messages() raises:
         _ = BigInt.from_string("1", base=37)
     with testing.assert_raises(contains="ValueError"):
         _ = BigInt(1).to_string_in_base(1)
-    with testing.assert_raises(contains="ConversionError"):
+    with testing.assert_raises(contains="ValueError"):
         _ = BigInt.from_string("12", base=2)
     try:
         _ = BigInt.from_string(_repeat("9", 100000) + "!", base=10)

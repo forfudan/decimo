@@ -39,7 +39,7 @@ from std.builtin.globals import global_constant
 
 from decimo.decimal128.decimal128 import Decimal128
 import decimo.decimal128.utility as decimal128_utility
-from decimo.errors import OverflowError, ValueError
+from decimo.errors import OverflowError, ZeroDivisionError
 from decimo.rounding_mode import RoundingMode
 
 
@@ -338,7 +338,7 @@ struct WideValue[DIGITS: Int](Copyable, Movable):
             The quotient, normalized and carrying `DIGITS` digits.
 
         Raises:
-            ValueError: If the divisor is zero.
+            ZeroDivisionError: If the divisor is zero.
 
         Notes:
 
@@ -350,7 +350,7 @@ struct WideValue[DIGITS: Int](Copyable, Movable):
         prints, that does not reach the answer.
         """
         if divisor == 0:
-            raise ValueError(
+            raise ZeroDivisionError(
                 message="Division by zero.", function="Wide.divide_by_int()"
             )
         if self.is_zero():
@@ -377,10 +377,10 @@ struct WideValue[DIGITS: Int](Copyable, Movable):
             The quotient, normalized.
 
         Raises:
-            ValueError: If the divisor is zero.
+            ZeroDivisionError: If the divisor is zero.
         """
         if other.is_zero():
-            raise ValueError(
+            raise ZeroDivisionError(
                 message="Division by zero.", function="Wide.__truediv__()"
             )
         if self.is_zero():

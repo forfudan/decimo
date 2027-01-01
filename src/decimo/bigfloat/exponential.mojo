@@ -70,7 +70,7 @@ from decimo.bigfloat.rounding import (
 from decimo.bigint.bigint import BigInt
 from decimo.bigint.bitwise import test_bit, trailing_zeros
 from decimo.bigint.exponential import root as bigint_root, sqrt_rem
-from decimo.errors import OverflowError, ValueError
+from decimo.errors import OverflowError, RuntimeError, ValueError
 from decimo.rounding_mode import RoundingMode
 
 
@@ -233,7 +233,7 @@ def _root_by_logarithm(
                 sign=found.sign,
             )
         width += width - precision
-    raise Error(
+    raise RuntimeError(
         "the rounding of this root could not be decided; the logarithm is"
         " further from the true value than its stated bound allows"
     )
@@ -692,7 +692,7 @@ def round_by_deciding[
         if settled:
             return settled.take()
         width += width - precision
-    raise Error(
+    raise RuntimeError(
         "the rounding of this value could not be decided; the kernel is"
         " further from the true value than its stated bound allows"
     )
@@ -1029,7 +1029,7 @@ def round_by_deciding_at[
         if settled:
             return settled.take()
         width += width - precision
-    raise Error(
+    raise RuntimeError(
         "the rounding of this value could not be decided; the kernel is"
         " further from the true value than its stated bound allows"
     )
@@ -1096,7 +1096,7 @@ def round_by_deciding_at_two[
         if settled:
             return settled.take()
         width += width - precision
-    raise Error(
+    raise RuntimeError(
         "the rounding of this value could not be decided; the kernel is"
         " further from the true value than its stated bound allows"
     )

@@ -32,12 +32,7 @@ import decimo.bigint10.arithmetics as bigint10_arithmetics
 import decimo.bigint10.comparison as bigint10_comparison
 import decimo.biguint.arithmetics as biguint_arithmetics
 from decimo.biguint.biguint import BigUInt
-from decimo.errors import (
-    ConversionError,
-    OverflowError,
-    ValueError,
-    ZeroDivisionError,
-)
+from decimo.errors import OverflowError, ValueError
 import decimo.str as decimo_str
 
 
@@ -114,22 +109,12 @@ struct BigInt10(
             sign: The sign of the BigInt10.
 
         Raises:
-            ConversionError: If any word exceeds `BigUInt.BASE_MAX`.
+            ValueError: If any word exceeds `BigUInt.BASE_MAX`.
 
         Notes:
             This is equal to `BigInt10.from_list()`.
         """
-        try:
-            self = Self.from_list(words^, sign=sign)
-        except e:
-            raise ConversionError(
-                message="See the above exception.",
-                function=(
-                    "BigInt10.__init__(var words: List[BigUInt.Word], sign:"
-                    " Bool)"
-                ),
-                previous_error=e^,
-            )
+        self = Self.from_list(words^, sign=sign)
 
     def __init__(out self, *, var raw_words: List[BigUInt.Word], sign: Bool):
         """Initializes a BigInt10 from a list of raw words.
@@ -161,16 +146,9 @@ struct BigInt10(
             value: The string representation of the integer.
 
         Raises:
-            ConversionError: If the string cannot be parsed.
+            ValueError: If the string cannot be parsed.
         """
-        try:
-            self = Self.from_string(value)
-        except e:
-            raise ConversionError(
-                message="Cannot initialize BigInt10 from String.",
-                function="BigInt10.__init__()",
-                previous_error=e^,
-            )
+        self = Self.from_string(value)
 
     @implicit
     def __init__(out self, value: Scalar) where value.dtype.is_integral():
@@ -192,7 +170,7 @@ struct BigInt10(
             py: The Python integer object to convert from.
 
         Raises:
-            ConversionError: If the Python object cannot be converted.
+            ValueError: If the Python object cannot be converted.
         """
         self = Self.from_python_int(py)
 
@@ -218,22 +196,12 @@ struct BigInt10(
             sign: The sign of the BigInt10.
 
         Raises:
-            ConversionError: If any word exceeds `BigUInt.BASE_MAX`.
+            ValueError: If any word exceeds `BigUInt.BASE_MAX`.
 
         Returns:
             The BigInt10 representation of the list of words.
         """
-        try:
-            return Self(BigUInt.from_list(words^), sign)
-        except e:
-            raise ConversionError(
-                message="See the above exception.",
-                function=(
-                    "BigInt10.from_list(var words: List[BigUInt.Word], sign:"
-                    " Bool)"
-                ),
-                previous_error=e^,
-            )
+        return Self(BigUInt.from_list(words^), sign)
 
     @staticmethod
     def from_words(*words: BigUInt.Word, sign: Bool) raises -> Self:
@@ -322,21 +290,9 @@ struct BigInt10(
             The BigInt10 representation of the string.
 
         Raises:
-            ConversionError: If the string cannot be parsed.
+            ValueError: If the string cannot be parsed.
         """
-        var _tuple: Tuple[List[UInt8], Int, Bool]
-        try:
-            _tuple = decimo_str.parse_numeric_string(value)
-        except e:
-            raise ConversionError(
-                function="BigInt10.from_string(value: String)",
-                message=(
-                    'The input value "'
-                    + value
-                    + '" cannot be parsed as an integer.\n'
-                    + String(e)
-                ),
-            )
+        var _tuple = decimo_str.parse_numeric_string(value)
         ref coef: List[UInt8] = _tuple[0]
         var sign: Bool = _tuple[2]
 
@@ -359,7 +315,7 @@ struct BigInt10(
             The BigInt10 representation of the Python integer.
 
         Raises:
-            ConversionError: If the conversion from Python int fails.
+            ValueError: If the conversion from Python int fails.
 
         Examples:
         ```mojo
@@ -386,10 +342,10 @@ struct BigInt10(
             # Use the existing from_string() method to parse the string
             return Self.from_string(py_str)
         except e:
-            raise ConversionError(
+            raise ValueError(
                 message="Failed to convert Python int to BigInt10.",
                 function="BigInt10.from_python_int()",
-                previous_error=e^,
+                previous_error=e,
             )
 
     # ===------------------------------------------------------------------=== #
@@ -634,14 +590,7 @@ struct BigInt10(
         Raises:
             ZeroDivisionError: If the divisor is zero.
         """
-        try:
-            return bigint10_arithmetics.floor_divide(self, other)
-        except e:
-            raise ZeroDivisionError(
-                message="See the above exception.",
-                function="BigInt10.__floordiv__()",
-                previous_error=e^,
-            )
+        return bigint10_arithmetics.floor_divide(self, other)
 
     @always_inline
     def __mod__(self, other: Self) raises -> Self:
@@ -656,14 +605,7 @@ struct BigInt10(
         Raises:
             ZeroDivisionError: If the divisor is zero.
         """
-        try:
-            return bigint10_arithmetics.floor_modulo(self, other)
-        except e:
-            raise ZeroDivisionError(
-                message="See the above exception.",
-                function="BigInt10.__mod__()",
-                previous_error=e^,
-            )
+        return bigint10_arithmetics.floor_modulo(self, other)
 
     @always_inline
     def __pow__(self, exponent: Self) raises -> Self:

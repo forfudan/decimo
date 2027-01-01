@@ -86,7 +86,7 @@ from decimo.bigfloat.trigonometric import (
     _sin_kernel,
 )
 from decimo.bigint.bigint import BigInt
-from decimo.errors import OverflowError
+from decimo.errors import OverflowError, RuntimeError
 from decimo.rounding_mode import RoundingMode
 
 
@@ -620,7 +620,7 @@ def _more_bits(
         Error: If more than `most` bits are lost.
     """
     if needed > most:
-        raise Error(
+        raise RuntimeError(
             function
             + ": a part is too close to zero for its digits to be found"
         )

@@ -89,7 +89,7 @@ from decimo.bigfloat.exponential import exp_at_width, ln_at_width
 from decimo.bigfloat.gamma import _cut_to
 from decimo.bigfloat.trigonometric import _cos_kernel, _sin_kernel
 from decimo.bigint.bigint import BigInt
-from decimo.errors import OverflowError, ValueError
+from decimo.errors import OverflowError, RuntimeError, ValueError
 from decimo.rounding_mode import RoundingMode
 
 
@@ -1151,7 +1151,9 @@ def _add_corrections(
         if length <= 1:
             break
         if length - 2 > previous:
-            raise Error("BigComplex.zeta() has too few terms for this width")
+            raise RuntimeError(
+                "BigComplex.zeta() has too few terms for this width"
+            )
         previous = min(previous, length)
         if j % 2 == 1:
             total.real += real

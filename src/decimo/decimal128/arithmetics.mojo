@@ -30,10 +30,7 @@ from std import testing, time
 from decimo.decimal128.decimal128 import Decimal128
 import decimo.decimal128.utility as decimal128_utility
 from decimo.decimal128.wide import Wide
-from decimo.errors import (
-    OverflowError,
-    ZeroDivisionError,
-)
+from decimo.errors import OverflowError, ZeroDivisionError
 from decimo.rounding_mode import RoundingMode
 
 

@@ -113,6 +113,7 @@ The source is on [GitHub](https://github.com/forfudan/decimo), and the
 - [Tools](#tools)
   - [Chinese Numerals](#chinese-numerals)
   - [Expression Engine](#expression-engine)
+  - [Errors](#errors)
 - [Appendices](#appendices)
   - [Appendix A — Import Paths](#appendix-a--import-paths)
   - [Appendix B — Traits Implemented](#appendix-b--traits-implemented)
@@ -2765,8 +2766,8 @@ var c = Dec128("1.23") + 1              # 2.23: an Int converts implicitly
 
 The scale must be from 0 to 28. `Dec128(1, 29)` raises.
 
-The constructors wrap any error in a `ConversionError`; its cause names the
-problem, such as an `OverflowError`.
+Text that is not a number raises `ValueError`, and a number that does not fit
+raises `OverflowError`.
 
 An integer scalar other than `Int`, such as `Int64` or `UInt128`, goes through
 `from_integral_scalar()`. It raises `OverflowError` above `Dec128.MAX()`,
@@ -3316,6 +3317,76 @@ print(evaluate_rpn(rpn^, precision=50))         # 7
 
 <!-- mdbook: part title="Appendices" -->
 <!-- mdbook: skip -->
+
+### Errors
+
+Every error of Decimo has a kind, named after the exceptions of Python. Catch a
+`BaseError` and look at its `kind`:
+
+```mojo
+from decimo import BaseError, Decimal
+
+try:
+    print(Decimal(1) / Decimal(0))
+except BaseError as e:
+    if e.kind == .zero_division:
+        print("the divisor is zero")    # this branch runs
+    else:
+        raise                           # pass any other error on
+```
+
+| Kind             | Function that builds it | Raised for                                   |
+| ---------------- | ----------------------- | -------------------------------------------- |
+| `.value`         | `ValueError()`          | Text that is no number, `ln(-1)`             |
+| `.overflow`      | `OverflowError()`       | A result that is too large or too small      |
+| `.zero_division` | `ZeroDivisionError()`   | A division by zero, `cot(0)`                 |
+| `.index`         | `IndexError()`          | An index out of range                        |
+| `.key`           | `KeyError()`            | Not raised by Decimo yet                     |
+| `.type`          | `TypeError()`           | Not raised by Decimo yet                     |
+| `.runtime`       | `RuntimeError()`        | A failure that is not caused by the argument |
+| `.other`         |                         | An error that does not come from Decimo      |
+
+An error also has a `message`, and the methods `file()`, `line()`, `function()`
+and `previous_error()`. Printing it shows a traceback like Python's.
+
+**`except ValueError:` does not do what it does in Python.** Mojo reads
+`ValueError` there as the name of a new variable, so the clause catches every
+error. Always write `except BaseError as e:`.
+
+The clause also catches an error that does not come from Decimo, as `.other`.
+Some functions of Mojo raise a type of their own, such as the lookup in a `Dict`
+or `open()`. If one of them is in the same `try`, add a last clause for it:
+
+```mojo
+var prices: Dict[String, String] = {"tea": "2.50"}
+try:
+    print(Decimal(prices["coffee"]) * 2)
+except BaseError as e:
+    print("not a price:", e.message)
+except as e:
+    print("no such item")               # this branch runs
+```
+
+You can raise the same errors in your own code. The file and the line are added
+by themselves:
+
+```mojo
+from decimo import Decimal
+from decimo.errors import ValueError
+
+def discount(price: Decimal, percent: Int) raises -> Decimal:
+    if percent < 0 or percent > 100:
+        raise ValueError(t"{percent} is not a percentage")
+    return price * Decimal(100 - percent) / Decimal(100)
+
+def main() raises:
+    print(discount(Decimal("19.90"), 10))       # 17.91
+```
+
+`function="discount()"` adds the name of the function to the traceback, and
+`previous_error=e` the error that caused this one.
+
+A later version may add kinds, so a `match` on a kind needs a `case _`.
 
 ## Appendices
 

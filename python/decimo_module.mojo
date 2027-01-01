@@ -67,7 +67,7 @@ from decimo.bigint.bigint import BigInt
 from decimo.biguint.biguint import BigUInt
 from decimo.decimal128.decimal128 import Decimal128
 import decimo.decimal128.trigonometric as decimal128_trigonometric
-from decimo.errors import OverflowError
+from decimo.errors import BaseError, OverflowError, TypeError
 import decimo.ieee754 as ieee754
 from decimo.str import MAX_SCALE
 
@@ -403,8 +403,8 @@ def decimal128_py_init(
     try:
         self = _decimal128_from_arguments(args, kwargs)
     except e:
-        var described = kind_and_message(e)
-        raise Error(described[1])
+        # The caller shows the text of the error, so it has to be one line.
+        raise Error(BaseError(e).message)
 
 
 def _decimal128_from_arguments(
@@ -813,7 +813,7 @@ def decimal128_root(
     var value = py_self.unchecked_downcast_value_ptr[Decimal128]()[]
     var result: Decimal128
     try:
-        result = value.root(Int(py=degree))
+        result = value.root(_whole_number(degree))
     except e:
         return method_failed(e, "the root is not defined for this value")
     return new_decimal128(state()[], result)
@@ -1057,7 +1057,10 @@ def _operand128(object: PythonObject) raises -> Decimal128:
     ref cpython = Python().cpython()
     if cpython.Py_TYPE(object._obj_ptr) == decimal128_type_ptr(state()[]):
         return _value128_of(object._obj_ptr)[]
-    return _coerce128(object._obj_ptr)
+    try:
+        return _coerce128(object._obj_ptr)
+    except e:
+        raise _wrong_type(e, object, "Decimal128")
 
 
 def decimal128_to_ieee754_hex(py_self: PythonObject) raises -> PythonObject:
@@ -1191,11 +1194,11 @@ def PyInit__decimo() abi("C") -> PythonObject:
             .def_method[bigdecimal_abs]("__abs__")
             .def_method[bigdecimal_bool]("__bool__")
             # --- conversion ---------------------------------------------
-            .def_method[bigdecimal_int]("__int__")
-            .def_method[bigdecimal_float]("__float__")
-            .def_method[bigdecimal_trunc]("__trunc__")
-            .def_method[bigdecimal_floor]("__floor__")
-            .def_method[bigdecimal_ceil]("__ceil__")
+            .def_method[reported[bigdecimal_int]]("__int__")
+            .def_method[reported[bigdecimal_float]]("__float__")
+            .def_method[reported[bigdecimal_trunc]]("__trunc__")
+            .def_method[reported[bigdecimal_floor]]("__floor__")
+            .def_method[reported[bigdecimal_ceil]]("__ceil__")
             .def_method[bigdecimal_components]("_components")
             # Methods with an optional argument. `def_py_method` would put
             # them on `METH_VARARGS`, which packs a tuple for every call --
@@ -1364,12 +1367,14 @@ def PyInit__decimo() abi("C") -> PythonObject:
                 ),
             )
             # --- comparison ---------------------------------------------
-            .def_method[bigdecimal_compare]("compare", docs.DECIMAL_COMPARE)
-            .def_method[bigdecimal_max]("max", docs.DECIMAL_MAX)
-            .def_method[bigdecimal_min]("min", docs.DECIMAL_MIN)
+            .def_method[reported[bigdecimal_compare]](
+                "compare", docs.DECIMAL_COMPARE
+            )
+            .def_method[reported[bigdecimal_max]]("max", docs.DECIMAL_MAX)
+            .def_method[reported[bigdecimal_min]]("min", docs.DECIMAL_MIN)
             # --- the `decimal.Decimal` method surface -------------------
-            .def_method[bigdecimal_fma]("fma", docs.DECIMAL_FMA)
-            .def_method[bigdecimal_normalize](
+            .def_method[reported[bigdecimal_fma]]("fma", docs.DECIMAL_FMA)
+            .def_method[reported[bigdecimal_normalize]](
                 "normalize", docs.DECIMAL_NORMALIZE
             )
             .def_method[bigdecimal_adjusted]("adjusted", docs.DECIMAL_ADJUSTED)
@@ -1378,10 +1383,10 @@ def PyInit__decimo() abi("C") -> PythonObject:
             .def_method[bigdecimal_copy_negate](
                 "copy_negate", docs.DECIMAL_COPY_NEGATE
             )
-            .def_method[bigdecimal_copy_sign](
+            .def_method[reported[bigdecimal_copy_sign]](
                 "copy_sign", docs.DECIMAL_COPY_SIGN
             )
-            .def_method[bigdecimal_same_quantum](
+            .def_method[reported[bigdecimal_same_quantum]](
                 "same_quantum", docs.DECIMAL_SAME_QUANTUM
             )
             .def_method[bigdecimal_is_zero]("is_zero", docs.DECIMAL_IS_ZERO)
@@ -1407,44 +1412,48 @@ def PyInit__decimo() abi("C") -> PythonObject:
             .def_method[bigdecimal_radix]("radix", docs.DECIMAL_RADIX)
             .def_method[bigdecimal_copy]("copy", docs.DECIMAL_COPY)
             # --- digits, neighbours and the total order -----------------
-            .def_method[bigdecimal_remainder_near](
+            .def_method[reported[bigdecimal_remainder_near]](
                 "remainder_near", docs.DECIMAL_REMAINDER_NEAR
             )
-            .def_method[bigdecimal_next_plus](
+            .def_method[reported[bigdecimal_next_plus]](
                 "next_plus", docs.DECIMAL_NEXT_PLUS
             )
-            .def_method[bigdecimal_next_minus](
+            .def_method[reported[bigdecimal_next_minus]](
                 "next_minus", docs.DECIMAL_NEXT_MINUS
             )
-            .def_method[bigdecimal_next_toward](
+            .def_method[reported[bigdecimal_next_toward]](
                 "next_toward", docs.DECIMAL_NEXT_TOWARD
             )
             .def_method[bigdecimal_shift]("shift", docs.DECIMAL_SHIFT)
             .def_method[bigdecimal_rotate]("rotate", docs.DECIMAL_ROTATE)
-            .def_method[bigdecimal_logical_and](
+            .def_method[reported[bigdecimal_logical_and]](
                 "logical_and", docs.DECIMAL_LOGICAL_AND
             )
-            .def_method[bigdecimal_logical_or](
+            .def_method[reported[bigdecimal_logical_or]](
                 "logical_or", docs.DECIMAL_LOGICAL_OR
             )
-            .def_method[bigdecimal_logical_xor](
+            .def_method[reported[bigdecimal_logical_xor]](
                 "logical_xor", docs.DECIMAL_LOGICAL_XOR
             )
             .def_method[bigdecimal_logical_invert](
                 "logical_invert", docs.DECIMAL_LOGICAL_INVERT
             )
-            .def_method[bigdecimal_logb]("logb", docs.DECIMAL_LOGB)
-            .def_method[bigdecimal_compare_total](
+            .def_method[reported[bigdecimal_logb]]("logb", docs.DECIMAL_LOGB)
+            .def_method[reported[bigdecimal_compare_total]](
                 "compare_total", docs.DECIMAL_COMPARE_TOTAL
             )
-            .def_method[bigdecimal_compare_total_mag](
+            .def_method[reported[bigdecimal_compare_total_mag]](
                 "compare_total_mag", docs.DECIMAL_COMPARE_TOTAL_MAG
             )
-            .def_method[bigdecimal_compare](
+            .def_method[reported[bigdecimal_compare]](
                 "compare_signal", docs.DECIMAL_COMPARE_SIGNAL
             )
-            .def_method[bigdecimal_max_mag]("max_mag", docs.DECIMAL_MAX_MAG)
-            .def_method[bigdecimal_min_mag]("min_mag", docs.DECIMAL_MIN_MAG)
+            .def_method[reported[bigdecimal_max_mag]](
+                "max_mag", docs.DECIMAL_MAX_MAG
+            )
+            .def_method[reported[bigdecimal_min_mag]](
+                "min_mag", docs.DECIMAL_MIN_MAG
+            )
             .def_method[bigdecimal_number_class](
                 "number_class", docs.DECIMAL_NUMBER_CLASS
             )
@@ -1604,47 +1613,6 @@ def raise_as[
     return PythonObject(from_owned=PyObjectPtr())
 
 
-def kind_and_message(error: Error) -> Tuple[String, String]:
-    """The name and the message of an error of the library.
-
-    The text of such an error is a traceback with terminal colours, which says
-    nothing to a Python caller. An error of any other sort has no name, and its
-    text is the message.
-    """
-    var coloured = String(error)
-    var text = String(capacity_bytes=coloured.byte_length())
-    var in_escape = False
-    for character in coloured.codepoint_slices():
-        if character == "\x1b":
-            in_escape = True
-        elif not in_escape:
-            text += character
-        elif character == "m":
-            in_escape = False
-    # The last traceback is the error itself, after any that caused it: a line
-    # with the file, then `ValueError: message`.
-    var tracebacks = text.split('Traceback (most recent call last):\n  File "')
-    var last = len(tracebacks) - 1
-    if last < 1:
-        return (String(""), text^)
-    var described = _last_line_of_traceback(String(tracebacks[last]))
-    if described[0] == "ConversionError" and last > 1:
-        # It says only that a conversion failed. What caused it says why.
-        return _last_line_of_traceback(String(tracebacks[last - 1]))
-    return described^
-
-
-def _last_line_of_traceback(traceback: String) -> Tuple[String, String]:
-    """The name and the message from the text of one traceback."""
-    comptime CHAINED = "\n\nThe above exception was the direct cause"
-    var lines = String(traceback.split(CHAINED)[0]).split("\n")
-    var shown = String(String("\n").join(lines[1:]).strip())
-    var parts = shown.split(": ", 1)
-    if len(parts) < 2:
-        return (String(""), shown^)
-    return (String(parts[0]), String(parts[1]))
-
-
 def set_library_error(
     error: Error, otherwise: ExceptionType, is_division: Bool = False
 ) -> PyObjectPtr:
@@ -1658,16 +1626,25 @@ def set_library_error(
     Returns:
         A null pointer, which is what a failing C function returns.
     """
-    var kind, message = kind_and_message(error)
+    var known = BaseError(error)
+    var message = known.message
     var exception = otherwise
-    if kind == "ZeroDivisionError":
+    if known.kind == .zero_division:
         exception = ExceptionType("PyExc_ZeroDivisionError")
         if is_division:
             message = "division by zero"
-    elif kind == "OverflowError":
+    elif known.kind == .overflow:
         exception = ExceptionType("PyExc_OverflowError")
-    elif kind == "ValueError" or kind == "ConversionError":
+    elif known.kind == .value:
         exception = ExceptionType("PyExc_ValueError")
+    elif known.kind == .type:
+        exception = ExceptionType("PyExc_TypeError")
+    elif known.kind == .index:
+        exception = ExceptionType("PyExc_IndexError")
+    elif known.kind == .key:
+        exception = ExceptionType("PyExc_KeyError")
+    elif known.kind == .runtime:
+        exception = ExceptionType("PyExc_RuntimeError")
     return raise_python_exception(Error(message), exception)
 
 
@@ -1713,12 +1690,19 @@ def reported[
 
 
 def function_failed(error: Error, message: String) -> PyObjectPtr:
-    """Fail with `message` as a `ValueError`, or with the error itself if the
-    result is out of range."""
-    var exception = ExceptionType("PyExc_ValueError")
-    if kind_and_message(error)[0] == "OverflowError":
-        return set_library_error(error, exception)
-    return set_library_error(Error(message), exception)
+    """Fail with `message` if the argument is outside the domain, or with the
+    error itself if it says something else, such as a result out of range."""
+    var kind = BaseError(error).kind
+    if kind == .zero_division:
+        # A pole, such as `cot(0)`.
+        return raise_python_exception(
+            Error(message), ExceptionType("PyExc_ZeroDivisionError")
+        )
+    if kind == .overflow or kind == .runtime or kind == .type:
+        return set_library_error(error, ExceptionType("PyExc_ValueError"))
+    return raise_python_exception(
+        Error(message), ExceptionType("PyExc_ValueError")
+    )
 
 
 def method_failed(error: Error, message: String) -> PythonObject:
@@ -1875,6 +1859,29 @@ def convert_comparand(other: PythonObject) raises -> BigDecimal:
     return convert_operand(other)
 
 
+def _wrong_type(
+    error: Error, value: PythonObject, type_name: String
+) raises -> BaseError:
+    """The error for an operand of a named method that cannot be read.
+
+    An operand of the wrong type gets the `TypeError` of `decimal`. Any other
+    error, such as an `int` that is too large, stays as it is.
+    """
+    var known = BaseError(error)
+    if known.kind != .other:
+        return known^
+    var name = text_of(Python.import_module("builtins").type(value).__name__)
+    return TypeError(t"conversion from {name} to {type_name} is not supported")
+
+
+def _whole_number(value: PythonObject) raises -> Int:
+    """`int(value)`, for an argument that counts digits."""
+    try:
+        return Int(py=Python.import_module("builtins").int(value))
+    except:
+        raise TypeError("an integer is required")
+
+
 def as_decimal(
     py_self: PythonObject, py_value: PythonObject
 ) raises -> BigDecimal:
@@ -1888,7 +1895,15 @@ def as_decimal(
     """
     if is_same_type(py_value, py_self):
         return py_value.unchecked_downcast_value_ptr[BigDecimal]()[].copy()
-    return convert_operand(py_value)
+    return _converted(py_value)
+
+
+def _converted(value: PythonObject) raises -> BigDecimal:
+    """`convert_operand()` for a named method, with the `TypeError`."""
+    try:
+        return convert_operand(value)
+    except e:
+        raise _wrong_type(e, value, "Decimal")
 
 
 def rounding_from(py_mode: PythonObject) raises -> RoundingMode:
@@ -1913,7 +1928,7 @@ def rounding_from(py_mode: PythonObject) raises -> RoundingMode:
         return RoundingMode.ROUND_CEILING
     if name == "ROUND_FLOOR":
         return RoundingMode.ROUND_FLOOR
-    raise Error(String("unknown rounding mode: ", name))
+    raise TypeError(t"unknown rounding mode: {name}")
 
 
 @always_inline
@@ -2020,8 +2035,8 @@ def bigdecimal_py_init(
             self = from_python_float(argument)
             return
         except e:
-            var described = kind_and_message(e)
-            raise Error(described[1])
+            # The caller shows the text of the error, so it has to be one line.
+            raise Error(BaseError(e).message)
 
     # `Decimal(x)` where `x` is already one. Through the text and back it cost
     # 348 ns against `decimal`'s 41; the value is right there to copy. The
@@ -2946,9 +2961,8 @@ def bigdecimal_scaleb(
     Rounded to the context afterwards, as in `decimal`.
     """
     var self_ptr = py_self.unchecked_downcast_value_ptr[BigDecimal]()
-    var builtins = Python.import_module("builtins")
-    var places = Int(py=builtins.int(other))
     try:
+        var places = _whole_number(other)
         var result = round_to_context(self_ptr[].scaleb(places))
         return new_decimal(state()[], result^)
     except e:
@@ -3645,7 +3659,7 @@ def method_quantize(
         if cpython.Py_TYPE(given) == decimal_type_ptr(cell):
             template = _value_of(given)[].copy()
         else:
-            template = convert_operand(PythonObject(from_borrowed=given))
+            template = _converted(PythonObject(from_borrowed=given))
 
         var mode = cell.rounding
         if rounding:
@@ -4237,7 +4251,7 @@ def _method_pair_to_precision[
             if cpython.Py_TYPE(given) == decimal_type_ptr(cell):
                 other = _value_of(given)[].copy()
             else:
-                other = convert_operand(PythonObject(from_borrowed=given))
+                other = _converted(PythonObject(from_borrowed=given))
         except e:
             return _raise_type_error(e)
 

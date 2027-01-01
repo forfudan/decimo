@@ -1,0 +1,183 @@
+"""
+Tests for the error type and its kinds.
+
+An `Error` holds only text, so the kind of an error that went through a function
+with a plain `raises` is read back from that text. These tests check that what
+is read is what was raised, and that no other text is taken for an error of
+Decimo.
+"""
+
+from std.sys import size_of
+from std.testing import TestSuite, assert_equal, assert_false, assert_true
+
+from decimo import BaseError, BInt, Decimal, Decimal128, ErrorKind
+from decimo.errors import (
+    IndexError,
+    KeyError,
+    OverflowError,
+    RuntimeError,
+    TypeError,
+    ValueError,
+    ZeroDivisionError,
+)
+
+
+def _check(error: BaseError, kind: ErrorKind, name: String) raises:
+    """The kind, the name in the text, and the way through an `Error`."""
+    assert_true(error.kind == kind, name)
+    assert_true(name in String(error), name)
+    var back = BaseError(Error(error))
+    assert_true(back.kind == kind, name + " read back")
+    assert_equal(back.message, error.message)
+    assert_equal(back.file(), error.file())
+    assert_equal(back.line(), error.line())
+    assert_equal(back.function(), error.function())
+    assert_equal(String(back), String(error))
+
+
+def test_every_kind_survives_a_plain_raises() raises:
+    _check(ValueError("m", function="f()"), .value, "ValueError")
+    _check(OverflowError("m", function="f()"), .overflow, "OverflowError")
+    _check(ZeroDivisionError("m"), .zero_division, "ZeroDivisionError")
+    _check(IndexError("m", function="f()"), .index, "IndexError")
+    _check(KeyError("m", function="f()"), .key, "KeyError")
+    _check(TypeError("m", function="f()"), .type, "TypeError")
+    _check(RuntimeError("m"), .runtime, "RuntimeError")
+
+
+def test_the_place_is_the_line_of_the_raise() raises:
+    var first = ValueError("m")
+    var second = ValueError("m")
+    assert_equal(second.line(), first.line() + 1)
+    assert_true(first.file().endswith("test_errors.mojo"))
+    assert_equal(first.function(), "")
+    assert_equal(ValueError("m", function="f()").function(), "f()")
+
+
+def test_awkward_messages_are_read_back() raises:
+    var traceback = (
+        'Traceback (most recent call last):\n  File "x", line 1, in f'
+    )
+    var messages: List[String] = [
+        "",
+        "  spaces  ",
+        "two\nlines",
+        "a: b: c",
+        "ends with a line\n",
+        "é 中文 🙂",
+        traceback + "\nKeyError: inner",
+        "colours \x1b[31mred\x1b[0m",
+        "half an escape \x1b[2J",
+        String(KeyError("inner", function="g()")),
+    ]
+    for message in messages:
+        _check(ValueError(message, function="f()"), .value, "ValueError")
+        _check(ValueError(message), .value, "ValueError")
+    _check(ValueError("m", function="f\nKeyError: x"), .value, "ValueError")
+
+
+def test_a_cause_is_kept() raises:
+    var inner = ZeroDivisionError("inner", function="f()")
+    var outer = ValueError("outer", function="g()", previous_error=inner)
+    _check(outer, .value, "ValueError")
+    assert_equal(outer.previous_error().value(), String(inner))
+    assert_equal(
+        BaseError(Error(outer)).previous_error().value(), String(inner)
+    )
+    assert_false(Bool(inner.previous_error()))
+    # A plain `Error` may be the cause as well.
+    var other = ValueError("outer", previous_error=Error("own"))
+    assert_equal(other.previous_error().value(), "own")
+    _check(other, .value, "ValueError")
+
+
+def test_other_text_is_not_an_error_of_decimo() raises:
+    var error = String(ValueError("m", function="f()"))
+    var texts: List[String] = [
+        "",
+        "own",
+        "ValueError: own",
+        (
+            'Traceback (most recent call last):\n  File "a.py", line 1, in'
+            " f\nValueError: m"
+        ),
+        "while loading: " + error,
+        error + "more",
+    ]
+    for text in texts:
+        var read = BaseError(Error(text))
+        assert_true(read.kind == .other, text)
+        assert_equal(read.message, text)
+        assert_equal(String(read), text)
+        assert_equal(read.file(), "")
+        assert_equal(read.line(), 0)
+
+
+def test_an_error_is_as_small_as_a_plain_one() raises:
+    """A larger one slows down every call that succeeds."""
+    assert_true(size_of[BaseError]() <= size_of[Error]())
+
+
+def _raise_through_a_plain_function() raises:
+    _ = Decimal(1) / Decimal(0)
+
+
+def test_the_kinds_of_the_library() raises:
+    try:
+        _raise_through_a_plain_function()
+    except BaseError as e:
+        assert_true(e.kind == .zero_division)
+
+    var kinds: List[ErrorKind] = []
+    try:
+        _ = Decimal("abc")
+    except BaseError as e:
+        kinds.append(e.kind)
+    try:
+        _ = Decimal("1E+2000000000000000000") * Decimal(
+            "1E+2000000000000000000"
+        )
+    except BaseError as e:
+        kinds.append(e.kind)
+    try:
+        _ = BInt(1) // BInt(0)
+    except BaseError as e:
+        kinds.append(e.kind)
+        assert_true("See the above" not in e.message)
+    try:
+        _ = Int(Decimal("1E+30"))
+    except BaseError as e:
+        kinds.append(e.kind)
+    try:
+        _ = Decimal128("1E+100")
+    except BaseError as e:
+        kinds.append(e.kind)
+    try:
+        _ = Decimal(0).cot(precision=20)
+    except BaseError as e:
+        kinds.append(e.kind)
+    try:
+        _ = Decimal128(0).cot()
+    except BaseError as e:
+        kinds.append(e.kind)
+    try:
+        _ = BInt("1E+99999999999999999999")
+    except BaseError as e:
+        kinds.append(e.kind)
+    var expected: List[ErrorKind] = [
+        ErrorKind.value,
+        ErrorKind.overflow,
+        ErrorKind.zero_division,
+        ErrorKind.overflow,
+        ErrorKind.overflow,
+        ErrorKind.zero_division,
+        ErrorKind.zero_division,
+        ErrorKind.overflow,
+    ]
+    assert_equal(len(kinds), len(expected))
+    for i in range(len(expected)):
+        assert_true(kinds[i] == expected[i], String(i))
+
+
+def main() raises:
+    TestSuite.discover_tests[__functions_in_module()]().run()

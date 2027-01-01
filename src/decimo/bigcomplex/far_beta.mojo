@@ -49,6 +49,7 @@ from decimo.bigcomplex.sparse import _COMPLETE, _quotient, _Sparse
 from decimo.bigdecimal.bigdecimal import BigDecimal
 from decimo.bigdecimal.constants import pi as decimal_pi
 from decimo.bigdecimal.special import product_range
+from decimo.errors import BaseError, RuntimeError
 from decimo.rounding_mode import RoundingMode
 
 
@@ -1390,19 +1391,19 @@ def _with_tiny_parts(
     return out^
 
 
-def _unsupported() -> Error:
+def _unsupported() -> BaseError:
     """Returns the error for arguments that no case covers.
 
     Returns:
         The error.
     """
-    return Error(
+    return RuntimeError(
         "BigComplex.beta(): the arguments are too large or too close to a pole"
         " for the digits of the result to be found"
     )
 
 
-def _with_a_huge_sum(z: BigComplex, w: BigComplex) raises -> Error:
+def _with_a_huge_sum(z: BigComplex, w: BigComplex) raises -> BaseError:
     """Returns the error for two huge arguments with a huge sum `s`.
 
     The logarithm of the size of the value is about the real part of

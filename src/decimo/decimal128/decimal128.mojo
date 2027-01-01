@@ -38,11 +38,7 @@ import decimo.decimal128.rounding as decimal128_rounding
 import decimo.decimal128.trigonometric as decimal128_trigonometric
 import decimo.decimal128.utility as decimal128_utility
 from decimo.decimal128.wide import Wide
-from decimo.errors import (
-    ConversionError,
-    OverflowError,
-    ValueError,
-)
+from decimo.errors import OverflowError, ValueError
 import decimo.ieee754 as ieee754
 from decimo.rounding_mode import RoundingMode
 from decimo.traits import Numeric, Parsable, Rootable
@@ -287,17 +283,10 @@ struct Decimal128(
             sign: `True` if the number is negative, `False` otherwise.
 
         Raises:
-            ConversionError: If the initialization fails.
+            ValueError: If the initialization fails.
         """
 
-        try:
-            self = Decimal128.from_components(low, mid, high, scale, sign)
-        except e:
-            raise ConversionError(
-                message="Cannot initialize with five components.",
-                function="Decimal128.__init__()",
-                previous_error=e^,
-            )
+        self = Decimal128.from_components(low, mid, high, scale, sign)
 
     @always_inline
     @implicit
@@ -410,16 +399,9 @@ struct Decimal128(
             scale: The number of decimal places (0-28).
 
         Raises:
-            ConversionError: If the value cannot be represented.
+            ValueError: If the value cannot be represented.
         """
-        try:
-            self = Decimal128.from_int(value, scale)
-        except e:
-            raise ConversionError(
-                message="Cannot initialize Decimal128 from Int.",
-                function="Decimal128.__init__()",
-                previous_error=e^,
-            )
+        self = Decimal128.from_int(value, scale)
 
     @always_inline
     def __init__(out self, value: String) raises:
@@ -430,16 +412,9 @@ struct Decimal128(
             value: The string representation of the decimal number.
 
         Raises:
-            ConversionError: If the string cannot be parsed.
+            ValueError: If the string cannot be parsed.
         """
-        try:
-            self = Decimal128.from_string(value)
-        except e:
-            raise ConversionError(
-                message="Cannot initialize Decimal128 from String.",
-                function="Decimal128.__init__()",
-                previous_error=e^,
-            )
+        self = Decimal128.from_string(value)
 
     def __init__(out self, value: Float64) raises:
         """Initializes a Decimal128 from a floating-point value.
@@ -449,17 +424,10 @@ struct Decimal128(
             value: The floating-point value to convert.
 
         Raises:
-            ConversionError: If the float cannot be converted.
+            ValueError: If the float cannot be converted.
         """
 
-        try:
-            self = Decimal128.from_float_scalar(value)
-        except e:
-            raise ConversionError(
-                message="Cannot initialize Decimal128 from Float64.",
-                function="Decimal128.__init__()",
-                previous_error=e^,
-            )
+        self = Decimal128.from_float_scalar(value)
 
     # ===------------------------------------------------------------------=== #
     # Constructing methods that are not dunders
@@ -1331,7 +1299,7 @@ struct Decimal128(
             The `Int` representation.
 
         Raises:
-            ConversionError: If the conversion fails.
+            ValueError: If the conversion fails.
         """
         return self.to_int()
 
@@ -1520,16 +1488,9 @@ struct Decimal128(
             The signed integral part of the Decimal128.
 
         Raises:
-            ConversionError: If the conversion fails.
+            ValueError: If the conversion fails.
         """
-        try:
-            return Int(self.to_int64())
-        except e:
-            raise ConversionError(
-                message="Cannot convert Decimal128 to Int.",
-                function="Decimal128.to_int()",
-                previous_error=e^,
-            )
+        return Int(self.to_int64())
 
     def to_int64(self) raises -> Int64:
         """Returns the integral part of the Decimal128 as Int64.

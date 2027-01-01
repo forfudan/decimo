@@ -26,7 +26,7 @@ parts. Infinity and NaN are refused, since `BigDecimal` has neither.
 
 from decimo.bigcomplex.bigcomplex import BigComplex
 from decimo.bigdecimal.bigdecimal import BigDecimal
-from decimo.errors import ConversionError
+from decimo.errors import ValueError
 from decimo.str import shortened
 
 
@@ -155,7 +155,7 @@ def parse(text: StringSpan) raises -> BigComplex:
         The complex number.
 
     Raises:
-        ConversionError: If the text is not a complex number.
+        ValueError: If the text is not a complex number.
         OverflowError: If an exponent is beyond what `BigDecimal` holds.
 
     Examples:
@@ -221,7 +221,7 @@ def parse(text: StringSpan) raises -> BigComplex:
                 valid = valid and imag.byte_length() > 0
 
     if not valid:
-        raise ConversionError(
+        raise ValueError(
             function="BigComplex.from_string()",
             message=(
                 '"'
