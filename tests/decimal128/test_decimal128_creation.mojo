@@ -636,9 +636,8 @@ def test_a_string_with_no_digit_is_refused() raises:
     the one wrong answer: a field that was never filled in becomes `0.00` and
     the caller cannot tell it from a real zero.
 
-    Spaces, commas and underscores are separators this parser ignores, and a
-    sign and a decimal point are not digits, so a string of nothing else has
-    to be refused however it is spelled. `BigDecimal` and CPython's
+    A sign, a separator and a decimal point are not digits, so a string of
+    nothing else has to be refused however it is spelled. `BigDecimal` and CPython's
     `decimal.Decimal` refuse all of these too.
     """
     var digitless = [

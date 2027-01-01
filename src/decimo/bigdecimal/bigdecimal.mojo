@@ -51,7 +51,7 @@ import decimo.ieee754 as ieee754
 from decimo.numerals.chinese import ChineseNumeralStyle
 import decimo.numerals.chinese as decimo_chinese
 from decimo.rounding_mode import RoundingMode
-from decimo.str import MAX_SCALE
+from decimo.str import MAX_SCALE, group_digits, plain_number
 import decimo.str as decimo_str
 from decimo.traits import Numeric, Parsable, Rootable
 
@@ -284,6 +284,50 @@ struct BigDecimal(
         """
         # The string is normalized with `decimo.str.parse_numeric_string()`.
         self = Self.from_string(value)
+
+    def __init__(
+        out self,
+        value: StringSpan,
+        *,
+        separator: String,
+        decimal_point: String = ".",
+    ) raises BaseError:
+        """Reads a number with a declared separator.
+
+        `Decimal("1.234,5", separator=".", decimal_point=",")` is `1234.5`.
+
+        Args:
+            value: The text.
+            separator: The character that groups the digits, such as `","`. A
+                comma or a point can only group the whole part. Empty if there
+                is none; `1_000` needs no separator.
+            decimal_point: The character before the fraction.
+
+        Raises:
+            ValueError: If the text is not a number written that way, or the two
+                characters cannot be used.
+            OverflowError: If the exponent is too large.
+        """
+        self = Self.from_string(plain_number(value, separator, decimal_point))
+
+    def __init__(
+        out self,
+        value: StringSpan,
+        *,
+        decimal_point: String,
+    ) raises BaseError:
+        """Reads a number with a declared decimal point and no separator.
+
+        Args:
+            value: The text.
+            decimal_point: The character before the fraction, such as `","`.
+
+        Raises:
+            ValueError: If the text is not a number written that way, or the
+                character cannot be used.
+            OverflowError: If the exponent is too large.
+        """
+        self = Self(value, separator="", decimal_point=decimal_point)
 
     @implicit
     def __init__[dtype: DType, //](out self, value: SIMD[dtype, 1]):
@@ -877,7 +921,8 @@ struct BigDecimal(
         engineering: Bool = False,
         force_plain: Bool = False,
         force_exponent: Bool = False,
-        delimiter: String = "",
+        separator: String = "",
+        decimal_point: String = ".",
         line_width: Int = 0,
     ) -> String:
         """Returns string representation of the number.
@@ -920,9 +965,14 @@ struct BigDecimal(
             force_exponent: If True, always show an exponent, even where the
                 rules above would print the number plainly. Only meaningful
                 together with `engineering` or `scientific`.
-            delimiter: A string inserted every 3 digits in both the integer
-                and fractional parts (e.g. `"_"` gives `1_234.567_89`).
-                An empty string (default) disables grouping.
+            separator: A string inserted every 3 digits in both the
+                integer and fractional parts, such as `"_"` for
+                `1_234.567_89`. A comma or a point only groups the integer
+                part, as in `1,234.56789`. Empty (the default) for no groups.
+            decimal_point: What to write between the integer part and the
+                fraction. `separator="."` with `decimal_point=","` gives
+                `1.234,56`, which the constructor reads with the same two
+                arguments.
             line_width: The maximum line width for the string representation.
                 If 0, the string is returned as a single line.
                 If greater than 0, the string is split into multiple lines.
@@ -943,7 +993,8 @@ struct BigDecimal(
             not scientific
             and not engineering
             and not force_exponent
-            and not delimiter
+            and not separator
+            and decimal_point == "."
             and line_width == 0
             and self._is_plain()
         ):
@@ -1087,22 +1138,21 @@ struct BigDecimal(
                 result += coefficient_string[byte=leftdigits:]
 
         # Insert digit-group separators if requested
-        if delimiter:
-            result = _insert_digit_separators(result, delimiter)
+        if separator or decimal_point != ".":
+            result = group_digits(result, separator, decimal_point)
 
-        # Split the result in multiple lines if line_width > 0
+        # Split the result in multiple lines if line_width > 0. A separator can
+        # take more than one byte, so the characters are counted.
         if line_width > 0:
-            var start = 0
-            var end = line_width
-            var lines = List[String](
-                capacity=result.byte_length() // line_width + 1
-            )
-            while end < result.byte_length():
-                lines.append(String(result[byte=start:end]))
-                start = end
-                end += line_width
-            lines.append(String(result[byte=start:]))
-            result = String("\n").join(lines)
+            var lines = String()
+            var column = 0
+            for character in result.codepoint_slices():
+                if column == line_width:
+                    lines += "\n"
+                    column = 0
+                lines += character
+                column += 1
+            result = lines^
 
         return result^
 
@@ -1337,14 +1387,17 @@ struct BigDecimal(
         """
         return self.to_string(engineering=True)
 
-    def to_string_with_separators(self, separator: String = "_") -> String:
+    def to_string_with_separators(
+        self, separator: String = "_", *, decimal_point: String = "."
+    ) -> String:
         """Returns a string with digit-group separators inserted every 3 digits.
 
-        Groups both the integer and fractional parts.  Convenience alias for
-        `to_string(delimiter=separator)`.
+        Convenience alias for `to_string()` with the same two arguments. A
+        comma or a point only groups the integer part.
 
         Args:
             separator: The separator character (default: `"_"`).
+            decimal_point: What to write before the fraction.
 
         Examples:
 
@@ -1358,7 +1411,7 @@ struct BigDecimal(
         Returns:
             The number formatted with digit-group separators.
         """
-        return self.to_string(delimiter=separator)
+        return self.to_string(separator=separator, decimal_point=decimal_point)
 
     def to_chinese(
         self,
@@ -4412,95 +4465,6 @@ struct BigDecimal(
             The total count of decimal digits in the coefficient.
         """
         return self.coefficient.number_of_digits()
-
-
-# ===----------------------------------------------------------------------=== #
-# Module-level helpers
-# ===----------------------------------------------------------------------=== #
-
-
-def _insert_digit_separators(s: String, delimiter: String) -> String:
-    """Insert `delimiter` every 3 digits in both the integer and
-    fractional parts of a numeric string.
-
-    The function is aware of an optional leading `-` sign and a trailing
-    exponent suffix (`E+3`, `E-12`, …).  Only the mantissa digits are
-    grouped; the sign and exponent are preserved verbatim.
-
-    Examples (with `delimiter = "_"`):
-      `"1234567"`          → `"1_234_567"`
-      `"1234567.891011"`   → `"1_234_567.891_011"`
-      `"12.345678E+6"`     → `"12.345_678E+6"`
-      `"-0.00123"`         → `"-0.001_23"`
-    """
-    if not delimiter:
-        return s
-
-    var sb = StringSpan(s).as_bytes()
-    var n = len(sb)
-    var ptr = sb.unsafe_ptr()
-
-    # Locate optional leading minus (ASCII 45)
-    var start = 0
-    if n > 0 and ptr[unsafe_offset=0] == 45:
-        start = 1
-
-    # Locate optional exponent suffix 'E' (ASCII 69)
-    var e_pos = n  # points past end if no 'E'
-    for i in range(start, n):
-        if ptr[unsafe_offset=i] == 69:
-            e_pos = i
-            break
-
-    # Locate optional decimal point '.' (ASCII 46) within the mantissa
-    var dot_pos = -1
-    for i in range(start, e_pos):
-        if ptr[unsafe_offset=i] == 46:
-            dot_pos = i
-            break
-
-    # Determine integer-part and fractional-part ranges within `s`
-    var int_end = dot_pos if dot_pos >= 0 else e_pos
-    var int_part = String(s[byte=start:int_end])
-
-    var frac_part = String("")
-    if dot_pos >= 0:
-        frac_part = String(s[byte = dot_pos + 1 : e_pos])
-
-    # --- Group integer part (right-to-left every 3 digits) ---
-    var int_len = int_part.byte_length()
-    if int_len > 3:
-        var blocks = List[String](capacity=int_len // 3 + 1)
-        var end_i = int_len
-        var start_i = end_i - 3
-        while start_i > 0:
-            blocks.append(String(int_part[byte=start_i:end_i]))
-            end_i = start_i
-            start_i = end_i - 3
-        blocks.append(String(int_part[byte=0:end_i]))
-        blocks.reverse()
-        int_part = delimiter.join(blocks)
-
-    # --- Group fractional part (left-to-right every 3 digits) ---
-    var frac_len = frac_part.byte_length()
-    if frac_len > 3:
-        var blocks = List[String](capacity=frac_len // 3 + 1)
-        var i = 0
-        while i + 3 < frac_len:
-            blocks.append(String(frac_part[byte = i : i + 3]))
-            i += 3
-        blocks.append(String(frac_part[byte=i:]))
-        frac_part = delimiter.join(blocks)
-
-    # --- Rebuild ---
-    var result = String(s[byte=:start])  # sign (if any)
-    result += int_part
-    if dot_pos >= 0:
-        result += "."
-        result += frac_part
-    if e_pos < n:
-        result += String(s[byte=e_pos:])  # exponent suffix
-    return result^
 
 
 # ===----------------------------------------------------------------------=== #

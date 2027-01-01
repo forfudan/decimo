@@ -75,6 +75,14 @@ def _compare(operation, left, right):
 def _construct(*args, **kwargs):
     """The `int` for `BigInt(*args, **kwargs)`, when it is not simply a number
     or decimal digits."""
+    separator = kwargs.pop("separator", "")
+    if separator != "":
+        if len(args) != 1 or kwargs or not isinstance(args[0], str):
+            raise TypeError("`separator` is only for text without a base")
+        try:
+            args = (_decimo._plain_integer_text(args[0], separator),)
+        except Exception as error:
+            raise ValueError(str(error)) from None
     args = tuple(map(_as_int, args))
     if "base" in kwargs:
         kwargs["base"] = _as_int(kwargs["base"])
@@ -268,8 +276,11 @@ BigInt.__doc__ = """An integer of any size, which works as Python's `int` does.
 
     BigInt(x=0)
     BigInt(text, base=10)
+    BigInt(text, separator="")
 
-It takes what `int()` takes, and has the operators and methods of `int`. An
+It takes what `int()` takes, and has the operators and methods of `int`. Text
+with another separator than `_` is read with `separator`, as in
+`BigInt("1,234", separator=",")`. An
 expression with an `int` gives a `BigInt`, one with a `float` gives a `float`,
 and one with a `Decimal` gives a `Decimal`.
 

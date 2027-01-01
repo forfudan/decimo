@@ -283,10 +283,12 @@ compile-time error there.
 var a = BInt("12345678901234567890")  # Basic decimal string
 var b = BInt("-98765")                 # Negative number
 var c = BInt("1_000_000")             # Underscores as separators
-var d = BInt("1,234,567")             # Commas as separators
+var d = BInt("1,234,567", separator=",")  # Other separators are declared
 var e = BInt("1.23e5")                # Scientific notation (= 123000)
-var f = BInt("1991_10,18")            # Mixed separators (= 19911018)
 ```
+
+See [Separators and decimal points](#separators-and-decimal-points) for
+`separator` and `decimal_point`.
 
 > [!NOTE]
 > The string must represent an integer. `BInt("1.5")` raises an error. Scientific notation like `"1.23e5"` is accepted only if the result is an integer.
@@ -302,7 +304,7 @@ var d = BInt.from_string("zz", base=36)      # 1295
 
 With a base from 2 to 36, the text is read as Python's `int(text, base)` reads it, limited to ASCII: whitespace around the number, a sign, digits `0` to `9` and then `a` to `z` in either case, and single underscores between digits. The prefix `0x`, `0o` or `0b` may lead when it matches the base. Base 0 takes the base from the prefix and reads decimal without one; there a leading `0` is refused, so `"010"` is not quietly read as ten when octal was meant.
 
-With a base, even base 10, only that integer syntax is read. The commas, decimal point and exponent above need `BInt(text)` without a base. The base is a keyword, because a positional `Int` after the text is a precision for `BigFloat` and `BigDecimal`.
+With a base, even base 10, only that integer syntax is read. The separator, decimal point and exponent above need `BInt(text)` without a base. The base is a keyword, because a positional `Int` after the text is a precision for `BigFloat` and `BigDecimal`.
 
 #### From `Scalar` (any integral SIMD type) <!-- omit from toc -->
 
@@ -897,8 +899,39 @@ using this method whenever possible.
 var a = Decimal("123456789.123456789")  # Basic decimal string
 var b = Decimal("1.23E+10")             # Scientific notation
 var c = Decimal("-0.000001")            # Negative
-var d = Decimal("1_000_000.50")         # Separator support
+var d = Decimal("1_000_000.50")         # Underscores between digits
 ```
+
+#### Separators and decimal points <!-- omit from toc -->
+
+`"1,5"` is fifteen in one country and one and a half in another, so a comma
+raises `ValueError` unless you say what it means.
+
+*To be in v0.18.0:* <!-- [forthcoming] --> `separator` and `decimal_point`.
+
+```mojo
+print(Decimal("1,234.56", separator=","))                     # 1234.56
+print(Decimal("1.234,56", separator=".", decimal_point=","))  # 1234.56
+print(Decimal("1,5", decimal_point=","))                      # 1.5
+print(Decimal("1 234.5", separator=" "))                      # 1234.5
+```
+
+- Each is one character, such as `,`, `.`, `'`, a space or a narrow space. It
+  cannot be a letter, a digit, a sign or `/`.
+- A separator stands between two digits. The size of the groups is not
+  checked, as `12,34,567` is usual in India. So `Decimal("1,5", separator=",")`
+  is 15.
+- A comma or a point as the separator cannot stand after the decimal point.
+  `1,234.56` with `separator="."` and `decimal_point=","` raises and is not read
+  as 1.23456.
+- A single underscore between two digits, as in `1_000`, needs no declaration.
+- Whitespace around the number is ignored.
+
+The other types with a constructor from text follow the same rules, except
+`BigComplex`, which reads only the syntax of Python's `complex()`. The two
+characters have to differ, so an integer with points needs both arguments:
+`BInt("1.234", separator=".", decimal_point=",")`. `from_string(text)` has
+neither argument.
 
 #### From zero (Decimal) <!-- omit from toc -->
 
@@ -1597,10 +1630,17 @@ var x = Decimal("123456789.123456789")
 print(x)                                          # 123456789.123456789
 print(x.to_string(scientific=True))               # 1.23456789123456789E+8
 print(x.to_string(engineering=True, force_exponent=True))  # 123.456789123456789E+6
-print(x.to_string(delimiter="_"))                 # 123_456_789.123_456_789
+print(x.to_string(separator="_"))                 # 123_456_789.123_456_789
+print(x.to_string(separator=","))                 # 123,456,789.123456789
+print(x.to_string(separator=".", decimal_point=","))  # 123.456.789,123456789
 print(x.to_string(line_width=20))                 # Multi-line output
 print(x.to_string(force_plain=True))              # Suppress auto-scientific notation
 ```
+
+A comma or a point as the separator only groups the digits before the decimal
+point; any other separator also groups those after it. The constructor reads
+the text again with the same `separator` and `decimal_point`, as long as the two
+differ.
 
 Default output follows CPython's `Decimal.__str__()` rules: plain notation when
 feasible, scientific notation when there would be more than 6 leading zeros
@@ -1627,7 +1667,7 @@ Convenience aliases:
 ```mojo
 x.to_scientific_string()               # to_string(scientific=True)
 x.to_eng_string()                      # to_string(engineering=True)
-x.to_string_with_separators("_")       # to_string(delimiter="_")
+x.to_string_with_separators("_")       # to_string(separator="_")
 ```
 
 `to_chinese()` writes the number in Chinese numerals; see
@@ -2798,10 +2838,13 @@ print(Dec128("1.5e3"))                  # 1500
 print(Dec128("1_000_000.50"))           # 1000000.50
 print(Dec128("0.12345678901234567890123456789"))  # 0.1234567890123456789012345679
 print(Dec128("1E-30"))                  # 0.0000000000000000000000000000
+print(Dec128("1.234,50", separator=".", decimal_point=","))  # 1234.50
 ```
 
 The text may have digits, one `.`, a sign in front, and an exponent after `e`
-or `E`. Spaces, `,` and `_` are ignored.
+or `E`. A single `_` between two digits and whitespace around the number are
+ignored. For anything else, see
+[Separators and decimal points](#separators-and-decimal-points).
 
 - More than 28 digits after the point are rounded, half to even.
 - A value below `1E-28` rounds to zero; it does not raise.
@@ -3027,12 +3070,13 @@ var x = Dec128("12345.678")
 print(x)                                # 12345.678
 print(x.to_string(scientific=True))     # 1.2345678E+4
 print(x.to_string(engineering=True))    # 12.345678E+3
-print(x.to_string(delimiter="_"))       # 12_345.678
+print(x.to_string(separator="_"))       # 12_345.678
 print(repr(Dec128("1.50")))             # Decimal128("1.50")
 ```
 
 `to_scientific_string()`, `to_eng_string()` and
 `to_string_with_separators("_")` are short forms of the three calls above.
+`decimal_point` works as for `Decimal`.
 
 #### To numbers <!-- omit from toc -->
 

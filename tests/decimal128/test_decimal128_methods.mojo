@@ -716,20 +716,20 @@ def test_to_string_with_separators_no_fraction() raises:
 
 
 def test_to_string_delimiter_arg() raises:
-    """`to_string(delimiter=...)` is the underlying primitive; the
+    """`to_string(separator=...)` is the underlying primitive; the
     convenience alias `to_string_with_separators` should match it."""
     testing.assert_equal(
-        Dec128("1234567.89").to_string(delimiter="_"), "1_234_567.89"
+        Dec128("1234567.89").to_string(separator="_"), "1_234_567.89"
     )
     # Combines with scientific notation: the exponent is preserved
     # verbatim (only the mantissa is grouped).
     testing.assert_equal(
-        Dec128("12345678.9").to_string(scientific=True, delimiter="_"),
+        Dec128("12345678.9").to_string(scientific=True, separator="_"),
         "1.234_567_89E+7",
     )
     # Engineering notation + delimiter.
     testing.assert_equal(
-        Dec128("123456.789").to_string(engineering=True, delimiter="_"),
+        Dec128("123456.789").to_string(engineering=True, separator="_"),
         "123.456_789E+3",
     )
 

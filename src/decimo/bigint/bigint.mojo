@@ -44,6 +44,7 @@ from decimo.biguint.biguint import BigUInt
 from decimo.errors import BaseError, OverflowError, ValueError
 from decimo.numerals.chinese import ChineseNumeralStyle
 import decimo.numerals.chinese as decimo_chinese
+from decimo.str import plain_number
 import decimo.str as decimo_str
 from decimo.traits import Numeric, Parsable, Rootable
 from decimo.utility import unsigned_counterpart
@@ -251,6 +252,50 @@ struct BigInt(
             OverflowError: If the exponent is too large.
         """
         self = Self.from_string(value)
+
+    def __init__(
+        out self,
+        value: String,
+        *,
+        separator: String,
+        decimal_point: String = ".",
+    ) raises BaseError:
+        """Reads an integer with a declared separator.
+
+        `BigInt("1,234", separator=",")` is `1234`.
+
+        Args:
+            value: The text.
+            separator: The character that groups the digits, such as `","`. A
+                comma or a point can only group the whole part. Empty if there
+                is none; `1_000` needs no separator.
+            decimal_point: The character before the fraction.
+
+        Raises:
+            ValueError: If the text is not a number written that way, or the two
+                characters cannot be used.
+            OverflowError: If the exponent is too large.
+        """
+        self = Self.from_string(plain_number(value, separator, decimal_point))
+
+    def __init__(
+        out self,
+        value: String,
+        *,
+        decimal_point: String,
+    ) raises BaseError:
+        """Reads an integer with a declared decimal point and no separator.
+
+        Args:
+            value: The text.
+            decimal_point: The character before the fraction, such as `","`.
+
+        Raises:
+            ValueError: If the text is not a number written that way, or the
+                character cannot be used.
+            OverflowError: If the exponent is too large.
+        """
+        self = Self(value, separator="", decimal_point=decimal_point)
 
     def __init__(out self, value: String, *, base: Int) raises BaseError:
         """Initializes a BigInt from text in a base from 2 to 36.
@@ -574,15 +619,16 @@ struct BigInt(
         """Creates a BigInt from a string representation.
         The string is normalized with `decimo.str.parse_numeric_string()`.
 
-        Supports signs, commas, underscores, spaces, scientific notation,
-        and decimal points (the fractional part must be zero for integers).
+        Supports signs, single underscores between digits, scientific
+        notation, and decimal points (the fractional part must be zero for
+        integers). The constructor can read other separators.
 
         Uses divide-and-conquer base conversion for large numbers
         (O(M(n)·log n)) and simple multiply-and-add for small numbers (O(n²)).
 
         Args:
             value: The string representation (e.g. "12345", "-98765",
-                "1_000_000", "1.23e5", "1,234,567").
+                "1_000_000", "1.23e5").
 
         Returns:
             The BigInt representation.
@@ -674,7 +720,7 @@ struct BigInt(
         so that `"010"` is not quietly ten when octal was meant.
 
         Without a base, `from_string(value)` reads a looser decimal form,
-        with commas, a decimal point and an exponent. With a base, even base
+        with a decimal point and an exponent. With a base, even base
         10, it reads only the integer syntax above.
 
         Large inputs split in halves on powers of the base, so a long string

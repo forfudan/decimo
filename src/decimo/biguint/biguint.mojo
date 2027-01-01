@@ -34,6 +34,7 @@ import decimo.biguint.comparison as biguint_comparison
 import decimo.biguint.exponential as biguint_exponential
 from decimo.errors import BaseError, IndexError, OverflowError, ValueError
 from decimo.rounding_mode import RoundingMode
+from decimo.str import plain_number
 import decimo.str as decimo_str
 from decimo.traits import Rootable
 from decimo.utility import unsigned_counterpart
@@ -926,6 +927,62 @@ struct BigUInt(
             This is equal to `BigUInt.from_string()`.
         """
         self = Self.from_string(value, ignore_sign=ignore_sign)
+
+    def __init__(
+        out self,
+        value: String,
+        *,
+        ignore_sign: Bool = False,
+        separator: String,
+        decimal_point: String = ".",
+    ) raises BaseError:
+        """Reads an unsigned integer with a declared separator.
+
+        `BigUInt("1,234", separator=",")` is `1234`.
+
+        Args:
+            value: The text.
+            ignore_sign: Whether a minus sign is dropped. Otherwise it raises.
+            separator: The character that groups the digits, such as `","`. A
+                comma or a point can only group the whole part. Empty if there
+                is none; `1_000` needs no separator.
+            decimal_point: The character before the fraction.
+
+        Raises:
+            ValueError: If the text is not a number written that way, or the two
+                characters cannot be used.
+            OverflowError: If the exponent is too large.
+        """
+        self = Self.from_string(
+            plain_number(value, separator, decimal_point),
+            ignore_sign=ignore_sign,
+        )
+
+    def __init__(
+        out self,
+        value: String,
+        *,
+        ignore_sign: Bool = False,
+        decimal_point: String,
+    ) raises BaseError:
+        """Reads an unsigned integer with a declared decimal point.
+
+        Args:
+            value: The text.
+            ignore_sign: Whether a minus sign is dropped. Otherwise it raises.
+            decimal_point: The character before the fraction, such as `","`.
+
+        Raises:
+            ValueError: If the text is not a number written that way, or the
+                character cannot be used.
+            OverflowError: If the exponent is too large.
+        """
+        self = Self(
+            value,
+            ignore_sign=ignore_sign,
+            separator="",
+            decimal_point=decimal_point,
+        )
 
     # ===------------------------------------------------------------------=== #
     # Constructing methods that are not dunders

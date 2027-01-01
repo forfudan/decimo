@@ -1,6 +1,6 @@
 """
 Test BigInt conversion: to_int, from_integral_scalar, from_string with
-various formats (commas, underscores, spaces, scientific notation, decimal
+various formats (separators, whitespace, scientific notation, decimal
 point), and D&C from_string for large numbers.
 """
 
@@ -315,11 +315,13 @@ def test_from_string_dc_path() raises:
 
 
 def test_from_string_with_commas() raises:
-    """Test from_string handles commas as thousand separators."""
-    testing.assert_equal(String(BigInt("1,234,567")), "1234567")
-    testing.assert_equal(String(BigInt("-1,000,000")), "-1000000")
+    """Commas are read when they are declared as the separator."""
+    testing.assert_equal(String(BigInt("1,234,567", separator=",")), "1234567")
     testing.assert_equal(
-        String(BigInt("123,456,789,012,345")), "123456789012345"
+        String(BigInt("-1,000,000", separator=",")), "-1000000"
+    )
+    testing.assert_equal(
+        String(BigInt("123,456,789,012,345", separator=",")), "123456789012345"
     )
 
 
@@ -331,10 +333,11 @@ def test_from_string_with_underscores() raises:
 
 
 def test_from_string_with_spaces() raises:
-    """Test from_string handles spaces in the string."""
+    """Spaces around the number are ignored, those inside are declared."""
     testing.assert_equal(String(BigInt(" 42 ")), "42")
-    testing.assert_equal(String(BigInt("1 000 000")), "1000000")
-    testing.assert_equal(String(BigInt("- 123")), "-123")
+    testing.assert_equal(String(BigInt("1 000 000", separator=" ")), "1000000")
+    with testing.assert_raises():
+        _ = BigInt("- 123")
 
 
 def test_from_string_with_scientific_notation() raises:
@@ -387,7 +390,7 @@ def test_from_string_plus_sign() raises:
     """Tests from_string handles explicit positive sign."""
     testing.assert_equal(String(BigInt("+42")), "42")
     testing.assert_equal(String(BigInt("+0")), "0")
-    testing.assert_equal(String(BigInt("+1,000")), "1000")
+    testing.assert_equal(String(BigInt("+1_000")), "1000")
 
 
 # ===----------------------------------------------------------------------=== #

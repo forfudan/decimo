@@ -26,6 +26,7 @@ This is a list of changes for the Decimo package (formerly DeciMojo).
 1. The Python package has `BigInt`, with the operators, methods and exceptions of Python's `int`. It multiplies and divides large numbers faster than `int`, and has no limit on the digits of its text. The number theory functions come with it, such as `is_prime()` and `factor()` (PR #443).
 1. An error has a kind: `except BaseError as e:`, then `e.kind == .zero_division`. It also has the message, file, line and function. `ValueError("...")` and the others can be called with only a message, which may be a t-string (PR #446).
 1. The trait `Fallible` says what the operations of a type raise, as `T.Failure`. `Numeric`, `Parsable` and `Rootable` build on it (PR #447).
+1. Numbers in text can have other separators and another decimal point: `Decimal("1.234,56", separator=".", decimal_point=",")` is `1234.56`. `BigInt`, `BigUInt`, `Decimal128`, `BigFloat` and `Rational` take both arguments too. In Python, so do `Decimal` and `Decimal128`, and `BigInt` takes `separator`. `to_string()` of `BigDecimal` and `Decimal128` has `decimal_point` as well (PR #448).
 
 ### 🦋 Changed in v0.18.0
 
@@ -73,6 +74,9 @@ This is a list of changes for the Decimo package (formerly DeciMojo).
 1. `Decimal128` zero to a negative whole power raises `ZeroDivisionError`, as for other negative exponents. It raised `ValueError` (PR #445).
 1. In Python, a `rounding` argument that cannot be read as text, such as `"\ud800"`, ended the process. So did `round(x, n)` of a `Decimal128` with an `n` at the limits of `Int`, in Mojo too. Both are fixed (PR #446).
 1. An integer in a TOML file that does not fit in an `Int` raises `OverflowError` with its line and column (PR #447).
+1. Every type allows tabs and line ends around a number in text, as in `Decimal("1.5\n")`. Before, only `BigComplex` and the Python package did (PR #448).
+1. `Decimal128` refuses a decimal point in the exponent. `"1e2.5"` was read as `1E+25` (PR #448).
+1. `to_string(line_width=n)` of a `BigDecimal` no longer cuts a separator in half if UTF-8 writes it with several bytes (PR #448).
 
 ### 💥 Breaking in v0.18.0
 
@@ -84,6 +88,8 @@ This is a list of changes for the Decimo package (formerly DeciMojo).
 1. Some errors have another kind. `cot()` and `csc()` of zero raise `ZeroDivisionError`, and `Int(x)` of a `BigDecimal` out of range, `to_ieee754_decimal128()` with an exponent out of range and `power()` of an integer with an exponent of 10^9 or more raise `OverflowError`. So does a `factorial()`, `fibonacci()` or the like that is too large to compute, and `Decimal128.round()` when the result does not fit. All raised `ValueError` (PR #446).
 1. In Python, a method of `Decimal` or `Decimal128` raises `TypeError` for an operand of the wrong type. Most raised a plain `Exception`. `Decimal128(0).cot()` and `csc()` raise `ZeroDivisionError` (PR #446).
 1. Public functions declare `raises BaseError`, so `except e:` gives an error with its kind. A function of Decimo no longer fits where a function with a plain `raises` is asked for. Write `lambda x: x.sqrt()` there. A function that calls Decimo may keep its plain `raises`. In a generic function over `Numeric`, write `except e:` and `BaseError(e).kind`, as `except BaseError as e:` does not compile there. `Int(x)` and `Float64(x)` keep their plain `raises`, as Mojo asks for it (PR #447).
+1. A comma or a space between the digits of a number in text raises `ValueError` unless it is declared, as in `Decimal("1,234", separator=",")`. `"1,5"` was read as 15, and `"12 34"` as 1234. An underscore can only stand alone between two digits: `1_000` is read, `1__0` and `_1` raise (PR #448).
+1. The `delimiter` argument of `to_string()` is now `separator`. A comma or a point only groups the digits before the decimal point, so `separator=","` gives `1,234.56789` and not `1,234.567,89` (PR #448).
 
 ## 20261218 (v0.17.0)
 

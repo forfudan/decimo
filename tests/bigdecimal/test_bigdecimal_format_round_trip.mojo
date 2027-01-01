@@ -94,7 +94,7 @@ def test_a_delimiter_only_inserts_characters() raises:
     for value in sweep_values():
         var plain = value.to_string()
         for delimiter in [String("_"), String(","), String(" ")]:
-            var grouped = value.to_string(delimiter=delimiter)
+            var grouped = value.to_string(separator=delimiter)
             var stripped = String("")
             for i in range(grouped.byte_length()):
                 var character = String(grouped[byte = i : i + 1])
