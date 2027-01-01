@@ -143,7 +143,7 @@ struct FixedPointDecimal[precision: Int, scale: Int](
     )
     """What the compiler says if they are not."""
 
-    comptime _LIMIT = Int128(10) ** Self.precision
+    comptime _LIMIT = Int128(_ten_to(Self.precision))
     """The first magnitude that does not fit."""
 
     var _unscaled: Self.Storage
@@ -289,6 +289,7 @@ struct FixedPointDecimal[precision: Int, scale: Int](
         Raises:
             OverflowError: If it does not fit.
         """
+        comptime assert Self._IS_TYPE, Self._NOT_A_TYPE
         var wide = value.cast[DType.int256]()
         comptime if not dtype.is_signed():
             # Only a `UInt256` can lose its sign bit.
@@ -296,7 +297,7 @@ struct FixedPointDecimal[precision: Int, scale: Int](
                 raise Self._does_not_fit(
                     "FixedPointDecimal.__init__()", String(value)
                 )
-        comptime LIMIT = Int256(10) ** (Self.precision - Self.scale)
+        comptime LIMIT = _ten_to(Self.precision - Self.scale)
         if wide >= LIMIT or wide <= -LIMIT:
             raise Self._does_not_fit(
                 "FixedPointDecimal.__init__()", String(value)
@@ -449,18 +450,13 @@ struct FixedPointDecimal[precision: Int, scale: Int](
         Raises:
             OverflowError: If it has more digits than the precision.
         """
+        comptime assert Self._IS_TYPE, Self._NOT_A_TYPE
         var wide = value.cast[DType.int256]()
         comptime if not dtype.is_signed():
             if wide < 0:
-                raise Self._does_not_fit(
-                    "FixedPointDecimal.from_unscaled()",
-                    String("The unscaled value ", value),
-                )
+                raise Self._unscaled_does_not_fit(String(value))
         if wide >= Int256(Self._LIMIT) or wide <= -Int256(Self._LIMIT):
-            raise Self._does_not_fit(
-                "FixedPointDecimal.from_unscaled()",
-                String("The unscaled value ", value),
-            )
+            raise Self._unscaled_does_not_fit(String(value))
         return Self(_unscaled=Int128(wide))
 
     @always_inline
@@ -512,7 +508,9 @@ struct FixedPointDecimal[precision: Int, scale: Int](
             ValueError: If a digit other than 0 would be lost.
             OverflowError: If the number does not fit.
         """
-        return value.rescale[Self.precision, Self.scale]()
+        return value._rescale[Self.precision, Self.scale](
+            "FixedPointDecimal.from_fixed()"
+        )
 
     @staticmethod
     def from_fixed[
@@ -538,7 +536,9 @@ struct FixedPointDecimal[precision: Int, scale: Int](
         Raises:
             OverflowError: If the number does not fit.
         """
-        return value.rescale[Self.precision, Self.scale](rounding_mode)
+        return value._rescale[Self.precision, Self.scale](
+            rounding_mode, "FixedPointDecimal.from_fixed()"
+        )
 
     @staticmethod
     def from_decimal128(value: Decimal128) raises BaseError -> Self:
@@ -661,6 +661,25 @@ struct FixedPointDecimal[precision: Int, scale: Int](
             Self.precision, Self.scale, function, value
         )
 
+    @no_inline
+    @staticmethod
+    def _unscaled_does_not_fit(value: String) -> BaseError:
+        """The error for an unscaled value with too many digits."""
+        return OverflowError(
+            message=String(
+                "The unscaled value ",
+                value,
+                " does not fit in FixedPointDecimal[",
+                Self.precision,
+                ", ",
+                Self.scale,
+                "]. The largest one is ",
+                Self._LIMIT - 1,
+                ".",
+            ),
+            function="FixedPointDecimal.from_unscaled()",
+        )
+
     @always_inline
     @staticmethod
     def _sum(
@@ -682,6 +701,47 @@ struct FixedPointDecimal[precision: Int, scale: Int](
     def _from_int(value: Int) -> FixedPointDecimal[19, 0]:
         """Any `Int` as a fixed-point number, whose 19 digits always hold it."""
         return {_unscaled = Int128(value)}
+
+    @always_inline
+    def _rescale[
+        to_precision: Int, to_scale: Int
+    ](self, function: StaticString) raises BaseError -> FixedPointDecimal[
+        to_precision, to_scale
+    ]:
+        """The same number as another type, or an error."""
+        var sign = self._unscaled < 0
+        return FixedPointDecimal[to_precision, to_scale]._from_magnitude(
+            fixed_arithmetics.change_scale_exactly(
+                self._magnitude(),
+                Self.scale,
+                to_precision,
+                to_scale,
+                sign,
+                function,
+            ),
+            sign,
+        )
+
+    @always_inline
+    def _rescale[
+        to_precision: Int, to_scale: Int
+    ](
+        self, rounding_mode: RoundingMode, function: StaticString
+    ) raises BaseError -> FixedPointDecimal[to_precision, to_scale]:
+        """The number as another type, rounded once."""
+        var sign = self._unscaled < 0
+        return FixedPointDecimal[to_precision, to_scale]._from_magnitude(
+            fixed_arithmetics.change_scale(
+                UInt256(self._magnitude()),
+                Self.scale,
+                to_precision,
+                to_scale,
+                sign,
+                rounding_mode,
+                function,
+            ),
+            sign,
+        )
 
     @always_inline
     def _multiply[
@@ -1660,17 +1720,8 @@ struct FixedPointDecimal[precision: Int, scale: Int](
             ValueError: If a digit other than 0 would be lost.
             OverflowError: If the number does not fit.
         """
-        var sign = self._unscaled < 0
-        return FixedPointDecimal[to_precision, to_scale]._from_magnitude(
-            fixed_arithmetics.change_scale_exactly(
-                self._magnitude(),
-                Self.scale,
-                to_precision,
-                to_scale,
-                sign,
-                "FixedPointDecimal.rescale()",
-            ),
-            sign,
+        return self._rescale[to_precision, to_scale](
+            "FixedPointDecimal.rescale()"
         )
 
     @always_inline
@@ -1694,18 +1745,8 @@ struct FixedPointDecimal[precision: Int, scale: Int](
         Raises:
             OverflowError: If the number does not fit.
         """
-        var sign = self._unscaled < 0
-        return FixedPointDecimal[to_precision, to_scale]._from_magnitude(
-            fixed_arithmetics.change_scale(
-                UInt256(self._magnitude()),
-                Self.scale,
-                to_precision,
-                to_scale,
-                sign,
-                rounding_mode,
-                "FixedPointDecimal.rescale()",
-            ),
-            sign,
+        return self._rescale[to_precision, to_scale](
+            rounding_mode, "FixedPointDecimal.rescale()"
         )
 
     @always_inline
@@ -1920,7 +1961,7 @@ struct FixedPointDecimal[precision: Int, scale: Int](
         Raises:
             BaseError: Never.
         """
-        comptime assert type_of(other)() != type_of(other)(), (
+        comptime assert False, (
             "give the decimal literal a type first, for example"
             " `var rate: FixedPointDecimal[5, 4] = 0.0825`"
         )
@@ -2044,7 +2085,7 @@ struct FixedPointDecimal[precision: Int, scale: Int](
         Raises:
             BaseError: Never.
         """
-        comptime assert type_of(other)() != type_of(other)(), (
+        comptime assert False, (
             "give the decimal literal a type first, for example"
             " `var rate: FixedPointDecimal[5, 4] = 0.0825`"
         )

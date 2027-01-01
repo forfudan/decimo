@@ -231,7 +231,7 @@ def merge[
     """Compares two sums whose types are written in another order."""
     var x = a.add_exact(b)
     var y = b.add_exact(a)
-    return x == rebind[type_of(x)](y)
+    return x == type_of(x).from_fixed(y)
 
 
 def test_generic_code() raises:

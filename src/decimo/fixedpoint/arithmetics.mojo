@@ -302,9 +302,12 @@ def change_scale_exactly(
         ValueError: If a digit other than 0 would be lost.
     """
     if scale >= from_scale:
-        return raise_scale(
-            UInt256(value), scale - from_scale, precision, scale, function
-        )
+        var places = scale - from_scale
+        if value >= power_of_10[DType.uint128](precision - places):
+            raise does_not_fit(
+                precision, scale, function, text_of(value, from_scale, sign)
+            )
+        return value * power_of_10[DType.uint128](places)
     var step = power_of_10[DType.uint128](from_scale - scale)
     var result = value // step
     # A number that is too large is an overflow, whatever its decimal places.

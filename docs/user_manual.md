@@ -3286,7 +3286,7 @@ these arguments only for text that is written that way.
 comptime Price = FixedPointDecimal[12, 2]
 var f = Float64(0.1) * 3
 var d = Decimal.from_float_scalar(f)
-print(d)                                                    # 0.30000000000000004
+print(d.round(20))                                          # 0.30000000000000004441
 print(Price.from_bigdecimal(d, rounding_mode=.half_even))   # 0.30
 ```
 
@@ -3509,11 +3509,6 @@ def main() raises:
     print(with_tax(FixedPointDecimal[18, 4]("10.00"), 0.0825))   # 10.8250
 ```
 
-Mojo compares such types as they are written. In a function over `s` and `t`,
-the types of `a.add_exact(b)` and `b.add_exact(a)` are not the same to it, and
-`==` between the two does not compile. `rebind[type_of(x)](y)` says that they
-are; it does not compile if that is wrong.
-
 A type without digits before the point, such as `FixedPointDecimal[5, 5]`, has no
 1. Generic code works with it until it calls `T.one()`, which does not compile.
 
@@ -3579,9 +3574,38 @@ var scale = 5
 print(Price.from_bigdecimal(Decimal(stored).scaleb(-scale)))    # 19.99
 ```
 
+A column with nulls needs Arrow's validity bitmap as well. The bytes under a null
+can be anything, so `is_valid()` does not find it.
+
 Databases round in their own ways. PostgreSQL rounds a half away from zero, which
 is `.half_up`. ClickHouse cuts a quotient off and gives it the scale of the first
 number: `true_divide_to` with that scale and `.down`.
+
+#### Two sums in generic code (advanced) <!-- omit from toc -->
+
+Mojo compares types as they are written. In a function over `s` and `t`, the
+types of `a.add_exact(b)` and `b.add_exact(a)` are not the same to it, and `==`
+between the two does not compile. Convert one of them, which raises if a digit
+would be lost:
+
+```mojo
+from decimo.prelude import *
+
+
+def same[
+    s: Int, t: Int
+](a: FixedPointDecimal[9, s], b: FixedPointDecimal[9, t]) raises -> Bool:
+    var x = a.add_exact(b)
+    var y = b.add_exact(a)
+    return x == type_of(x).from_fixed(y)
+
+
+def main() raises:
+    print(same(FixedPointDecimal[9, 2](1.25), FixedPointDecimal[9, 3](0.125)))  # True
+```
+
+Do not use `rebind` for this. It looks at the storage only, which is the same for
+all these types, so a wrong scale gives a wrong number without an error.
 
 <!-- mdbook: page file="fixedpoint/conversion.md" -->
 ### Conversion and Queries (FixedPointDecimal)
@@ -3603,7 +3627,8 @@ number: `true_divide_to` with that scale and `.down`.
 
 Some methods of `Dec128` are missing here on purpose. Use `x.round(0, .floor)` and
 `x.round(0, .ceiling)` for a floor and a ceiling, `rescale` for `quantize()`, and
-the built-in `min(x, y)` and `max(x, y)`.
+the built-in `min(x, y)` and `max(x, y)`, also instead of `clamp()`. There is no
+`**`.
 
 For a root or a logarithm, go through `Decimal` and round once:
 
@@ -3904,10 +3929,14 @@ A function of Decimo does not fit where a function with a plain `raises` is
 asked for. Wrap it in a `lambda`:
 
 ```mojo
+from decimo.prelude import *
+
+
 def twice(
     f: def(Decimal) thin raises -> Decimal, x: Decimal
 ) raises -> Decimal:
     return f(f(x))
+
 
 def main() raises:
     print(twice(lambda x: x.sqrt(), Decimal(16)))       # 2

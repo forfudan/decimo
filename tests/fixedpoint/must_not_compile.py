@@ -69,6 +69,11 @@ CASES = [
         "give the decimal literal a type first",
     ),
     (
+        "multiply_to with a literal nan",
+        LINE + "print(a.multiply_to[12, 2](FloatLiteral.nan, .half_up))\n",
+        "give the decimal literal a type first",
+    ),
+    (
         "true_divide_to with a decimal literal",
         LINE + "print(a.true_divide_to[12, 2](0.0825, .half_up))\n",
         "give the decimal literal a type first",
@@ -137,6 +142,11 @@ CASES = [
     (
         "scale above precision",
         "def main() raises:\n    print(FixedPointDecimal[5, 6].zero())\n",
+        "must be 1 to 38, and the scale",
+    ),
+    (
+        "scale above precision, with a run-time integer",
+        "def main() raises:\n    var n = 5\n    print(FixedPointDecimal[5, 6](n))\n",
         "must be 1 to 38, and the scale",
     ),
     (

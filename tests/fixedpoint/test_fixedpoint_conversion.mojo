@@ -65,7 +65,7 @@ def test_unscaled() raises:
     assert_text(Price.from_unscaled(Int32(-5)), "-0.05")
     testing.assert_equal(Price("123.45").unscaled(), 12345)
     testing.assert_equal(Price("-0.01").unscaled(), -1)
-    with testing.assert_raises(contains="unscaled value 1000000000000 does"):
+    with testing.assert_raises(contains="The largest one is 999999999999."):
         _ = Price.from_unscaled(Int64(1000000000000))
     # 2^64 + 12345 would be 12345 in 64 bits.
     with testing.assert_raises(contains="does not fit"):
@@ -175,8 +175,10 @@ def test_between_fixed_point_types() raises:
     assert_text(Price.from_fixed(rate, rounding_mode=.up), "1.09")
     assert_text(Price.from_fixed(Rate("1.0800")), "1.08")
     assert_text(Price("1.5").rescale[38, 20](), "1.50000000000000000000")
-    with testing.assert_raises(contains="does not fit"):
+    with testing.assert_raises(contains="10.00 does not fit"):
         _ = Price("10.00").rescale[5, 4]()
+    with testing.assert_raises(contains="FixedPointDecimal.from_fixed()"):
+        _ = Rate.from_fixed(Price("10.00"))
     with testing.assert_raises(contains="does not fit"):
         _ = Price("9.99").rescale[2, 1](.half_even)
 
