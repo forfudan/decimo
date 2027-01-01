@@ -1470,7 +1470,8 @@ struct BigInt(
             The result of raising to the given power.
 
         Raises:
-            ValueError: If the exponent is negative or too large.
+            ValueError: If the exponent is negative.
+            OverflowError: If the exponent is too large.
         """
         return self.power(exponent)
 

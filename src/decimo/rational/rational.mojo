@@ -334,6 +334,12 @@ struct Rational(
                 ),
             )
 
+        if separator == 0 or separator == value.byte_length() - 1:
+            raise ValueError(
+                function="Rational.from_string(value: String)",
+                message='"' + value + '" has nothing on one side of the "/".',
+            )
+
         var numerator = Self._from_decimal_literal(
             String(value[byte=:separator])
         )

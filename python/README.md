@@ -225,7 +225,7 @@ decimo refuses these rather than answering differently:
 and `ValueError`, which is what decimo actually raises, so `except` clauses
 written against `decimal` still catch. A result out of range is Python's own
 `OverflowError`, not `decimal.Overflow`. A method raises `TypeError` for an
-operand of the wrong type, as in `decimal`.
+operand of the wrong type.
 
 ## Installing
 

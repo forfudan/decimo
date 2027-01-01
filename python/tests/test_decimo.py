@@ -1634,6 +1634,7 @@ for _call, _expected in (
     (lambda: round(_one_128, "x"), TypeError),
     (lambda: _one_128.quantize(None), TypeError),
     (lambda: round(_one, 10**30), ValueError),
+    (lambda: round(_one_128, 2**63 - 1), OverflowError),
     (lambda: _one.shift(10**30), ValueError),
     (lambda: _one.scaleb(10**30), ValueError),
     (lambda: D128(2).root(10**30), ValueError),
@@ -1650,6 +1651,7 @@ for _call, _expected in (
         assert str(_error).isprintable(), repr(_error)
     else:
         raise AssertionError(_expected)
+assert round(D128("1.5"), -(2**63)) == 0
 print("[PASS] errors are one line and of the right kind")
 
 # An int of any size comes out of a Decimal128.

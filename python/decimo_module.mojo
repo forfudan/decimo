@@ -69,7 +69,7 @@ from decimo.decimal128.decimal128 import Decimal128
 import decimo.decimal128.trigonometric as decimal128_trigonometric
 from decimo.errors import BaseError, OverflowError, TypeError, ValueError
 import decimo.ieee754 as ieee754
-from decimo.str import MAX_SCALE
+from decimo.str import MAX_SCALE, shortened
 
 
 # ===----------------------------------------------------------------------=== #
@@ -1647,9 +1647,8 @@ def set_library_error(
         exception = ExceptionType("PyExc_KeyError")
     elif known.kind == .runtime:
         exception = ExceptionType("PyExc_RuntimeError")
-    if "\n" in message:
-        message = message.replace("\n", " ")
-    return raise_python_exception(Error(message), exception)
+    var one_line = String(" ").join(message.splitlines())
+    return raise_python_exception(Error(one_line), exception)
 
 
 def failed(error: Error) -> PythonObject:
@@ -1952,7 +1951,7 @@ def rounding_from(py_mode: PythonObject) raises -> RoundingMode:
         return RoundingMode.ROUND_CEILING
     if name == "ROUND_FLOOR":
         return RoundingMode.ROUND_FLOOR
-    raise TypeError(t"unknown rounding mode: {name}")
+    raise TypeError(t"unknown rounding mode: {shortened(name)}")
 
 
 @always_inline

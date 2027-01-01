@@ -41,6 +41,7 @@ from decimo.decimal128.wide import Wide
 from decimo.errors import OverflowError, ValueError
 import decimo.ieee754 as ieee754
 from decimo.rounding_mode import RoundingMode
+from decimo.str import shortened
 from decimo.traits import Numeric, Parsable, Rootable
 
 comptime Dec128 = Decimal128
@@ -678,13 +679,20 @@ struct Decimal128(
         if code > 127:
             raise ValueError(
                 message=String(
-                    "Invalid non-ASCII byte {} in decimal128 string: {}"
-                ).format(hex(Int(code)), value),
+                    '"',
+                    shortened(value),
+                    '" is not a number. Invalid non-ASCII byte ',
+                    hex(Int(code)),
+                    ".",
+                ),
                 function="Decimal128.from_string()",
             )
         raise ValueError(
-            message=String("Invalid character in decimal128 string: {}").format(
-                chr(Int(code))
+            message=String(
+                '"',
+                shortened(value),
+                '" is not a number. Invalid character: ',
+                chr(Int(code)),
             ),
             function="Decimal128.from_string()",
         )
@@ -1956,6 +1964,7 @@ struct Decimal128(
 
         Raises:
             ValueError: If the base is negative with a non-integer exponent.
+            ZeroDivisionError: If the base is zero and the exponent is negative.
             OverflowError: If the result overflows Decimal128 capacity.
         """
         return decimal128_exponential.power(self, exponent)

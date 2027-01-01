@@ -706,7 +706,7 @@ struct BigInt10(
 
         Raises:
             OverflowError: If the exponent is too large.
-            ValueError: If the exponent is negative or too large.
+            ValueError: If the exponent is negative.
         """
         return base.power(self)
 
@@ -1036,7 +1036,8 @@ struct BigInt10(
             The result of raising to the given power.
 
         Raises:
-            ValueError: If the exponent is negative or too large.
+            ValueError: If the exponent is negative.
+            OverflowError: If the exponent is too large.
         """
         var magnitude = self.magnitude.power(exponent)
         var sign = False
@@ -1056,7 +1057,7 @@ struct BigInt10(
 
         Raises:
             OverflowError: If the exponent is too large.
-            ValueError: If the exponent is negative or too large.
+            ValueError: If the exponent is negative.
         """
         if exponent > Self(BigUInt(raw_words=[0, 1]), sign=False):
             raise OverflowError(

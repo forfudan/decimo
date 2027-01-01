@@ -72,7 +72,9 @@ def round(
     # Number of decimal places of the number is equal to the scale of the number
     var x_scale = number.scale()
     # `ndigits` is equal to the scale of the final number
-    var scale_diff = ndigits - x_scale
+    # A `Decimal128` has at most 29 digits, so 100 places either way stand for
+    # any larger number, and the sums below cannot wrap around.
+    var scale_diff = max(-100, min(ndigits, 100)) - x_scale
 
     # CASE: If already at the desired scale
     # Return a copy directly

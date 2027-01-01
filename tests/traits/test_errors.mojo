@@ -181,6 +181,13 @@ def test_the_kinds_of_the_library() raises:
             assert_true(e.kind == .overflow, text)
     assert_equal(Int(Decimal("9223372036854775807.9")), Int.max)
     assert_equal(Int(Decimal("-9223372036854775808.9")), Int.min)
+    for places in [Int.max, Int.max - 1, 29]:
+        try:
+            _ = Decimal128("1.5").round(places)
+            assert_true(False, String(places))
+        except BaseError as e:
+            assert_true(e.kind == .overflow, e.message)
+    assert_true(Decimal128("1.5").round(Int.min).is_zero())
     try:
         _ = BInt("12x4")
     except BaseError as e:

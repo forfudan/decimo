@@ -640,6 +640,7 @@ struct BigDecimal(
 
         Raises:
             ValueError: If the string does not represent a valid number.
+            OverflowError: If the exponent is too large.
         """
         # Nearly every string a program parses is a sign, some digits and at
         # most one point: no exponent, no separators, nothing to normalize.
@@ -1582,6 +1583,7 @@ struct BigDecimal(
             ValueError: If the operation is mathematically undefined
                 (e.g. negative base with non-integer exponent, or `0**0`
                 in contexts that disallow it).
+            ZeroDivisionError: If zero is raised to a negative power.
             OverflowError: If the result is too large to represent.
 
         Notes:
@@ -2977,6 +2979,7 @@ struct BigDecimal(
 
         Raises:
             ValueError: If the operation is mathematically undefined.
+            ZeroDivisionError: If zero is raised to a negative power.
             OverflowError: If the result is too large to represent.
         """
         return bigdecimal_exponential.power_rounded(

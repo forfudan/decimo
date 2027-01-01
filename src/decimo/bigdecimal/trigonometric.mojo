@@ -718,7 +718,7 @@ def _tan_cot_at(
         The cotangent of x with the specified precision.
 
     Raises:
-        ValueError: If computing cot(nπ) which is undefined.
+        ZeroDivisionError: If computing cot(nπ), which is undefined.
 
     Notes:
 
