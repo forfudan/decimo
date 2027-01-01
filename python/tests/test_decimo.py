@@ -9,6 +9,7 @@ import asyncio
 import copy
 import decimal
 import doctest
+import importlib
 import inspect
 import math
 import operator
@@ -765,6 +766,83 @@ _ctx = decimo.Context(prec=12, rounding=decimo.ROUND_UP, Emin=-5)
 for _same in (pickle.loads(pickle.dumps(_ctx)), copy.copy(_ctx), copy.deepcopy(_ctx)):
     assert _same is not _ctx and repr(_same) == repr(_ctx)
 assert decimo.getcontext().prec == 28
+
+
+# One `localcontext()` inside itself, and settings that are not given.
+def _more_contexts(library):
+    answers = []
+    library.setcontext(library.Context(prec=20))
+    again = library.localcontext(prec=5)
+    with again:
+        with again:
+            pass
+    answers.append(library.getcontext().prec)
+    with library.localcontext(prec=None, rounding=library.ROUND_UP) as context:
+        answers.append((context.prec, context.rounding))
+    library.DefaultContext.prec = 50
+    library.DefaultContext.Emin = -77
+    made = library.Context(rounding=library.ROUND_UP)
+    answers.append((made.prec, made.rounding, made.Emin))
+    thread = threading.Thread(target=lambda: answers.append(library.getcontext().prec))
+    thread.start()
+    thread.join()
+    library.DefaultContext.prec = 28
+    library.DefaultContext.Emin = -999999
+
+    class Bare(library.Context):
+        def __init__(self):
+            pass
+
+        def __eq__(self, other):
+            return True
+
+    bare = Bare()
+    library.setcontext(bare)
+    answers.append((library.getcontext() is bare, bare.copy().prec))
+    made.__init__(prec=7)
+    answers.append((made.prec, made.rounding))
+    library.setcontext(library.Context())
+    return answers
+
+
+_ours, _expected = _more_contexts(decimo), _more_contexts(decimal)
+assert _ours == _expected, (_ours, _expected)
+# The inner exit goes back to the outer block. `decimal` leaves both.
+_again = decimo.localcontext(prec=5)
+with _again:
+    with _again:
+        pass
+    assert decimo.getcontext().prec == 5
+assert decimo.getcontext().prec == 28
+for _bad in (2.5, "5"):
+    try:
+        decimo.getcontext().prec = _bad
+    except TypeError:
+        pass
+    else:
+        raise AssertionError("expected TypeError")
+
+# Every copy of the package shares the current context, so importing it again
+# does not take the context away from the first copy.
+_modules = {k: v for k, v in sys.modules.items() if k.split(".")[0] == "decimo"}
+decimo.getcontext().prec = 10
+for _names in (["decimo"], list(_modules)):
+    for _name in _names:
+        del sys.modules[_name]
+    _second = importlib.import_module("decimo")
+    assert _second is not decimo and _second.getcontext().prec == 10
+    _old = decimo.getcontext()
+    decimo.getcontext().prec = 5
+    assert str(decimo.Decimal(1) / 3) == "0.33333"
+    assert decimo.Context(prec=4).divide(1, 3) == decimo.Decimal("0.3333")
+    with _second.localcontext(prec=3):
+        assert str(decimo.Decimal(1) / 3) == "0.333"
+    _second.setcontext(_second.Context(prec=6))
+    assert str(decimo.Decimal(1) / 3) == "0.333333"
+    _second.setcontext(_old)
+    decimo.getcontext().prec = 10
+    sys.modules.update(_modules)
+decimo.setcontext(decimo.Context())
 print("[PASS] each thread and task has its own context")
 
 # --- copy, deepcopy, pickle and format ---
@@ -1292,7 +1370,7 @@ with decimo.localcontext(prec=20):
             str(_low),
             str(_high),
         )
-    # Positionally the rounding follows the ignored context, as `quantize`'s
+    # Positionally the rounding follows the context, as `quantize`'s
     # does, and a keyword says the same thing.
     _pair = decimo.Decimal(2).hypot(decimo.Decimal(3), None, decimo.ROUND_FLOOR)
     assert str(_pair) == str(

@@ -292,7 +292,7 @@ def settings(mut cell: _State) raises -> ContextSettings:
     """The precision and the rounding mode of the current context.
 
     A copy and not a reference, because an operation can run Python code, such
-    as the `__str__` of the other operand, and that code can change the context.
+    as the `__index__` of an argument, and that code can change the context.
     """
     if not cell.context_var_get:
         raise Error("the context of decimo is not set up")
@@ -369,8 +369,16 @@ def set_context_hooks(
     context_var: PythonObject, first_context: PythonObject
 ) raises -> PythonObject:
     """Hands over the `ContextVar` and the function that gives a thread its
-    first context. Called once by `decimo/__init__.py`."""
+    first context. Called by `decimo/__init__.py` when it is imported.
+
+    Returns the `ContextVar` to use. That is the one of the first import, if the
+    package is imported again or reloaded: there is one copy of this module, so
+    all copies of the package have to share the variable that it reads.
+    """
     ref cell = state()[]
+    cell.first_context = first_context
+    if cell.context_var_get:
+        return cell.context_var
     var symbol = Python().cpython().lib.get_symbol[NoneType]("PyContextVar_Get")
     if not symbol:
         raise Error("this Python has no PyContextVar_Get")
@@ -379,8 +387,7 @@ def set_context_hooks(
         _ContextVarGet
     ]()[]
     cell.context_var = context_var
-    cell.first_context = first_context
-    return PythonObject(None)
+    return context_var
 
 
 @always_inline
@@ -504,7 +511,7 @@ def constructor_argument(
     """The one argument of `Decimal()` or `Decimal128()`, by position or as
     `value=`, or `None` if there is none.
 
-    `context=` is accepted and not used, as everywhere in the package. With
+    `context=` is accepted and not used, because nothing is rounded here. With
     `separator=` or `decimal_point=`, the text comes back in the plain form.
     """
     var separator = String("")

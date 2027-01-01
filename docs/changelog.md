@@ -80,6 +80,7 @@ This is a list of changes for the Decimo package (formerly DeciMojo).
 1. `to_string(line_width=n)` of a `BigDecimal` no longer cuts a separator in half if UTF-8 writes it with several bytes (PR #448).
 1. In Python, `old = getcontext()`, `setcontext(new)` and then `setcontext(old)` brings the old precision and rounding mode back. The new ones stayed (PR #449).
 1. In Python, `sqrt()`, `exp()`, `quantize()`, `to_integral_value()` and the other methods with a `context` argument use it. They took it and used the current context instead (PR #449).
+1. In Python, `Context()` takes what is not given from `DefaultContext`, `localcontext(prec=None)` leaves the precision as it is, and the object that `localcontext()` returns can be entered again inside itself (PR #449).
 
 ### 💥 Breaking in v0.18.0
 
@@ -93,7 +94,7 @@ This is a list of changes for the Decimo package (formerly DeciMojo).
 1. Public functions declare `raises BaseError`, so `except e:` gives an error with its kind. A function of Decimo no longer fits where a function with a plain `raises` is asked for. Write `lambda x: x.sqrt()` there. A function that calls Decimo may keep its plain `raises`. In a generic function over `Numeric`, write `except e:` and `BaseError(e).kind`, as `except BaseError as e:` does not compile there. `Int(x)` and `Float64(x)` keep their plain `raises`, as Mojo asks for it (PR #447).
 1. A comma or a space between the digits of a number in text raises `ValueError` unless it is declared, as in `Decimal("1,234", separator=",")`. `"1,5"` was read as 15, and `"12 34"` as 1234. An underscore can only stand alone between two digits: `1_000` is read, `1__0` and `_1` raise (PR #448).
 1. The `delimiter` argument of `to_string()` is now `separator`. A comma or a point only groups the digits before the decimal point, so `separator=","` gives `1,234.56789` and not `1,234.567,89` (PR #448).
-1. In Python, a new thread starts with a copy of `DefaultContext`, so with 28 digits, and not with the precision of the main thread. Set the precision in the thread, or set `DefaultContext.prec` before the first use. `setcontext(c)` makes `c` itself the current context, and a context has to be a `decimo.Context` (PR #449).
+1. In Python, a new thread starts with a copy of `DefaultContext`, so with 28 digits, and not with the precision of the main thread. Set the precision in the thread, or set `DefaultContext.prec` before the first use. `setcontext(c)` makes `c` itself the current context, and a context has to be a `decimo.Context`. A precision has to be an integer: `2.5` raises `TypeError` (PR #449).
 
 ## 20261218 (v0.17.0)
 

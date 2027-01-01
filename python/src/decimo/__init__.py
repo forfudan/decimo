@@ -56,6 +56,7 @@ from ._bigint import (
 import sys as _sys
 from collections import namedtuple as _namedtuple
 from contextvars import ContextVar as _ContextVar
+from operator import index as _index
 
 
 #: A shorter name for the same type, as the Mojo library has.
@@ -680,7 +681,7 @@ _ROUNDING_MODES = (
 
 
 def _checked_prec(value):
-    value = int(value)
+    value = _index(value)
     if value < 1:
         raise ValueError("prec must be at least 1")
     if value > MAX_PREC:
@@ -724,7 +725,20 @@ class Context:
         self = super().__new__(cls)
         # Made once and never replaced: the Mojo side keeps a pointer to it.
         self._settings = _ContextSettings()
+        # What is not given comes from `DefaultContext`, as in `decimal`.
+        self._take(DefaultContext)
         return self
+
+    def _take(self, other):
+        """Copy the settings of another context, but not its flags."""
+        self.prec = other.prec
+        self.rounding = other.rounding
+        self._Emin = other._Emin
+        self._Emax = other._Emax
+        self._capitals = other._capitals
+        self._clamp = other._clamp
+        self.flags = {}
+        self.traps = dict(other.traps)
 
     def __init__(
         self,
@@ -737,14 +751,22 @@ class Context:
         flags=None,
         traps=None,
     ):
-        self.prec = 28 if prec is None else prec
-        self.rounding = ROUND_HALF_EVEN if rounding is None else rounding
-        self._Emin = Emin if Emin is not None else -999999
-        self._Emax = Emax if Emax is not None else 999999
-        self._capitals = 1 if capitals is None else capitals
-        self._clamp = 0 if clamp is None else clamp
-        self.flags = {} if flags is None else dict(flags)
-        self.traps = {} if traps is None else dict(traps)
+        if prec is not None:
+            self.prec = prec
+        if rounding is not None:
+            self.rounding = rounding
+        if Emin is not None:
+            self.Emin = Emin
+        if Emax is not None:
+            self.Emax = Emax
+        if capitals is not None:
+            self.capitals = capitals
+        if clamp is not None:
+            self.clamp = clamp
+        if flags is not None:
+            self.flags = dict(flags)
+        if traps is not None:
+            self.traps = dict(traps)
 
     @property
     def prec(self):
@@ -854,6 +876,19 @@ class Context:
 # Same settings as in `decimal`: BasicContext and ExtendedContext are nine
 # digits, and BasicContext rounds half up. A new thread starts with a copy of
 # DefaultContext.
+class _FirstSettings:
+    """What `DefaultContext` starts with."""
+
+    prec = 28
+    rounding = ROUND_HALF_EVEN
+    _Emin = -999999
+    _Emax = 999999
+    _capitals = 1
+    _clamp = 0
+    traps = {}
+
+
+DefaultContext = _FirstSettings
 DefaultContext = Context()
 BasicContext = Context(prec=9, rounding=ROUND_HALF_UP)
 ExtendedContext = Context(prec=9, rounding=ROUND_HALF_EVEN)
@@ -864,7 +899,8 @@ _CONTEXT = _ContextVar("decimo_context")
 def getcontext():
     """Return the current context.
 
-    Each thread has its own. It starts as a copy of `DefaultContext`.
+    Each thread has its own. It starts as a copy of `DefaultContext`, unless
+    Python is told that threads inherit the context of their parent.
 
     An `asyncio` task starts with the context of the code that made it, and the
     two share that one object. So use `localcontext()` in a task to change the
@@ -881,11 +917,14 @@ def _first_context():
     return context
 
 
-_set_context_hooks(_CONTEXT, _first_context)
+# The answer is another variable if the package was imported before.
+_CONTEXT = _set_context_hooks(_CONTEXT, _first_context)
 
 
 def _checked_context(value):
-    if not isinstance(value, Context):
+    # By the settings and not by the class, which is a new one if the package is
+    # imported again.
+    if not isinstance(getattr(value, "_settings", None), _ContextSettings):
         raise TypeError("the context must be a decimo.Context")
     return value
 
@@ -897,7 +936,10 @@ def setcontext(context):
     Only `DefaultContext`, `BasicContext` and `ExtendedContext` are copied.
     """
     _checked_context(context)
-    if context in (DefaultContext, BasicContext, ExtendedContext):
+    if any(
+        context is template
+        for template in (DefaultContext, BasicContext, ExtendedContext)
+    ):
         context = context.copy()
     _CONTEXT.set(context)
 
@@ -909,15 +951,16 @@ class _LocalContext:
 
     def __init__(self, context):
         self._context = context
-        self._saved = None
+        # A list, because the same object can be entered again inside itself.
+        self._saved = []
 
     def __enter__(self):
-        self._saved = getcontext()
+        self._saved.append(getcontext())
         _CONTEXT.set(self._context)
         return self._context
 
     def __exit__(self, *exception):
-        _CONTEXT.set(self._saved)
+        _CONTEXT.set(self._saved.pop())
         return False
 
 
@@ -944,7 +987,8 @@ def localcontext(ctx=None, **kwargs):
             "traps",
         ):
             raise TypeError(f"'{key}' is an invalid keyword argument for this function")
-        setattr(base, key, value)
+        if value is not None:
+            setattr(base, key, value)
     return _LocalContext(base)
 
 
