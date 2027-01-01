@@ -56,6 +56,8 @@ from std.collections import List
 from std.python import Python, PythonObject
 from std.random import random_ui64
 
+from decimo.errors import BaseError
+
 from .errors import ValueError
 from .toml import parse_file as parse_toml_file
 from .toml.parser import TOMLDocument
@@ -217,7 +219,7 @@ struct BenchCase(Copyable, Movable, Writable):
 # ===----------------------------------------------------------------------=== #
 
 
-def expand_value(s: String) raises -> String:
+def expand_value(s: String) raises BaseError -> String:
     """Expand {C,N} repeat patterns in a string.
 
     Scans the string for `{C,N}` patterns where C is the string to repeat
@@ -301,7 +303,7 @@ def expand_value(s: String) raises -> String:
 # ===----------------------------------------------------------------------=== #
 
 
-def random_decimal_string(chunks: Int) raises -> String:
+def random_decimal_string(chunks: Int) raises BaseError -> String:
     """Builds a decimal string out of `chunks` random 18-digit groups.
 
     Several cross-check tests need a very long decimal literal to hand to both
@@ -345,7 +347,7 @@ def random_decimal_string(chunks: Int) raises -> String:
 # ===----------------------------------------------------------------------=== #
 
 
-def parse_file(file_path: String) raises -> TOMLDocument:
+def parse_file(file_path: String) raises BaseError -> TOMLDocument:
     """Parses a TOML file and returns the parsed document.
 
     Args:
@@ -369,7 +371,7 @@ def parse_file(file_path: String) raises -> TOMLDocument:
 
 def load_test_cases[
     unary: Bool = False
-](toml: TOMLDocument, table_name: String) raises -> List[TestCase]:
+](toml: TOMLDocument, table_name: String) raises BaseError -> List[TestCase]:
     """Load test cases from a TOMLDocument.
 
     String values are expanded using the {C,N} pattern syntax.
@@ -385,7 +387,7 @@ def load_test_cases[
         A list of TestCase objects containing the test cases.
 
     Raises:
-        Error: Propagated from TOML lookup or value expansion.
+        BaseError: Propagated from TOML lookup or value expansion.
     """
     var cases_array = toml.get_array_of_tables(table_name)
     var test_cases = List[TestCase]()
@@ -414,7 +416,7 @@ def load_test_cases[
     return test_cases^
 
 
-def load_bench_cases(toml_path: String) raises -> List[BenchCase]:
+def load_bench_cases(toml_path: String) raises BaseError -> List[BenchCase]:
     """Load benchmark cases from a TOML file.
 
     Uses decimo.toml to parse the TOML file. Operand values are expanded
@@ -428,7 +430,7 @@ def load_bench_cases(toml_path: String) raises -> List[BenchCase]:
 
     Raises:
         ValueError: If the TOML file cannot be parsed.
-        Error: Propagated from TOML lookup or value expansion.
+        BaseError: Propagated from TOML lookup or value expansion.
     """
     var doc = parse_file(toml_path)
     var cases_array = doc.get_array_of_tables("cases")
@@ -451,7 +453,7 @@ def load_bench_cases(toml_path: String) raises -> List[BenchCase]:
     return cases^
 
 
-def load_bench_iterations(toml_path: String) raises -> Int:
+def load_bench_iterations(toml_path: String) raises BaseError -> Int:
     """Load the iterations count from TOML config section.
 
     Args:
@@ -473,7 +475,7 @@ def load_bench_iterations(toml_path: String) raises -> Int:
     return 1000
 
 
-def load_bench_precision(toml_path: String) raises -> Int:
+def load_bench_precision(toml_path: String) raises BaseError -> Int:
     """Load the precision from TOML config section.
 
     Args:
@@ -543,7 +545,7 @@ struct PrecisionLevel(Copyable, Movable):
 
 def load_bench_precision_levels(
     toml_path: String,
-) raises -> List[PrecisionLevel]:
+) raises BaseError -> List[PrecisionLevel]:
     """Load precision levels from a TOML file's [[precision_levels]] tables.
 
     Each table must have 'precision' (Int) and 'iterations' (Int) keys.
@@ -565,7 +567,7 @@ def load_bench_precision_levels(
 
     Raises:
         ValueError: If the TOML file cannot be parsed.
-        Error: Propagated from TOML lookup or value conversion.
+        BaseError: Propagated from TOML lookup or value conversion.
     """
     var doc = parse_file(toml_path)
     var levels_array = doc.get_array_of_tables("precision_levels")
@@ -582,7 +584,7 @@ def load_bench_precision_levels(
 # ===----------------------------------------------------------------------=== #
 
 
-def open_log_file(prefix: String) raises -> PythonObject:
+def open_log_file(prefix: String) raises BaseError -> PythonObject:
     """Create and open a timestamped log file.
 
     Creates a `./logs/` directory if it doesn't exist, then opens a log
@@ -595,7 +597,7 @@ def open_log_file(prefix: String) raises -> PythonObject:
         A Python file object opened for writing.
 
     Raises:
-        Error: If Python interop fails or the log file cannot be created.
+        BaseError: If Python interop fails or the log file cannot be created.
     """
     var python = Python.import_module("builtins")
     var datetime = Python.import_module("datetime")
@@ -613,7 +615,7 @@ def open_log_file(prefix: String) raises -> PythonObject:
     return python.open(log_filename, "w")
 
 
-def log_print(msg: String, log_file: PythonObject) raises:
+def log_print(msg: String, log_file: PythonObject) raises BaseError:
     """Print a message to both console and log file.
 
     Args:
@@ -621,7 +623,7 @@ def log_print(msg: String, log_file: PythonObject) raises:
         log_file: The Python file object to write to.
 
     Raises:
-        Error: If the underlying Python write/flush call fails.
+        BaseError: If the underlying Python write/flush call fails.
     """
     print(msg)
     log_file.write(msg + "\n")
@@ -633,7 +635,7 @@ def log_print(msg: String, log_file: PythonObject) raises:
 # ===----------------------------------------------------------------------=== #
 
 
-def print_header(title: String, log_file: PythonObject) raises:
+def print_header(title: String, log_file: PythonObject) raises BaseError:
     """Print a benchmark header with title and system information.
 
     Args:
@@ -641,7 +643,7 @@ def print_header(title: String, log_file: PythonObject) raises:
         log_file: The Python file object.
 
     Raises:
-        Error: If logging or Python interop fails.
+        BaseError: If logging or Python interop fails.
     """
     var datetime = Python.import_module("datetime")
     log_print("=== " + title + " ===", log_file)
@@ -670,7 +672,7 @@ def print_summary(
     label: String,
     iterations: Int,
     log_file: PythonObject,
-) raises:
+) raises BaseError:
     """Print benchmark summary with average and per-case speedup factors.
 
     For benchmarks with a single Mojo implementation vs Python.
@@ -683,7 +685,7 @@ def print_summary(
         log_file: The Python file object.
 
     Raises:
-        Error: If logging to the Python file object fails.
+        BaseError: If logging to the Python file object fails.
     """
     if len(speedup_factors) == 0:
         log_print("\nNo valid benchmark cases were completed", log_file)
@@ -726,7 +728,7 @@ def print_summary_dual(
     label2: String,
     iterations: Int,
     log_file: PythonObject,
-) raises:
+) raises BaseError:
     """Print benchmark summary for two Mojo implementations vs Python.
 
     For benchmarks comparing two Mojo types (e.g. BigInt10 + BigInt).
@@ -741,7 +743,7 @@ def print_summary_dual(
         log_file: The Python file object.
 
     Raises:
-        Error: If logging to the Python file object fails.
+        BaseError: If logging to the Python file object fails.
     """
     if len(sf1) == 0:
         log_print("\nNo valid benchmark cases were completed", log_file)

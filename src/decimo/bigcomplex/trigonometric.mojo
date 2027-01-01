@@ -58,7 +58,7 @@ from decimo.bigdecimal.trigonometric import (
     _cosine_in_binary,
     _sine_in_binary,
 )
-from decimo.errors import OverflowError
+from decimo.errors import BaseError, OverflowError
 from decimo.rounding_mode import RoundingMode
 
 
@@ -88,7 +88,7 @@ small to hold. It is below `4 e^(-2|h|)`, and the smallest value a
 
 def sin(
     z: BigComplex, precision: Int, rounding_mode: RoundingMode
-) raises -> BigComplex:
+) raises BaseError -> BigComplex:
     """Returns the sine, each part correctly rounded.
 
     `sin(a + bi)` is `sin(a) cosh(b) + i cos(a) sinh(b)`.
@@ -104,7 +104,7 @@ def sin(
     Raises:
         ValueError: If the precision is not positive.
         OverflowError: If a part is too large or too small to hold.
-        Error: Propagated from the `BigDecimal` functions.
+        BaseError: Propagated from the `BigDecimal` functions.
     """
     _check_precision(precision, "BigComplex.sin()")
     return BigComplex(
@@ -115,7 +115,7 @@ def sin(
 
 def cos(
     z: BigComplex, precision: Int, rounding_mode: RoundingMode
-) raises -> BigComplex:
+) raises BaseError -> BigComplex:
     """Returns the cosine, each part correctly rounded.
 
     `cos(a + bi)` is `cos(a) cosh(b) - i sin(a) sinh(b)`.
@@ -131,7 +131,7 @@ def cos(
     Raises:
         ValueError: If the precision is not positive.
         OverflowError: If a part is too large or too small to hold.
-        Error: Propagated from the `BigDecimal` functions.
+        BaseError: Propagated from the `BigDecimal` functions.
     """
     _check_precision(precision, "BigComplex.cos()")
     var imag = _product[True, True](
@@ -145,7 +145,7 @@ def cos(
 
 def tan(
     z: BigComplex, precision: Int, rounding_mode: RoundingMode
-) raises -> BigComplex:
+) raises BaseError -> BigComplex:
     """Returns the tangent, each part correctly rounded.
 
     Args:
@@ -159,7 +159,7 @@ def tan(
     Raises:
         ValueError: If the precision is not positive.
         OverflowError: If a part is too large or too small to hold.
-        Error: Propagated from the `BigDecimal` functions.
+        BaseError: Propagated from the `BigDecimal` functions.
     """
     _check_precision(precision, "BigComplex.tan()")
     return BigComplex(
@@ -170,7 +170,7 @@ def tan(
 
 def sinh(
     z: BigComplex, precision: Int, rounding_mode: RoundingMode
-) raises -> BigComplex:
+) raises BaseError -> BigComplex:
     """Returns the hyperbolic sine, each part correctly rounded.
 
     `sinh(a + bi)` is `sinh(a) cos(b) + i cosh(a) sin(b)`.
@@ -186,7 +186,7 @@ def sinh(
     Raises:
         ValueError: If the precision is not positive.
         OverflowError: If a part is too large or too small to hold.
-        Error: Propagated from the `BigDecimal` functions.
+        BaseError: Propagated from the `BigDecimal` functions.
     """
     _check_precision(precision, "BigComplex.sinh()")
     return BigComplex(
@@ -197,7 +197,7 @@ def sinh(
 
 def cosh(
     z: BigComplex, precision: Int, rounding_mode: RoundingMode
-) raises -> BigComplex:
+) raises BaseError -> BigComplex:
     """Returns the hyperbolic cosine, each part correctly rounded.
 
     `cosh(a + bi)` is `cosh(a) cos(b) + i sinh(a) sin(b)`.
@@ -213,7 +213,7 @@ def cosh(
     Raises:
         ValueError: If the precision is not positive.
         OverflowError: If a part is too large or too small to hold.
-        Error: Propagated from the `BigDecimal` functions.
+        BaseError: Propagated from the `BigDecimal` functions.
     """
     _check_precision(precision, "BigComplex.cosh()")
     return BigComplex(
@@ -224,7 +224,7 @@ def cosh(
 
 def tanh(
     z: BigComplex, precision: Int, rounding_mode: RoundingMode
-) raises -> BigComplex:
+) raises BaseError -> BigComplex:
     """Returns the hyperbolic tangent, each part correctly rounded.
 
     Args:
@@ -238,7 +238,7 @@ def tanh(
     Raises:
         ValueError: If the precision is not positive.
         OverflowError: If a part is too large or too small to hold.
-        Error: Propagated from the `BigDecimal` functions.
+        BaseError: Propagated from the `BigDecimal` functions.
     """
     _check_precision(precision, "BigComplex.tanh()")
     return BigComplex(
@@ -252,7 +252,9 @@ def tanh(
 # ===----------------------------------------------------------------------=== #
 
 
-def _hyperbolic[is_sine: Bool](h: BigDecimal, width: Int) raises -> BigDecimal:
+def _hyperbolic[
+    is_sine: Bool
+](h: BigDecimal, width: Int) raises BaseError -> BigDecimal:
     """Returns `sinh(h)` or `cosh(h)`, within `HYPERBOLIC_SLACK` units.
 
     Parameters:
@@ -267,7 +269,7 @@ def _hyperbolic[is_sine: Bool](h: BigDecimal, width: Int) raises -> BigDecimal:
 
     Raises:
         OverflowError: If the value is too large to hold.
-        Error: Propagated from the `BigDecimal` functions.
+        BaseError: Propagated from the `BigDecimal` functions.
     """
     # Next to zero the value is `h`, or `1`, to the last digit. The kernels
     # would add a tiny `h` to `1` exactly, digit by digit.
@@ -279,7 +281,9 @@ def _hyperbolic[is_sine: Bool](h: BigDecimal, width: Int) raises -> BigDecimal:
         return _cosh(h, width)
 
 
-def _circular[is_sine: Bool](t: BigDecimal, width: Int) raises -> BigDecimal:
+def _circular[
+    is_sine: Bool
+](t: BigDecimal, width: Int) raises BaseError -> BigDecimal:
     """Returns `sin(t)` or `cos(t)`, within `TRIG_SLACK` units.
 
     Parameters:
@@ -293,7 +297,7 @@ def _circular[is_sine: Bool](t: BigDecimal, width: Int) raises -> BigDecimal:
         The value.
 
     Raises:
-        Error: Propagated from the `BigDecimal` functions.
+        BaseError: Propagated from the `BigDecimal` functions.
     """
     if t.is_zero() or 2 * t.adjusted() < -width - 1:
         return t.copy() if is_sine else BigDecimal.one()
@@ -303,7 +307,9 @@ def _circular[is_sine: Bool](t: BigDecimal, width: Int) raises -> BigDecimal:
         return _cosine_in_binary(t, width)
 
 
-def _times(x: BigDecimal, y: BigDecimal, width: Int = 0) raises -> BigDecimal:
+def _times(
+    x: BigDecimal, y: BigDecimal, width: Int = 0
+) raises BaseError -> BigDecimal:
     """Returns `x * y`, without a limit on its scale.
 
     `multiply()` checks the scale of the exact product, which can be out of
@@ -319,7 +325,7 @@ def _times(x: BigDecimal, y: BigDecimal, width: Int = 0) raises -> BigDecimal:
         The product.
 
     Raises:
-        Error: Propagated from the `BigDecimal` arithmetic.
+        BaseError: Propagated from the `BigDecimal` arithmetic.
     """
     var product = BigDecimal(x.coefficient.copy(), 0, x.sign).multiply(
         BigDecimal(y.coefficient.copy(), 0, y.sign), width
@@ -328,7 +334,9 @@ def _times(x: BigDecimal, y: BigDecimal, width: Int = 0) raises -> BigDecimal:
     return product^
 
 
-def _over(x: BigDecimal, y: BigDecimal, width: Int) raises -> BigDecimal:
+def _over(
+    x: BigDecimal, y: BigDecimal, width: Int
+) raises BaseError -> BigDecimal:
     """Returns `x / y`, without a limit on its scale.
 
     Args:
@@ -340,7 +348,7 @@ def _over(x: BigDecimal, y: BigDecimal, width: Int) raises -> BigDecimal:
         The quotient.
 
     Raises:
-        Error: Propagated from the `BigDecimal` arithmetic.
+        BaseError: Propagated from the `BigDecimal` arithmetic.
     """
     var quotient = BigDecimal(x.coefficient.copy(), 0, x.sign).true_divide(
         BigDecimal(y.coefficient.copy(), 0, y.sign), width
@@ -358,7 +366,7 @@ def _product[
     h_is_sine: Bool, t_is_sine: Bool
 ](
     h: BigDecimal, t: BigDecimal, precision: Int, rounding_mode: RoundingMode
-) raises -> BigDecimal:
+) raises BaseError -> BigDecimal:
     """Returns a hyperbolic function of `h` times a circular one of `t`,
     correctly rounded.
 
@@ -377,7 +385,7 @@ def _product[
 
     Raises:
         OverflowError: If the product is too large or too small to hold.
-        Error: If the rounding could not be decided.
+        BaseError: If the rounding could not be decided.
     """
     if (h_is_sine and h.is_zero()) or (t_is_sine and t.is_zero()):
         var h_sign = h_is_sine and h.sign
@@ -471,7 +479,7 @@ def _is_beside(
 
 def _side_of_squares(
     h: BigDecimal, p: Int, t: BigDecimal, q: Int
-) raises -> Int:
+) raises BaseError -> Int:
     """Returns the sign of `p h^2 - q t^2` when the fourth powers cannot
     change it.
 
@@ -487,7 +495,7 @@ def _side_of_squares(
         the fourth powers could matter.
 
     Raises:
-        Error: Propagated from the `BigDecimal` arithmetic.
+        BaseError: Propagated from the `BigDecimal` arithmetic.
     """
     # Far apart, the exponents settle it.
     var gap = h.adjusted() - t.adjusted()
@@ -522,7 +530,7 @@ def _tangent_part[
     is_hyperbolic: Bool
 ](
     h: BigDecimal, t: BigDecimal, precision: Int, rounding_mode: RoundingMode
-) raises -> BigDecimal:
+) raises BaseError -> BigDecimal:
     """Returns one part of a tangent, correctly rounded.
 
     With `D` for `cos(t)^2 + sinh(h)^2`, that is `sinh(h) cosh(h) / D` or
@@ -543,7 +551,7 @@ def _tangent_part[
 
     Raises:
         OverflowError: If the part is too large or too small to hold.
-        Error: If the rounding could not be decided.
+        BaseError: If the rounding could not be decided.
     """
     var limit = h.copy() if is_hyperbolic else t.copy()
     if limit.is_zero():
@@ -609,7 +617,9 @@ def _tangent_part[
     raise _undecided("BigComplex")
 
 
-def _side_of_one(h: BigDecimal, t: BigDecimal, precision: Int) raises -> Int:
+def _side_of_one(
+    h: BigDecimal, t: BigDecimal, precision: Int
+) raises BaseError -> Int:
     """Returns the side of `1` that `|sinh(h) cosh(h) / D|` is on, for an `h`
     so large that the difference does not reach the last digit.
 
@@ -628,7 +638,7 @@ def _side_of_one(h: BigDecimal, t: BigDecimal, precision: Int) raises -> Int:
         about as many digits as `h` is large, and the loop reaches as far.
 
     Raises:
-        Error: Propagated from the `BigDecimal` functions.
+        BaseError: Propagated from the `BigDecimal` functions.
     """
     var one = BigDecimal.one()
     var room = 2 + _guard_digits(one, precision)

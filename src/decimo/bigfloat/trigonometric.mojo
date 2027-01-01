@@ -68,7 +68,7 @@ from decimo.bigfloat.rounding import (
     working_width,
 )
 from decimo.bigint.bigint import BigInt
-from decimo.errors import OverflowError
+from decimo.errors import BaseError, OverflowError
 from decimo.rounding_mode import RoundingMode
 
 
@@ -104,7 +104,7 @@ other way up, so the bound is the tangent's.
 """
 
 
-def _truncated_to_bigint(value: BigFloat) raises -> BigInt:
+def _truncated_to_bigint(value: BigFloat) raises BaseError -> BigInt:
     """The integer part of a finite value, toward zero.
 
     Args:
@@ -114,7 +114,7 @@ def _truncated_to_bigint(value: BigFloat) raises -> BigInt:
         The integer part, which can be far larger than an `Int`.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
     """
     if value.is_zero() or value.exponent + value.precision <= 0:
         return BigInt.zero()
@@ -128,7 +128,7 @@ def _truncated_to_bigint(value: BigFloat) raises -> BigInt:
     return magnitude^
 
 
-def _reduction_width(x: BigFloat, width: Int) raises -> Int:
+def _reduction_width(x: BigFloat, width: Int) raises BaseError -> Int:
     """How many bits of pi the reduction of `x` needs.
 
     Args:
@@ -140,7 +140,7 @@ def _reduction_width(x: BigFloat, width: Int) raises -> Int:
 
     Raises:
         OverflowError: If that is more than a precision may be.
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
 
     Notes:
 
@@ -174,7 +174,7 @@ def _reduction_width(x: BigFloat, width: Int) raises -> Int:
     return total
 
 
-def _nearest_to_bigint(value: BigFloat, width: Int) raises -> BigInt:
+def _nearest_to_bigint(value: BigFloat, width: Int) raises BaseError -> BigInt:
     """The integer nearest a finite value.
 
     Args:
@@ -186,7 +186,7 @@ def _nearest_to_bigint(value: BigFloat, width: Int) raises -> BigInt:
         The nearest integer, ties going away from zero.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
     """
     var half = BigFloat.power_of_two(-1)
     if value.sign:
@@ -194,7 +194,7 @@ def _nearest_to_bigint(value: BigFloat, width: Int) raises -> BigInt:
     return _truncated_to_bigint(bigfloat_arithmetics.add(value, half, width))
 
 
-def _reduced(x: BigFloat, width: Int) raises -> Tuple[BigFloat, Int]:
+def _reduced(x: BigFloat, width: Int) raises BaseError -> Tuple[BigFloat, Int]:
     """Writes `x` as `k * (pi/2) + r` and returns `r` with `k mod 4`.
 
     Args:
@@ -208,7 +208,7 @@ def _reduced(x: BigFloat, width: Int) raises -> Tuple[BigFloat, Int]:
     Raises:
         OverflowError: If the reduction needs more bits of pi than a
             precision may be.
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
 
     Notes:
 
@@ -273,7 +273,7 @@ def _reduced(x: BigFloat, width: Int) raises -> Tuple[BigFloat, Int]:
         scale = _widened_reduction(wanted)
 
 
-def _widened_reduction(wanted: BigInt) raises -> Int:
+def _widened_reduction(wanted: BigInt) raises BaseError -> Int:
     """The next scale to try when a remainder cancelled too far.
 
     Args:
@@ -296,7 +296,7 @@ def _widened_reduction(wanted: BigInt) raises -> Int:
     return wanted.to_int()
 
 
-def _sine_series(x: BigFloat, width: Int) raises -> BigFloat:
+def _sine_series(x: BigFloat, width: Int) raises BaseError -> BigFloat:
     """`sin(x)` for a small `x`, as a sum of its terms.
 
     Args:
@@ -307,7 +307,7 @@ def _sine_series(x: BigFloat, width: Int) raises -> BigFloat:
         The sum.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
 
     Notes:
 
@@ -348,7 +348,9 @@ def _sine_series(x: BigFloat, width: Int) raises -> BigFloat:
         index += 2
 
 
-def _cosine_minus_one_series(x: BigFloat, width: Int) raises -> BigFloat:
+def _cosine_minus_one_series(
+    x: BigFloat, width: Int
+) raises BaseError -> BigFloat:
     """`cos(x) - 1` for a small `x`, as a sum of its terms.
 
     Args:
@@ -359,7 +361,7 @@ def _cosine_minus_one_series(x: BigFloat, width: Int) raises -> BigFloat:
         The sum, which is negative for every argument but zero.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
 
     Notes:
 
@@ -396,7 +398,7 @@ def _cosine_minus_one_series(x: BigFloat, width: Int) raises -> BigFloat:
         index += 2
 
 
-def _sin_kernel(x: BigFloat, width: Int) raises -> BigFloat:
+def _sin_kernel(x: BigFloat, width: Int) raises BaseError -> BigFloat:
     """`sin(x)` to `width` bits.
 
     Args:
@@ -407,7 +409,7 @@ def _sin_kernel(x: BigFloat, width: Int) raises -> BigFloat:
         The value, within `_SINE_SLACK` units of the last place.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
 
     Notes:
 
@@ -442,7 +444,7 @@ def _sin_kernel(x: BigFloat, width: Int) raises -> BigFloat:
     )
 
 
-def _cos_kernel(x: BigFloat, width: Int) raises -> BigFloat:
+def _cos_kernel(x: BigFloat, width: Int) raises BaseError -> BigFloat:
     """`cos(x)` to `width` bits.
 
     Args:
@@ -453,7 +455,7 @@ def _cos_kernel(x: BigFloat, width: Int) raises -> BigFloat:
         The value, within `_SINE_SLACK` units of the last place.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
 
     Notes:
 
@@ -488,7 +490,7 @@ def _cos_kernel(x: BigFloat, width: Int) raises -> BigFloat:
     )
 
 
-def _tan_kernel(x: BigFloat, width: Int) raises -> BigFloat:
+def _tan_kernel(x: BigFloat, width: Int) raises BaseError -> BigFloat:
     """`tan(x)` to `width` bits.
 
     Args:
@@ -499,7 +501,7 @@ def _tan_kernel(x: BigFloat, width: Int) raises -> BigFloat:
         The value, within `_TANGENT_SLACK` units of the last place.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
 
     Notes:
 
@@ -538,7 +540,7 @@ def _tan_kernel(x: BigFloat, width: Int) raises -> BigFloat:
     )
 
 
-def _cot_kernel(x: BigFloat, width: Int) raises -> BigFloat:
+def _cot_kernel(x: BigFloat, width: Int) raises BaseError -> BigFloat:
     """`cot(x)` to `width` bits.
 
     Args:
@@ -549,7 +551,7 @@ def _cot_kernel(x: BigFloat, width: Int) raises -> BigFloat:
         The value, within `_RECIPROCAL_SLACK` units of the last place.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
 
     Notes:
 
@@ -592,7 +594,7 @@ def _cot_kernel(x: BigFloat, width: Int) raises -> BigFloat:
     )
 
 
-def _csc_kernel(x: BigFloat, width: Int) raises -> BigFloat:
+def _csc_kernel(x: BigFloat, width: Int) raises BaseError -> BigFloat:
     """`csc(x)` to `width` bits.
 
     Args:
@@ -603,7 +605,7 @@ def _csc_kernel(x: BigFloat, width: Int) raises -> BigFloat:
         The value, within `_RECIPROCAL_SLACK` units of the last place.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
 
     Notes:
 
@@ -641,7 +643,7 @@ def _csc_kernel(x: BigFloat, width: Int) raises -> BigFloat:
     )
 
 
-def _sec_kernel(x: BigFloat, width: Int) raises -> BigFloat:
+def _sec_kernel(x: BigFloat, width: Int) raises BaseError -> BigFloat:
     """`sec(x)` to `width` bits.
 
     Args:
@@ -652,7 +654,7 @@ def _sec_kernel(x: BigFloat, width: Int) raises -> BigFloat:
         The value, within `_RECIPROCAL_SLACK` units of the last place.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
 
     Notes:
 
@@ -693,7 +695,7 @@ def sin(
     x: BigFloat,
     precision: Int,
     rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
-) raises -> BigFloat:
+) raises BaseError -> BigFloat:
     """The sine of a value, correctly rounded.
 
     Args:
@@ -708,7 +710,7 @@ def sin(
         ValueError: If `precision` is not positive.
         OverflowError: If reducing the argument would need more bits of pi
             than a precision may be.
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
 
     Notes:
 
@@ -737,7 +739,7 @@ def cos(
     x: BigFloat,
     precision: Int,
     rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
-) raises -> BigFloat:
+) raises BaseError -> BigFloat:
     """The cosine of a value, correctly rounded.
 
     Args:
@@ -752,7 +754,7 @@ def cos(
         ValueError: If `precision` is not positive.
         OverflowError: If reducing the argument would need more bits of pi
             than a precision may be.
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
 
     Notes:
 
@@ -792,7 +794,7 @@ def tan(
     x: BigFloat,
     precision: Int,
     rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
-) raises -> BigFloat:
+) raises BaseError -> BigFloat:
     """The tangent of a value, correctly rounded.
 
     Args:
@@ -807,7 +809,7 @@ def tan(
         ValueError: If `precision` is not positive.
         OverflowError: If reducing the argument would need more bits of pi
             than a precision may be.
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
 
     Notes:
 
@@ -832,7 +834,7 @@ def tan(
     )
 
 
-def _exact_reciprocal(x: BigFloat) raises -> Optional[BigFloat]:
+def _exact_reciprocal(x: BigFloat) raises BaseError -> Optional[BigFloat]:
     """`1/x` when it is a binary float, and nothing when it is not.
 
     Args:
@@ -844,7 +846,7 @@ def _exact_reciprocal(x: BigFloat) raises -> Optional[BigFloat]:
         one into a fraction no precision holds.
 
     Raises:
-        Error: Propagated from the construction.
+        BaseError: Propagated from the construction.
     """
     var shift = x.significand.trailing_zeros()
     if shift != x.significand.bit_length() - 1:
@@ -854,7 +856,7 @@ def _exact_reciprocal(x: BigFloat) raises -> Optional[BigFloat]:
 
 def _correction_is_below_a_guard_unit(
     reciprocal: BigFloat, guards: Int
-) raises -> Bool:
+) raises BaseError -> Bool:
     """Whether the term past `1/x` is below one guard unit of `1/x`.
 
     Args:
@@ -867,7 +869,7 @@ def _correction_is_below_a_guard_unit(
         boundary as the true value does.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
 
     Notes:
 
@@ -889,7 +891,7 @@ def cot(
     x: BigFloat,
     precision: Int,
     rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
-) raises -> BigFloat:
+) raises BaseError -> BigFloat:
     """The cotangent of a value, correctly rounded.
 
     Args:
@@ -904,7 +906,7 @@ def cot(
         ValueError: If `precision` is not positive.
         OverflowError: If reducing the argument would need more bits of pi
             than a precision may be.
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
 
     Notes:
 
@@ -940,7 +942,7 @@ def csc(
     x: BigFloat,
     precision: Int,
     rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
-) raises -> BigFloat:
+) raises BaseError -> BigFloat:
     """The cosecant of a value, correctly rounded.
 
     Args:
@@ -955,7 +957,7 @@ def csc(
         ValueError: If `precision` is not positive.
         OverflowError: If reducing the argument would need more bits of pi
             than a precision may be.
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
 
     Notes:
 
@@ -985,7 +987,7 @@ def sec(
     x: BigFloat,
     precision: Int,
     rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
-) raises -> BigFloat:
+) raises BaseError -> BigFloat:
     """The secant of a value, correctly rounded.
 
     Args:
@@ -1000,7 +1002,7 @@ def sec(
         ValueError: If `precision` is not positive.
         OverflowError: If reducing the argument would need more bits of pi
             than a precision may be.
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
 
     Notes:
 
@@ -1043,7 +1045,7 @@ def sec(
 # ===----------------------------------------------------------------------=== #
 
 
-def _arctangent_series(x: BigFloat, width: Int) raises -> BigFloat:
+def _arctangent_series(x: BigFloat, width: Int) raises BaseError -> BigFloat:
     """`arctan(x)` for a small `x`, as a sum of its terms.
 
     Args:
@@ -1054,7 +1056,7 @@ def _arctangent_series(x: BigFloat, width: Int) raises -> BigFloat:
         The sum.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
 
     Notes:
 
@@ -1087,7 +1089,7 @@ def _arctangent_series(x: BigFloat, width: Int) raises -> BigFloat:
 
 def _arctangent_in_a_loop(
     magnitude: BigInt, square: BigInt, scale: Int
-) raises -> BigInt:
+) raises BaseError -> BigInt:
     """The arctangent's series summed a term at a time, in fixed point.
 
     Args:
@@ -1099,7 +1101,7 @@ def _arctangent_in_a_loop(
         The sum, within as many units of the last place as it took terms.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
 
     Notes:
 
@@ -1124,7 +1126,7 @@ def _arctangent_in_a_loop(
         index += 2
 
 
-def _arctangent_of_small(x: BigFloat, width: Int) raises -> BigFloat:
+def _arctangent_of_small(x: BigFloat, width: Int) raises BaseError -> BigFloat:
     """`arctan(x)` for `|x| <= 1`, by halving the argument and then summing.
 
     Args:
@@ -1135,7 +1137,7 @@ def _arctangent_of_small(x: BigFloat, width: Int) raises -> BigFloat:
         The value.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
 
     Notes:
 
@@ -1176,7 +1178,7 @@ def _arctangent_of_small(x: BigFloat, width: Int) raises -> BigFloat:
     return total^
 
 
-def _arctan_kernel(x: BigFloat, width: Int) raises -> BigFloat:
+def _arctan_kernel(x: BigFloat, width: Int) raises BaseError -> BigFloat:
     """`arctan(x)` to `width` bits.
 
     Args:
@@ -1187,7 +1189,7 @@ def _arctan_kernel(x: BigFloat, width: Int) raises -> BigFloat:
         The value, within `_INVERSE_SLACK` units of the last place.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
 
     Notes:
 
@@ -1249,7 +1251,7 @@ def arctan(
     x: BigFloat,
     precision: Int,
     rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
-) raises -> BigFloat:
+) raises BaseError -> BigFloat:
     """The inverse tangent of a value, correctly rounded.
 
     Args:
@@ -1263,7 +1265,7 @@ def arctan(
 
     Raises:
         ValueError: If `precision` is not positive.
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
 
     Notes:
 
@@ -1304,7 +1306,7 @@ unit or two of the working width.
 
 def _arctangent_of_ratio(
     y: BigFloat, x: BigFloat, work: Int
-) raises -> BigFloat:
+) raises BaseError -> BigFloat:
     """`arctan(y / x)` to `work` bits, for two finite non-zero coordinates.
 
     Args:
@@ -1316,7 +1318,7 @@ def _arctangent_of_ratio(
         The value, within a unit or two of the last place.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
 
     Notes:
 
@@ -1356,7 +1358,9 @@ def _arctangent_of_ratio(
     return _arctan_kernel(bigfloat_arithmetics.divide(y, x, work), work)
 
 
-def _arctan2_at_width(y: BigFloat, x: BigFloat, width: Int) raises -> BigFloat:
+def _arctan2_at_width(
+    y: BigFloat, x: BigFloat, width: Int
+) raises BaseError -> BigFloat:
     """The angle of the point `(x, y)` to `width` bits.
 
     Args:
@@ -1368,7 +1372,7 @@ def _arctan2_at_width(y: BigFloat, x: BigFloat, width: Int) raises -> BigFloat:
         The angle, within `_ARCTAN2_SLACK` units of the last place.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
 
     Notes:
 
@@ -1398,7 +1402,7 @@ def arctan2(
     x: BigFloat,
     precision: Int,
     rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
-) raises -> BigFloat:
+) raises BaseError -> BigFloat:
     """The angle of the point `(x, y)`, correctly rounded.
 
     Args:
@@ -1417,7 +1421,7 @@ def arctan2(
             that its own exponent would not fit an `Int`. Every other angle,
             including the ones whose coordinates have no quotient, is
             answered.
-        Error: If the rounding cannot be decided, or propagated from the
+        BaseError: If the rounding cannot be decided, or propagated from the
             arithmetic.
 
     Notes:
@@ -1569,7 +1573,7 @@ def _magnitude_mode(
 
 def _turn(
     precision: Int, halvings: Int, negative: Bool, rounding_mode: RoundingMode
-) raises -> BigFloat:
+) raises BaseError -> BigFloat:
     """Pi over a power of two, correctly rounded, with the sign asked for.
 
     Args:
@@ -1583,7 +1587,7 @@ def _turn(
         `pi / 2^halvings` to `precision` bits.
 
     Raises:
-        Error: Propagated from the constant.
+        BaseError: Propagated from the constant.
 
     Notes:
 
@@ -1609,7 +1613,7 @@ def _turn(
     )
 
 
-def _three_eighth_turn_at_width(width: Int) raises -> BigFloat:
+def _three_eighth_turn_at_width(width: Int) raises BaseError -> BigFloat:
     """Three quarters of pi to `width` bits.
 
     Args:
@@ -1619,7 +1623,7 @@ def _three_eighth_turn_at_width(width: Int) raises -> BigFloat:
         The value, within `_TURN_SLACK` units of the last place.
 
     Raises:
-        Error: Propagated from the constant.
+        BaseError: Propagated from the constant.
 
     Notes:
 
@@ -1637,7 +1641,7 @@ def _three_eighth_turn_at_width(width: Int) raises -> BigFloat:
 
 def _three_eighth_turn(
     precision: Int, negative: Bool, rounding_mode: RoundingMode
-) raises -> BigFloat:
+) raises BaseError -> BigFloat:
     """Three quarters of pi, correctly rounded, with the sign asked for.
 
     Args:
@@ -1649,7 +1653,7 @@ def _three_eighth_turn(
         `3 pi / 4` to `precision` bits.
 
     Raises:
-        Error: Propagated from the constant, or if the rounding cannot be
+        BaseError: Propagated from the constant, or if the rounding cannot be
             decided.
     """
     var magnitude = round_by_deciding[_three_eighth_turn_at_width, _TURN_SLACK](
@@ -1663,7 +1667,7 @@ def _three_eighth_turn(
     )
 
 
-def _arcsin_kernel(x: BigFloat, width: Int) raises -> BigFloat:
+def _arcsin_kernel(x: BigFloat, width: Int) raises BaseError -> BigFloat:
     """`arcsin(x)` to `width` bits.
 
     Args:
@@ -1674,7 +1678,7 @@ def _arcsin_kernel(x: BigFloat, width: Int) raises -> BigFloat:
         The value, within `_INVERSE_SLACK` units of the last place.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
 
     Notes:
 
@@ -1750,7 +1754,7 @@ def _arcsin_kernel(x: BigFloat, width: Int) raises -> BigFloat:
     )
 
 
-def _arccos_kernel(x: BigFloat, width: Int) raises -> BigFloat:
+def _arccos_kernel(x: BigFloat, width: Int) raises BaseError -> BigFloat:
     """`arccos(x)` to `width` bits.
 
     Args:
@@ -1761,7 +1765,7 @@ def _arccos_kernel(x: BigFloat, width: Int) raises -> BigFloat:
         The value, within `_INVERSE_SLACK` units of the last place.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
 
     Notes:
 
@@ -1813,7 +1817,7 @@ def arcsin(
     x: BigFloat,
     precision: Int,
     rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
-) raises -> BigFloat:
+) raises BaseError -> BigFloat:
     """The inverse sine of a value, correctly rounded.
 
     Args:
@@ -1828,7 +1832,7 @@ def arcsin(
 
     Raises:
         ValueError: If `precision` is not positive.
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
 
     Notes:
 
@@ -1851,7 +1855,7 @@ def arccos(
     x: BigFloat,
     precision: Int,
     rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
-) raises -> BigFloat:
+) raises BaseError -> BigFloat:
     """The inverse cosine of a value, correctly rounded.
 
     Args:
@@ -1865,7 +1869,7 @@ def arccos(
 
     Raises:
         ValueError: If `precision` is not positive.
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
 
     Notes:
 

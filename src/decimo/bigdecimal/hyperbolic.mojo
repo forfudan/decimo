@@ -59,7 +59,7 @@ from decimo.bigdecimal.exponential import (
 )
 import decimo.bigdecimal.exponential as bigdecimal_exponential
 from decimo.biguint.biguint import BigUInt
-from decimo.errors import ValueError
+from decimo.errors import BaseError, ValueError
 from decimo.rounding_mode import RoundingMode
 
 comptime HYPERBOLIC_SLACK = 4
@@ -73,17 +73,19 @@ built from state for themselves.
 """
 
 
-def _one() raises -> BigDecimal:
+def _one() raises BaseError -> BigDecimal:
     """The constant one, which every identity here needs."""
     return BigDecimal.from_raw_components(BigUInt.Word(1), scale=0, sign=False)
 
 
-def _two() raises -> BigDecimal:
+def _two() raises BaseError -> BigDecimal:
     """The constant two."""
     return BigDecimal.from_raw_components(BigUInt.Word(2), scale=0, sign=False)
 
 
-def _saturation_magnitude(working_precision: Int) raises -> BigDecimal:
+def _saturation_magnitude(
+    working_precision: Int,
+) raises BaseError -> BigDecimal:
     """The `|x|` beyond which `exp(-2|x|)` cannot reach the last digit.
 
     Args:
@@ -94,7 +96,7 @@ def _saturation_magnitude(working_precision: Int) raises -> BigDecimal:
         `exp(|x|)/2`, both to the working precision.
 
     Raises:
-        Error: Propagated from the construction of the bound.
+        BaseError: Propagated from the construction of the bound.
 
     Notes:
 
@@ -108,7 +110,7 @@ def _saturation_magnitude(working_precision: Int) raises -> BigDecimal:
     )
 
 
-def sinh(x: BigDecimal, precision: Int) raises -> BigDecimal:
+def sinh(x: BigDecimal, precision: Int) raises BaseError -> BigDecimal:
     """Calculates the hyperbolic sine of the number.
 
     Args:
@@ -119,7 +121,7 @@ def sinh(x: BigDecimal, precision: Int) raises -> BigDecimal:
         The hyperbolic sine of x.
 
     Raises:
-        Error: Propagated from underlying arithmetic operations.
+        BaseError: Propagated from underlying arithmetic operations.
 
     Notes:
 
@@ -168,7 +170,7 @@ def sinh(x: BigDecimal, precision: Int) raises -> BigDecimal:
     return result^
 
 
-def cosh(x: BigDecimal, precision: Int) raises -> BigDecimal:
+def cosh(x: BigDecimal, precision: Int) raises BaseError -> BigDecimal:
     """Calculates the hyperbolic cosine of the number.
 
     Args:
@@ -179,7 +181,7 @@ def cosh(x: BigDecimal, precision: Int) raises -> BigDecimal:
         The hyperbolic cosine of x, which is never below one.
 
     Raises:
-        Error: Propagated from underlying arithmetic operations.
+        BaseError: Propagated from underlying arithmetic operations.
 
     Notes:
 
@@ -217,7 +219,7 @@ def cosh(x: BigDecimal, precision: Int) raises -> BigDecimal:
     return result^
 
 
-def tanh(x: BigDecimal, precision: Int) raises -> BigDecimal:
+def tanh(x: BigDecimal, precision: Int) raises BaseError -> BigDecimal:
     """Calculates the hyperbolic tangent of the number.
 
     Args:
@@ -231,7 +233,7 @@ def tanh(x: BigDecimal, precision: Int) raises -> BigDecimal:
         returned there is exactly one.
 
     Raises:
-        Error: Propagated from underlying arithmetic operations.
+        BaseError: Propagated from underlying arithmetic operations.
 
     Notes:
 
@@ -273,7 +275,7 @@ def tanh(x: BigDecimal, precision: Int) raises -> BigDecimal:
     return result^
 
 
-def _ln_of_twice(x: BigDecimal, precision: Int) raises -> BigDecimal:
+def _ln_of_twice(x: BigDecimal, precision: Int) raises BaseError -> BigDecimal:
     """Returns `ln(2x)`, which is `arcsinh(x)` and `arccosh(x)` for a large `x`.
 
     Both are `ln(x + sqrt(x^2 +/- 1))`, which differs from `ln(2x)` by about
@@ -288,14 +290,14 @@ def _ln_of_twice(x: BigDecimal, precision: Int) raises -> BigDecimal:
         The logarithm.
 
     Raises:
-        Error: Propagated from the logarithm.
+        BaseError: Propagated from the logarithm.
     """
     return bigdecimal_exponential._logarithm_in_binary(
         x.multiply(_two()), precision
     )
 
 
-def arcsinh(x: BigDecimal, precision: Int) raises -> BigDecimal:
+def arcsinh(x: BigDecimal, precision: Int) raises BaseError -> BigDecimal:
     """Calculates the inverse hyperbolic sine of the number.
 
     Args:
@@ -306,7 +308,7 @@ def arcsinh(x: BigDecimal, precision: Int) raises -> BigDecimal:
         The inverse hyperbolic sine of x.
 
     Raises:
-        Error: Propagated from underlying arithmetic operations.
+        BaseError: Propagated from underlying arithmetic operations.
 
     Notes:
 
@@ -362,7 +364,7 @@ def arcsinh(x: BigDecimal, precision: Int) raises -> BigDecimal:
     return result^
 
 
-def arccosh(x: BigDecimal, precision: Int) raises -> BigDecimal:
+def arccosh(x: BigDecimal, precision: Int) raises BaseError -> BigDecimal:
     """Calculates the inverse hyperbolic cosine of the number.
 
     Args:
@@ -374,7 +376,7 @@ def arccosh(x: BigDecimal, precision: Int) raises -> BigDecimal:
 
     Raises:
         ValueError: If `x < 1`, where the result would not be real.
-        Error: Propagated from underlying arithmetic operations.
+        BaseError: Propagated from underlying arithmetic operations.
 
     Notes:
 
@@ -430,7 +432,7 @@ def arccosh(x: BigDecimal, precision: Int) raises -> BigDecimal:
     return result^
 
 
-def arctanh(x: BigDecimal, precision: Int) raises -> BigDecimal:
+def arctanh(x: BigDecimal, precision: Int) raises BaseError -> BigDecimal:
     """Calculates the inverse hyperbolic tangent of the number.
 
     Args:
@@ -442,7 +444,7 @@ def arctanh(x: BigDecimal, precision: Int) raises -> BigDecimal:
 
     Raises:
         ValueError: If `|x| >= 1`, where the result is unbounded.
-        Error: Propagated from underlying arithmetic operations.
+        BaseError: Propagated from underlying arithmetic operations.
 
     Notes:
 
@@ -511,7 +513,7 @@ def arctanh(x: BigDecimal, precision: Int) raises -> BigDecimal:
 
 def _saturated_tanh(
     precision: Int, rounding_mode: RoundingMode, negative: Bool
-) raises -> BigDecimal:
+) raises BaseError -> BigDecimal:
     """Returns `tanh` for an argument past `_saturation_magnitude(precision)`.
 
     Args:
@@ -524,7 +526,7 @@ def _saturated_tanh(
         round that way.
 
     Raises:
-        Error: Propagated from the construction of the result.
+        BaseError: Propagated from the construction of the result.
 
     Notes:
 
@@ -577,7 +579,7 @@ def _saturated_tanh(
 
 def sinh_rounded(
     x: BigDecimal, precision: Int, rounding_mode: RoundingMode
-) raises -> BigDecimal:
+) raises BaseError -> BigDecimal:
     """Returns `sinh(x)` rounded to `precision` digits, decided not assumed.
 
     Args:
@@ -589,7 +591,7 @@ def sinh_rounded(
         The correctly rounded value.
 
     Raises:
-        Error: Propagated from `sinh()`.
+        BaseError: Propagated from `sinh()`.
 
     Notes:
 
@@ -609,7 +611,7 @@ def sinh_rounded(
 
 def cosh_rounded(
     x: BigDecimal, precision: Int, rounding_mode: RoundingMode
-) raises -> BigDecimal:
+) raises BaseError -> BigDecimal:
     """Returns `cosh(x)` rounded to `precision` digits, decided not assumed.
 
     Args:
@@ -621,7 +623,7 @@ def cosh_rounded(
         The correctly rounded value.
 
     Raises:
-        Error: Propagated from `cosh()`.
+        BaseError: Propagated from `cosh()`.
 
     Notes:
 
@@ -643,7 +645,7 @@ def cosh_rounded(
 
 def tanh_rounded(
     x: BigDecimal, precision: Int, rounding_mode: RoundingMode
-) raises -> BigDecimal:
+) raises BaseError -> BigDecimal:
     """Returns `tanh(x)` rounded to `precision` digits, decided not assumed.
 
     Args:
@@ -655,7 +657,7 @@ def tanh_rounded(
         The correctly rounded value.
 
     Raises:
-        Error: Propagated from `tanh()`.
+        BaseError: Propagated from `tanh()`.
 
     Notes:
 
@@ -680,7 +682,7 @@ def tanh_rounded(
 
 def arcsinh_rounded(
     x: BigDecimal, precision: Int, rounding_mode: RoundingMode
-) raises -> BigDecimal:
+) raises BaseError -> BigDecimal:
     """Returns `arcsinh(x)` rounded to `precision` digits, decided.
 
     Args:
@@ -692,7 +694,7 @@ def arcsinh_rounded(
         The correctly rounded value.
 
     Raises:
-        Error: Propagated from `arcsinh()`.
+        BaseError: Propagated from `arcsinh()`.
 
     Notes:
 
@@ -710,7 +712,7 @@ def arcsinh_rounded(
 
 def arccosh_rounded(
     x: BigDecimal, precision: Int, rounding_mode: RoundingMode
-) raises -> BigDecimal:
+) raises BaseError -> BigDecimal:
     """Returns `arccosh(x)` rounded to `precision` digits, decided.
 
     Args:
@@ -722,7 +724,7 @@ def arccosh_rounded(
         The correctly rounded value.
 
     Raises:
-        Error: Propagated from `arccosh()`.
+        BaseError: Propagated from `arccosh()`.
     """
     return _round_by_deciding[arccosh, HYPERBOLIC_SLACK](
         x, precision, rounding_mode
@@ -731,7 +733,7 @@ def arccosh_rounded(
 
 def arctanh_rounded(
     x: BigDecimal, precision: Int, rounding_mode: RoundingMode
-) raises -> BigDecimal:
+) raises BaseError -> BigDecimal:
     """Returns `arctanh(x)` rounded to `precision` digits, decided.
 
     Args:
@@ -743,7 +745,7 @@ def arctanh_rounded(
         The correctly rounded value.
 
     Raises:
-        Error: Propagated from `arctanh()`.
+        BaseError: Propagated from `arctanh()`.
 
     Notes:
 

@@ -2,6 +2,7 @@
 
 from std import testing
 
+from decimo.errors import BaseError
 from decimo.toml import TOMLValueType, parse_file, parse_string
 
 
@@ -387,6 +388,15 @@ name = "second"
 # ---------------------------------------------------------------------------
 # 18. Mixed features
 # ---------------------------------------------------------------------------
+def test_an_integer_that_does_not_fit() raises:
+    try:
+        _ = parse_string("a = 1\nb = 99999999999999999999\n")
+        testing.assert_true(False, "the integer does not fit in an Int")
+    except BaseError as e:
+        testing.assert_true(e.kind == .overflow, e.message)
+        testing.assert_true("at line 2, column 5" in e.message, e.message)
+
+
 def test_mixed_features() raises:
     var doc = parse_string(
         """

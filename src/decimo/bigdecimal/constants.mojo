@@ -28,7 +28,7 @@ from decimo.bigint.chudnovsky import (
 )
 import decimo.bigint.exponential as bigint_exponential
 from decimo.biguint.biguint import BigUInt
-from decimo.errors import ValueError
+from decimo.errors import BaseError, ValueError
 from decimo.rounding_mode import RoundingMode
 
 comptime PI_1024 = BigDecimal(
@@ -109,7 +109,7 @@ rounding into that width costs half of one.
 """
 
 
-def pi(precision: Int) raises -> BigDecimal:
+def pi(precision: Int) raises BaseError -> BigDecimal:
     """Calculates π using the fastest available algorithm.
 
     Args:
@@ -155,7 +155,7 @@ def pi(precision: Int) raises -> BigDecimal:
 
 
 @no_inline
-def _pi_from_the_table(precision: Int) raises -> BigDecimal:
+def _pi_from_the_table(precision: Int) raises BaseError -> BigDecimal:
     """Pi to `precision` digits, rounded off `PI_1024`.
 
     Args:
@@ -186,7 +186,7 @@ def _pi_from_the_table(precision: Int) raises -> BigDecimal:
     return rounded^
 
 
-def pi_chudnovsky_binary_split(precision: Int) raises -> BigDecimal:
+def pi_chudnovsky_binary_split(precision: Int) raises BaseError -> BigDecimal:
     """Calculates π using Chudnovsky algorithm with binary splitting.
 
     Notes:
@@ -210,7 +210,7 @@ def pi_chudnovsky_binary_split(precision: Int) raises -> BigDecimal:
         The value of π to the specified precision.
 
     Raises:
-        Error: If an arithmetic error occurs during computation.
+        BaseError: If an arithmetic error occurs during computation.
     """
 
     var working_precision = precision + 9  # 1 words
@@ -314,7 +314,7 @@ def pi_chudnovsky_binary_split(precision: Int) raises -> BigDecimal:
     return result^
 
 
-def pi_machin(precision: Int) raises -> BigDecimal:
+def pi_machin(precision: Int) raises BaseError -> BigDecimal:
     """π by Machin's formula, kept as an independent check on Chudnovsky.
 
     Nothing in the library calls this. `pi()` always takes
@@ -332,7 +332,7 @@ def pi_machin(precision: Int) raises -> BigDecimal:
         The value of π to the specified precision.
 
     Raises:
-        Error: If an arithmetic error occurs during computation.
+        BaseError: If an arithmetic error occurs during computation.
     """
 
     var working_precision = precision + 9

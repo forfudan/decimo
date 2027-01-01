@@ -116,7 +116,7 @@ def not_a_number(
 
 
 @no_inline
-def _raise_invalid_char(c: UInt8, value: StringSpan) raises -> None:
+def _raise_invalid_char(c: UInt8, value: StringSpan) raises BaseError -> None:
     # `chr()` of a byte above 127 would be garbled, as it is only a part of a
     # character. Its value says more.
     if c > 127:
@@ -136,7 +136,7 @@ can check a result's scale after it is formed.
 
 def parse_numeric_string(
     value: StringSpan,
-) raises -> Tuple[List[UInt8], Int, Bool]:
+) raises BaseError -> Tuple[List[UInt8], Int, Bool]:
     """Parse the string of a number into normalized parts.
 
     Uses a two-pass architecture for performance:

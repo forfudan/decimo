@@ -50,7 +50,7 @@ from decimo.bigint.bitwise import trailing_zeros
 from decimo.bigint.exponential import isqrt
 from decimo.bigint.number_theory import gcd, mod_pow
 from decimo.bigint.primality import is_prime
-from decimo.errors import ValueError
+from decimo.errors import BaseError, ValueError
 
 comptime _TRIAL_DIVISION_BOUND_BITS = 12
 """The bits in `TRIAL_DIVISION_BOUND`, which the square root shortcut in
@@ -140,7 +140,7 @@ struct Factorization(Copyable, Deinitable, Movable, Sized, Writable):
         """
         return self.cofactor.is_one()
 
-    def value(self) raises -> BigInt:
+    def value(self) raises BaseError -> BigInt:
         """Rebuilds the value this is the factorization of.
 
         Returns:
@@ -148,7 +148,7 @@ struct Factorization(Copyable, Deinitable, Movable, Sized, Writable):
             or not the factorization is complete.
 
         Raises:
-            Error: Propagated from the arithmetic.
+            BaseError: Propagated from the arithmetic.
         """
         var product = self.cofactor.copy()
         for i in range(len(self.primes)):
@@ -250,7 +250,7 @@ def _sort_by_prime(mut primes: List[BigInt], mut powers: List[Int]):
             j -= 1
 
 
-def _trial_division_limit(remaining: BigInt) raises -> Int:
+def _trial_division_limit(remaining: BigInt) raises BaseError -> Int:
     """The largest trial divisor worth trying against `remaining`.
 
     Args:
@@ -262,7 +262,7 @@ def _trial_division_limit(remaining: BigInt) raises -> Int:
         with no divisor below it.
 
     Raises:
-        Error: Propagated from the square root.
+        BaseError: Propagated from the square root.
 
     Notes:
 
@@ -291,7 +291,7 @@ def _absolute_difference(x: BigInt, y: BigInt) -> BigInt:
 
 def _rho_attempt(
     n: BigInt, c: BigInt, mut budget: Int
-) raises -> Tuple[BigInt, Bool]:
+) raises BaseError -> Tuple[BigInt, Bool]:
     """One pass of Brent's rho over `n` with the additive constant `c`.
 
     Args:
@@ -307,7 +307,7 @@ def _rho_attempt(
         budget ran out mid-pass and nothing more is worth trying.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
 
     Notes:
 
@@ -366,7 +366,7 @@ def _rho_attempt(
     return (g^, True)
 
 
-def _rho_factor(n: BigInt, mut budget: Int) raises -> BigInt:
+def _rho_factor(n: BigInt, mut budget: Int) raises BaseError -> BigInt:
     """A non-trivial factor of the odd composite `n`, or zero.
 
     Args:
@@ -379,7 +379,7 @@ def _rho_factor(n: BigInt, mut budget: Int) raises -> BigInt:
         when the budget ran out before one was found.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
 
     Notes:
 
@@ -404,7 +404,7 @@ def _rho_factor(n: BigInt, mut budget: Int) raises -> BigInt:
 
 def factor(
     x: BigInt, budget: Int = DEFAULT_FACTOR_BUDGET
-) raises -> Factorization:
+) raises BaseError -> Factorization:
     """Factors `x` into primes, as far as the budget allows.
 
     Args:
@@ -424,7 +424,7 @@ def factor(
             prime, so rather than return it among the primes or drop the sign
             in silence, this asks the caller to take the magnitude.
         ValueError: If the budget is negative.
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
 
     Notes:
 
@@ -522,7 +522,7 @@ def factor(
 
 def _complete_factorization(
     x: BigInt, budget: Int, function: String
-) raises -> Factorization:
+) raises BaseError -> Factorization:
     """Factors `x` completely or raises.
 
     Args:
@@ -538,7 +538,7 @@ def _complete_factorization(
             part of `x` still unfactored. Everything in this file below
             `factor` is a product over the primes of `x`, and there is no
             honest answer to give for a value whose primes are not known.
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
     """
     var parts = factor(x, budget)
     if not parts.is_complete():
@@ -560,7 +560,9 @@ def _complete_factorization(
 # ===----------------------------------------------------------------------=== #
 
 
-def euler_phi(x: BigInt, budget: Int = DEFAULT_FACTOR_BUDGET) raises -> BigInt:
+def euler_phi(
+    x: BigInt, budget: Int = DEFAULT_FACTOR_BUDGET
+) raises BaseError -> BigInt:
     """Euler's totient: how many of `1 ... x` are coprime to `x`.
 
     Args:
@@ -574,7 +576,7 @@ def euler_phi(x: BigInt, budget: Int = DEFAULT_FACTOR_BUDGET) raises -> BigInt:
     Raises:
         ValueError: If `x` is not positive, or if `x` could not be factored
             within the budget.
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
 
     Notes:
 
@@ -589,7 +591,9 @@ def euler_phi(x: BigInt, budget: Int = DEFAULT_FACTOR_BUDGET) raises -> BigInt:
     return total^
 
 
-def moebius(x: BigInt, budget: Int = DEFAULT_FACTOR_BUDGET) raises -> Int:
+def moebius(
+    x: BigInt, budget: Int = DEFAULT_FACTOR_BUDGET
+) raises BaseError -> Int:
     """The Moebius function of `x`.
 
     Args:
@@ -604,7 +608,7 @@ def moebius(x: BigInt, budget: Int = DEFAULT_FACTOR_BUDGET) raises -> Int:
     Raises:
         ValueError: If `x` is not positive, or if `x` could not be factored
             within the budget.
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
     """
     var parts = _complete_factorization(x, budget, "moebius()")
     for i in range(len(parts.primes)):
@@ -615,7 +619,7 @@ def moebius(x: BigInt, budget: Int = DEFAULT_FACTOR_BUDGET) raises -> Int:
 
 def divisor_count(
     x: BigInt, budget: Int = DEFAULT_FACTOR_BUDGET
-) raises -> BigInt:
+) raises BaseError -> BigInt:
     """How many positive divisors `x` has.
 
     Args:
@@ -629,7 +633,7 @@ def divisor_count(
     Raises:
         ValueError: If `x` is not positive, or if `x` could not be factored
             within the budget.
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
 
     Notes:
 
@@ -646,7 +650,7 @@ def divisor_count(
 
 def divisor_sum(
     x: BigInt, power_of_divisor: Int = 1, budget: Int = DEFAULT_FACTOR_BUDGET
-) raises -> BigInt:
+) raises BaseError -> BigInt:
     """The sum of the divisors of `x`, each raised to a power.
 
     Args:
@@ -664,7 +668,7 @@ def divisor_sum(
         ValueError: If `x` is not positive, if the power is negative --
             a sum of reciprocal divisors is not an integer -- or if `x`
             could not be factored within the budget.
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
 
     Notes:
 
@@ -696,7 +700,7 @@ def divisor_sum(
 
 def divisors(
     x: BigInt, budget: Int = DEFAULT_FACTOR_BUDGET
-) raises -> List[BigInt]:
+) raises BaseError -> List[BigInt]:
     """Every positive divisor of `x`, in increasing order.
 
     Args:
@@ -709,7 +713,7 @@ def divisors(
     Raises:
         ValueError: If `x` is not positive, or if `x` could not be factored
             within the budget.
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
 
     Notes:
 
@@ -759,7 +763,7 @@ def divisors(
 
 def multiplicative_order(
     a: BigInt, modulus: BigInt, budget: Int = DEFAULT_FACTOR_BUDGET
-) raises -> BigInt:
+) raises BaseError -> BigInt:
     """The least positive `k` with `a^k` congruent to one modulo `modulus`.
 
     Args:
@@ -778,7 +782,7 @@ def multiplicative_order(
             share a factor -- no power of `a` is then congruent to one, so
             there is no order to return -- or if a factorization did not
             finish within the budget.
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
 
     Notes:
 

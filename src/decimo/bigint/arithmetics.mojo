@@ -39,7 +39,12 @@ from std.memory import unsafe_memcpy, unsafe_memset_zero
 from decimo.bigint.bigint import BigInt, Magnitude
 from decimo.bigint.comparison import compare_magnitudes
 import decimo.bigint.ntt as bigint_ntt
-from decimo.errors import OverflowError, ValueError, ZeroDivisionError
+from decimo.errors import (
+    BaseError,
+    OverflowError,
+    ValueError,
+    ZeroDivisionError,
+)
 from decimo.utility import alias_as_immutable_source
 
 
@@ -1771,7 +1776,7 @@ def _divmod_single_word(
 
 def _divmod_magnitudes(
     a: Magnitude, b: Magnitude, mut remainder: Magnitude
-) raises -> Magnitude:
+) raises BaseError -> Magnitude:
     """Divides magnitude a by magnitude b, returning the quotient.
 
     Implements Knuth's Algorithm D (The Art of Computer Programming, Vol 2,
@@ -1786,7 +1791,7 @@ def _divmod_magnitudes(
         The normalized quotient words.
 
     Raises:
-        Error: If divisor is zero.
+        BaseError: If divisor is zero.
 
     Notes:
         The remainder comes back through an argument rather than in a tuple,
@@ -2251,7 +2256,7 @@ def _divmod_knuth_d_from_slices(
     a: ImmSpan[UInt64, _],
     b: ImmSpan[UInt64, _],
     mut remainder: Magnitude,
-) raises -> Magnitude:
+) raises BaseError -> Magnitude:
     """Knuth Algorithm D operating directly on pre-normalized slices.
 
     Optimized for the B-Z base case: skips normalization/unnormalization
@@ -2425,7 +2430,7 @@ def _divmod_knuth_d_from_slices(
 
 def _divmod_burnikel_ziegler(
     a: Magnitude, b: Magnitude, mut remainder: Magnitude
-) raises -> Magnitude:
+) raises BaseError -> Magnitude:
     """Divides magnitude a by magnitude b using Burnikel-Ziegler algorithm.
 
     Slice-based implementation: passes word-list bounds through the recursion
@@ -2443,7 +2448,7 @@ def _divmod_burnikel_ziegler(
         The normalized quotient words.
 
     Raises:
-        Error: If divisor is zero (should not happen; caller checks).
+        BaseError: If divisor is zero (should not happen; caller checks).
     """
     var block_size = CUTOFF_BURNIKEL_ZIEGLER
 
@@ -2572,7 +2577,7 @@ def _bz_two_by_one_slices(
     n: Int,
     cutoff: Int,
     mut remainder: Magnitude,
-) raises -> Magnitude:
+) raises BaseError -> Magnitude:
     """Divides a (at most 2n words) by b (n words).
 
     Slice-based: a and b are borrowed views, not copied until the base case.
@@ -2630,7 +2635,7 @@ def _bz_three_by_two_slices(
     n: Int,
     cutoff: Int,
     mut remainder: Magnitude,
-) raises -> Magnitude:
+) raises BaseError -> Magnitude:
     """Divides a 3n-word slice by a 2n-word slice.
 
     a = a2 * B^(2n) + a1 * B^n + a0  (at most 3n words)
@@ -3229,7 +3234,7 @@ def right_shift_inplace(mut x: BigInt, shift: Int):
     x._normalize()
 
 
-def floor_divide_inplace(mut x: BigInt, imm other: BigInt) raises:
+def floor_divide_inplace(mut x: BigInt, imm other: BigInt) raises BaseError:
     """Performs x //= other by computing the quotient and moving the result
     into x.words.
 
@@ -3277,7 +3282,7 @@ def floor_divide_inplace(mut x: BigInt, imm other: BigInt) raises:
     x._normalize()
 
 
-def floor_modulo_inplace(mut x: BigInt, imm other: BigInt) raises:
+def floor_modulo_inplace(mut x: BigInt, imm other: BigInt) raises BaseError:
     """Performs x %= other by computing the remainder and moving the result
     into x.words.
 
@@ -3317,7 +3322,7 @@ def floor_modulo_inplace(mut x: BigInt, imm other: BigInt) raises:
     x._normalize()
 
 
-def floor_divide(x1: BigInt, x2: BigInt) raises -> BigInt:
+def floor_divide(x1: BigInt, x2: BigInt) raises BaseError -> BigInt:
     """Returns the quotient of two BigInt numbers, rounding toward negative
     infinity.
 
@@ -3367,7 +3372,7 @@ def floor_divide(x1: BigInt, x2: BigInt) raises -> BigInt:
             return BigInt(raw_words=q_plus_one^, sign=True)
 
 
-def ceil_divide(x1: BigInt, x2: BigInt) raises -> BigInt:
+def ceil_divide(x1: BigInt, x2: BigInt) raises BaseError -> BigInt:
     """Divides two BigInt numbers, rounding the quotient up.
 
     Args:
@@ -3390,7 +3395,7 @@ def ceil_divide(x1: BigInt, x2: BigInt) raises -> BigInt:
     return -floor_divide(-x1, x2)
 
 
-def truncate_divide(x1: BigInt, x2: BigInt) raises -> BigInt:
+def truncate_divide(x1: BigInt, x2: BigInt) raises BaseError -> BigInt:
     """Returns the quotient of two BigInt numbers, truncating toward zero.
 
     The result satisfies: x1 = truncate_divide(x1, x2) * x2 + truncate_modulo(x1, x2).
@@ -3420,7 +3425,7 @@ def truncate_divide(x1: BigInt, x2: BigInt) raises -> BigInt:
     return BigInt(raw_words=q_words^, sign=sign)
 
 
-def floor_modulo(x1: BigInt, x2: BigInt) raises -> BigInt:
+def floor_modulo(x1: BigInt, x2: BigInt) raises BaseError -> BigInt:
     """Returns the floor modulo (remainder) of two BigInt numbers.
 
     The result has the same sign as the divisor and satisfies:
@@ -3459,7 +3464,7 @@ def floor_modulo(x1: BigInt, x2: BigInt) raises -> BigInt:
         return BigInt(raw_words=adjusted^, sign=x2.sign)
 
 
-def truncate_modulo(x1: BigInt, x2: BigInt) raises -> BigInt:
+def truncate_modulo(x1: BigInt, x2: BigInt) raises BaseError -> BigInt:
     """Returns the truncate modulo (remainder) of two BigInt numbers.
 
     The result has the same sign as the dividend and satisfies:
@@ -3492,7 +3497,9 @@ def truncate_modulo(x1: BigInt, x2: BigInt) raises -> BigInt:
     return BigInt(raw_words=r_words^, sign=x1.sign)
 
 
-def floor_divmod(x1: BigInt, x2: BigInt) raises -> Tuple[BigInt, BigInt]:
+def floor_divmod(
+    x1: BigInt, x2: BigInt
+) raises BaseError -> Tuple[BigInt, BigInt]:
     """Returns both the floor quotient and floor remainder.
 
     The result satisfies: x1 = q * x2 + r, where r has same sign as x2.
@@ -3542,7 +3549,7 @@ def floor_divmod(x1: BigInt, x2: BigInt) raises -> Tuple[BigInt, BigInt]:
             )
 
 
-def power(base: BigInt, exponent: Int) raises -> BigInt:
+def power(base: BigInt, exponent: Int) raises BaseError -> BigInt:
     """Raises a BigInt to the power of a non-negative integer exponent.
 
     Uses binary exponentiation (exponentiation by squaring) for O(log n)

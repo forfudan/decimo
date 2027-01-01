@@ -59,7 +59,7 @@ from decimo.bigfloat.rounding import (
     rounded_beside,
 )
 from decimo.bigint.bigint import BigInt
-from decimo.errors import OverflowError
+from decimo.errors import BaseError, OverflowError
 from decimo.rounding_mode import RoundingMode
 
 
@@ -83,7 +83,7 @@ limit is lower, near `2.5E+9`, and the exponential finds it.
 # ===----------------------------------------------------------------------=== #
 
 
-def _bits_of_decay(x: BigFloat) raises -> Int:
+def _bits_of_decay(x: BigFloat) raises BaseError -> Int:
     """`x^2 / ln 2`, the bits by which `e^(-x^2)` is below one, rounded up.
 
     Args:
@@ -93,7 +93,7 @@ def _bits_of_decay(x: BigFloat) raises -> Int:
         The count, or a few more.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
     """
     if leading_bit_position(x) < BigInt(-1):
         return 1
@@ -107,7 +107,7 @@ def _bits_of_decay(x: BigFloat) raises -> Int:
     return ((fixed * fixed * BigInt(6196328019)) >> 96).to_int() + 1
 
 
-def _is_past(x: BigFloat, bits: Int) raises -> Bool:
+def _is_past(x: BigFloat, bits: Int) raises BaseError -> Bool:
     """Whether `e^(-x^2)` is below `2^-bits`.
 
     Args:
@@ -118,14 +118,14 @@ def _is_past(x: BigFloat, bits: Int) raises -> Bool:
         True when it surely is. Close to the limit it may say no.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
     """
     if leading_bit_position(x) >= BigInt(31):
         return True
     return _bits_of_decay(x) > bits + 5
 
 
-def _erf_near_zero(x: BigFloat, working: Int) raises -> BigFloat:
+def _erf_near_zero(x: BigFloat, working: Int) raises BaseError -> BigFloat:
     """`erf(x)` by the series that has no cancellation.
 
     Args:
@@ -137,7 +137,7 @@ def _erf_near_zero(x: BigFloat, working: Int) raises -> BigFloat:
         `working`.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
     """
     # `2/sqrt(pi) = sqrt(4/pi)`.
     var result = bigfloat_arithmetics.multiply(
@@ -164,7 +164,9 @@ def _erf_near_zero(x: BigFloat, working: Int) raises -> BigFloat:
     )
 
 
-def _sum_of_odd_factorials(square: BigFloat, working: Int) raises -> BigFloat:
+def _sum_of_odd_factorials(
+    square: BigFloat, working: Int
+) raises BaseError -> BigFloat:
     """`1 + t/3 + t^2/(3 5) + t^3/(3 5 7) + ...` for `t = 2 square`.
 
     Args:
@@ -175,7 +177,7 @@ def _sum_of_odd_factorials(square: BigFloat, working: Int) raises -> BigFloat:
         The sum.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
 
     Notes:
 
@@ -235,7 +237,7 @@ def _scale_far_out(working: Int) -> Int:
     return working + Int(bit_width(UInt(working))) + 8
 
 
-def _erfc_far_out(x: BigFloat, working: Int) raises -> BigFloat:
+def _erfc_far_out(x: BigFloat, working: Int) raises BaseError -> BigFloat:
     """`erfc(x)` by its asymptotic series.
 
     Args:
@@ -249,7 +251,7 @@ def _erfc_far_out(x: BigFloat, working: Int) raises -> BigFloat:
 
     Raises:
         OverflowError: If the value is too small to represent.
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
     """
     if leading_bit_position(x) >= BigInt(_LARGEST_LEADING_BIT):
         raise OverflowError(
@@ -299,7 +301,7 @@ def _erfc_far_out(x: BigFloat, working: Int) raises -> BigFloat:
 # ===----------------------------------------------------------------------=== #
 
 
-def erf_at_width(x: BigFloat, width: Int) raises -> BigFloat:
+def erf_at_width(x: BigFloat, width: Int) raises BaseError -> BigFloat:
     """`erf(x)` to `width` bits.
 
     Args:
@@ -310,7 +312,7 @@ def erf_at_width(x: BigFloat, width: Int) raises -> BigFloat:
         The value, within `ERF_SLACK` units of the last place.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
     """
     var result: BigFloat
     if _is_past(x, width):
@@ -334,7 +336,7 @@ def erf_at_width(x: BigFloat, width: Int) raises -> BigFloat:
     )
 
 
-def erfc_at_width(x: BigFloat, width: Int) raises -> BigFloat:
+def erfc_at_width(x: BigFloat, width: Int) raises BaseError -> BigFloat:
     """`erfc(x)` to `width` bits.
 
     Args:
@@ -346,7 +348,7 @@ def erfc_at_width(x: BigFloat, width: Int) raises -> BigFloat:
 
     Raises:
         OverflowError: If the value is too small to represent.
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
     """
     var one = BigFloat.from_int(1, 1)
     var working = width + Int(bit_width(UInt(width))) + 16
@@ -378,7 +380,7 @@ def erf(
     x: BigFloat,
     precision: Int,
     rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
-) raises -> BigFloat:
+) raises BaseError -> BigFloat:
     """The error function of a value, correctly rounded.
 
     Args:
@@ -393,7 +395,7 @@ def erf(
         ValueError: If `precision` is not positive.
         OverflowError: If `x` is too close to the smallest exponent to work
             with.
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
 
     Notes:
 
@@ -423,7 +425,7 @@ def erfc(
     x: BigFloat,
     precision: Int,
     rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
-) raises -> BigFloat:
+) raises BaseError -> BigFloat:
     """The complementary error function `1 - erf(x)`, correctly rounded.
 
     Args:
@@ -437,7 +439,7 @@ def erfc(
     Raises:
         ValueError: If `precision` is not positive.
         OverflowError: If the result is too small to represent.
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
 
     Notes:
 

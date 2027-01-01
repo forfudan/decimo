@@ -61,7 +61,7 @@ from decimo.bigfloat.rounding import (
     round_to_precision,
 )
 from decimo.bigint.bigint import BigInt
-from decimo.errors import OverflowError
+from decimo.errors import BaseError, OverflowError
 from decimo.rounding_mode import RoundingMode
 
 
@@ -93,7 +93,7 @@ def _difference_at_most(left: Int, right: Int, bound: Int) -> Bool:
     return left - right <= bound
 
 
-def _checked_sum(left: Int, right: Int, what: String) raises -> Int:
+def _checked_sum(left: Int, right: Int, what: String) raises BaseError -> Int:
     """`left + right`, refusing the answer rather than wrapping it.
 
     Args:
@@ -124,7 +124,7 @@ def _checked_sum(left: Int, right: Int, what: String) raises -> Int:
     return left + right
 
 
-def _exponent_sum(left: Int, right: Int, adjust: Int) raises -> Int:
+def _exponent_sum(left: Int, right: Int, adjust: Int) raises BaseError -> Int:
     """`left + right + adjust`, refusing only if the total is out of range.
 
     Args:
@@ -163,7 +163,7 @@ def _exponent_sum(left: Int, right: Int, adjust: Int) raises -> Int:
     return _checked_sum(_checked_sum(left, right, "product"), adjust, "product")
 
 
-def _checked_difference(left: Int, right: Int) raises -> Int:
+def _checked_difference(left: Int, right: Int) raises BaseError -> Int:
     """`left - right`, refusing the answer rather than wrapping it.
 
     Args:
@@ -189,7 +189,9 @@ def _checked_difference(left: Int, right: Int) raises -> Int:
     return left - right
 
 
-def _exponent_difference(left: Int, right: Int, adjust: Int) raises -> Int:
+def _exponent_difference(
+    left: Int, right: Int, adjust: Int
+) raises BaseError -> Int:
     """`left - right + adjust`, refusing only if the total is out of range.
 
     Args:
@@ -222,7 +224,7 @@ def _exponent_difference(left: Int, right: Int, adjust: Int) raises -> Int:
 
 def _cancelled_zero(
     precision: Int, rounding_mode: RoundingMode
-) raises -> BigFloat:
+) raises BaseError -> BigFloat:
     """The zero that two values cancelling exactly leave.
 
     Args:
@@ -236,7 +238,7 @@ def _cancelled_zero(
         makes `x - x` keep the sign of the direction it was rounded in.
 
     Raises:
-        Error: Propagated from the construction.
+        BaseError: Propagated from the construction.
     """
     return BigFloat.zero(precision, rounding_mode == RoundingMode.ROUND_FLOOR)
 
@@ -247,7 +249,7 @@ def _combine(
     subtracting: Bool,
     precision: Int,
     rounding_mode: RoundingMode,
-) raises -> BigFloat:
+) raises BaseError -> BigFloat:
     """Adds two finite non-zero values, the larger magnitude first.
 
     Args:
@@ -263,7 +265,7 @@ def _combine(
         cancelled exactly.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
 
     Notes:
 
@@ -345,7 +347,7 @@ def add(
     x2: BigFloat,
     precision: Int,
     rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
-) raises -> BigFloat:
+) raises BaseError -> BigFloat:
     """The sum of two values, correctly rounded.
 
     Args:
@@ -362,7 +364,7 @@ def add(
         ValueError: If `precision` is not positive.
         OverflowError: If normalizing the sum needs an exponent outside
             `Int`, which two values at the top of the range can ask for.
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
 
     Notes:
 
@@ -414,7 +416,7 @@ def subtract(
     x2: BigFloat,
     precision: Int,
     rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
-) raises -> BigFloat:
+) raises BaseError -> BigFloat:
     """The difference of two values, correctly rounded.
 
     Args:
@@ -428,7 +430,7 @@ def subtract(
 
     Raises:
         ValueError: If `precision` is not positive.
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
 
     Notes:
 
@@ -446,7 +448,7 @@ def multiply(
     x2: BigFloat,
     precision: Int,
     rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
-) raises -> BigFloat:
+) raises BaseError -> BigFloat:
     """The product of two values, correctly rounded.
 
     Args:
@@ -461,7 +463,7 @@ def multiply(
     Raises:
         ValueError: If `precision` is not positive.
         OverflowError: If the product's exponent is outside `Int`.
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
 
     Notes:
 
@@ -514,7 +516,7 @@ def divide(
     x2: BigFloat,
     precision: Int,
     rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
-) raises -> BigFloat:
+) raises BaseError -> BigFloat:
     """The quotient of two values, correctly rounded.
 
     Args:
@@ -529,7 +531,7 @@ def divide(
     Raises:
         ValueError: If `precision` is not positive.
         OverflowError: If the quotient's exponent is outside `Int`.
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
 
     Notes:
 

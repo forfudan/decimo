@@ -2,16 +2,15 @@
 
 Decided work only, one item each with the reason. Measurements and settled questions are in `notes.md`; designs for larger work are in `plans/`; finished plans are in `archived/`. Updated at each release.
 
-Last updated 2026-12-31.
+Last updated 2027-01-01.
 
 ## Order of work
 
 Work goes down this list. A release follows Mojo's release, not this list: when Mojo releases, decimo releases what is done.
 
-1. Public functions declare `raises BaseError`, so that `except e:` gives the kind without a conversion.
-2. Commas in number text only when declared, for every type and in Python. `"1,5"` reads as 15 now, while many countries write one and a half that way. By default a comma raises; `decimal_point` and `separator` arguments say what the text uses, as in pandas. `1_000` stays.
-3. A context for each thread and task in the Python package. The precision and the rounding mode are shared by the whole process now.
-4. A Python user manual, as a book of its own.
+1. Commas in number text only when declared, for every type and in Python. `"1,5"` reads as 15 now, while many countries write one and a half that way. By default a comma raises; `decimal_point` and `separator` arguments say what the text uses, as in pandas. `1_000` stays.
+2. A context for each thread and task in the Python package. The precision and the rounding mode are shared by the whole process now.
+3. A Python user manual, as a book of its own.
 
 ## Before a release
 
@@ -19,6 +18,7 @@ Work goes down this list. A release follows Mojo's release, not this list: when 
 
 ## Performance
 
+- **`Decimal128` division depends on the layout of the code.** In some programs it is about 15% slower since errors have a kind, with the same number of instructions; in others it is not slower. The cause in the processor is not known.
 - **Large multiplication: Schönhage-Strassen.** At 10^6 digits we are about 2.3x GMP (3.8x measured, before lazy reduction gave 1.65x), and division and `sqrt` inherit it. The transform has no cheap idea left; Schönhage-Strassen multiplies by a root of unity with a shift, which is what would close the gap.
 - **Audit 128-bit and 256-bit divisions by a runtime value** in `decimal128/`, `rational/` and `bigint/exponential.mojo`. Each one is a software helper costing 20-40 ns. A constant divisor is fine.
 - **`BigInt.from_string(text)` spends most of its time normalizing the text.** At a million digits it is 6-7x slower than `from_string(text, base=10)`, which converts the same digits with the same code. The commas, point and exponent need not cost a pass this slow.

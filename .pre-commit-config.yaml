@@ -22,6 +22,13 @@ repos:
         files: '\.(mojo|🔥)$'
         stages: [pre-commit]
 
+      - id: typed-raises
+        name: typed-raises
+        entry: python3 scripts/check_raises.py
+        language: system
+        files: '\.(mojo|🔥)$'
+        stages: [pre-commit]
+
       - id: organize-mojo-imports
         name: organize-mojo-imports
         entry: python3 scripts/organize_mojo_imports.py --check

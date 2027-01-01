@@ -21,6 +21,7 @@ Implements basic arithmetic functions for the BigInt10 type.
 from decimo.bigint10.bigint10 import BigInt10
 import decimo.biguint.arithmetics as biguint_arithmetics
 from decimo.biguint.biguint import BigUInt
+from decimo.errors import BaseError
 from decimo.rounding_mode import RoundingMode
 
 
@@ -191,7 +192,7 @@ def multiply(x1: BigInt10, x2: BigInt10) -> BigInt10:
     return BigInt10(result_magnitude, sign=x1.sign != x2.sign)
 
 
-def floor_divide(x1: BigInt10, x2: BigInt10) raises -> BigInt10:
+def floor_divide(x1: BigInt10, x2: BigInt10) raises BaseError -> BigInt10:
     """Returns the quotient of two numbers, rounding toward negative infinity.
     The modulo has the same sign as the divisor and satisfies:
     x1 = floor_divide(x1, x2) * x2 + floor_divide(x1, x2).
@@ -224,7 +225,7 @@ def floor_divide(x1: BigInt10, x2: BigInt10) raises -> BigInt10:
         return BigInt10(magnitude, sign=True)
 
 
-def truncate_divide(x1: BigInt10, x2: BigInt10) raises -> BigInt10:
+def truncate_divide(x1: BigInt10, x2: BigInt10) raises BaseError -> BigInt10:
     """Returns the quotient of two BigInt10 numbers, truncating toward zero.
     The modulo has the same sign as the divisor and satisfies:
     x1 = truncate_divide(x1, x2) * x2 + truncate_modulo(x1, x2).
@@ -244,7 +245,7 @@ def truncate_divide(x1: BigInt10, x2: BigInt10) raises -> BigInt10:
     return BigInt10(magnitude, sign=x1.sign != x2.sign)
 
 
-def floor_modulo(x1: BigInt10, x2: BigInt10) raises -> BigInt10:
+def floor_modulo(x1: BigInt10, x2: BigInt10) raises BaseError -> BigInt10:
     """Returns the remainder of two numbers, truncating toward negative infinity.
     The remainder has the same sign as the divisor and satisfies:
     x1 = floor_divide(x1, x2) * x2 + floor_modulo(x1, x2).
@@ -273,7 +274,7 @@ def floor_modulo(x1: BigInt10, x2: BigInt10) raises -> BigInt10:
         return BigInt10(magnitude, sign=x2.sign)
 
 
-def truncate_modulo(x1: BigInt10, x2: BigInt10) raises -> BigInt10:
+def truncate_modulo(x1: BigInt10, x2: BigInt10) raises BaseError -> BigInt10:
     """Returns the remainder of two numbers, truncating toward zero.
     The remainder has the same sign as the dividend and satisfies:
     x1 = truncate_divide(x1, x2) * x2 + truncate_modulo(x1, x2).

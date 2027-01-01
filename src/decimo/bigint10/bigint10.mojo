@@ -32,7 +32,7 @@ import decimo.bigint10.arithmetics as bigint10_arithmetics
 import decimo.bigint10.comparison as bigint10_comparison
 import decimo.biguint.arithmetics as biguint_arithmetics
 from decimo.biguint.biguint import BigUInt
-from decimo.errors import OverflowError, ValueError
+from decimo.errors import BaseError, OverflowError, ValueError
 import decimo.str as decimo_str
 
 
@@ -95,7 +95,9 @@ struct BigInt10(
         self.magnitude = magnitude.copy()
         self.sign = sign
 
-    def __init__(out self, var words: List[BigUInt.Word], sign: Bool) raises:
+    def __init__(
+        out self, var words: List[BigUInt.Word], sign: Bool
+    ) raises BaseError:
         """Initializes a BigInt10 from a list of words and a sign.
         The BigInt10 constructed in this way is guaranteed to be valid.
         If the list is empty, the BigInt10 is initialized with value 0.
@@ -138,7 +140,7 @@ struct BigInt10(
         self.magnitude = BigUInt(raw_words=raw_words^)
         self.sign = sign
 
-    def __init__(out self, value: String) raises:
+    def __init__(out self, value: String) raises BaseError:
         """Initializes a BigInt10 from a string representation.
         See `from_string()` for more information.
 
@@ -164,7 +166,7 @@ struct BigInt10(
         """
         self = Self.from_integral_scalar(value)
 
-    def __init__(out self, *, py: PythonObject) raises:
+    def __init__(out self, *, py: PythonObject) raises BaseError:
         """Constructs a BigInt10 from a Python int object.
 
         Args:
@@ -184,7 +186,9 @@ struct BigInt10(
     # ===------------------------------------------------------------------=== #
 
     @staticmethod
-    def from_list(var words: List[BigUInt.Word], sign: Bool) raises -> Self:
+    def from_list(
+        var words: List[BigUInt.Word], sign: Bool
+    ) raises BaseError -> Self:
         """Initializes a BigInt10 from a list of words safely.
         If the list is empty, the BigInt10 is initialized with value 0.
         If there are leading zero words, they are removed.
@@ -205,7 +209,7 @@ struct BigInt10(
         return Self(BigUInt.from_list(words^), sign)
 
     @staticmethod
-    def from_words(*words: BigUInt.Word, sign: Bool) raises -> Self:
+    def from_words(*words: BigUInt.Word, sign: Bool) raises BaseError -> Self:
         """Initializes a BigInt10 from raw words.
 
         Args:
@@ -280,7 +284,7 @@ struct BigInt10(
         )
 
     @staticmethod
-    def from_string(value: StringSpan) raises -> Self:
+    def from_string(value: StringSpan) raises BaseError -> Self:
         """Initializes a BigInt10 from a string representation.
         The string is normalized with `decimo_str.parse_numeric_string()`.
 
@@ -307,7 +311,7 @@ struct BigInt10(
         return Self(magnitude=magnitude, sign=sign)
 
     @staticmethod
-    def from_python_int(value: PythonObject) raises -> Self:
+    def from_python_int(value: PythonObject) raises BaseError -> Self:
         """Initializes a BigInt10 from a Python integer object.
 
         Args:
@@ -416,7 +420,7 @@ struct BigInt10(
         """
         return BigInt.from_biguint(self.magnitude, self.sign)
 
-    def to_int(self) raises -> Int:
+    def to_int(self) raises BaseError -> Int:
         """Returns the number as Int.
 
         Returns:
@@ -580,7 +584,7 @@ struct BigInt10(
         return bigint10_arithmetics.multiply(self, other)
 
     @always_inline
-    def __floordiv__(self, other: Self) raises -> Self:
+    def __floordiv__(self, other: Self) raises BaseError -> Self:
         """Divides two values using floor division.
 
         Args:
@@ -595,7 +599,7 @@ struct BigInt10(
         return bigint10_arithmetics.floor_divide(self, other)
 
     @always_inline
-    def __mod__(self, other: Self) raises -> Self:
+    def __mod__(self, other: Self) raises BaseError -> Self:
         """Returns the remainder of division.
 
         Args:
@@ -610,7 +614,7 @@ struct BigInt10(
         return bigint10_arithmetics.floor_modulo(self, other)
 
     @always_inline
-    def __pow__(self, exponent: Self) raises -> Self:
+    def __pow__(self, exponent: Self) raises BaseError -> Self:
         """Raises to a power.
 
         Args:
@@ -667,7 +671,7 @@ struct BigInt10(
         return bigint10_arithmetics.multiply(self, other)
 
     @always_inline
-    def __rfloordiv__(self, other: Self) raises -> Self:
+    def __rfloordiv__(self, other: Self) raises BaseError -> Self:
         """Divides two values using floor division (reflected).
 
         Args:
@@ -682,7 +686,7 @@ struct BigInt10(
         return bigint10_arithmetics.floor_divide(other, self)
 
     @always_inline
-    def __rmod__(self, other: Self) raises -> Self:
+    def __rmod__(self, other: Self) raises BaseError -> Self:
         """Returns the remainder of division (reflected).
 
         Args:
@@ -697,7 +701,7 @@ struct BigInt10(
         return bigint10_arithmetics.floor_modulo(other, self)
 
     @always_inline
-    def __rpow__(self, base: Self) raises -> Self:
+    def __rpow__(self, base: Self) raises BaseError -> Self:
         """Raises to a power (reflected).
 
         Args:
@@ -762,7 +766,7 @@ struct BigInt10(
         self = bigint10_arithmetics.multiply(self, other)
 
     @always_inline
-    def __ifloordiv__(mut self, other: Self) raises:
+    def __ifloordiv__(mut self, other: Self) raises BaseError:
         """Divides in place using floor division.
 
         Args:
@@ -774,7 +778,7 @@ struct BigInt10(
         self = bigint10_arithmetics.floor_divide(self, other)
 
     @always_inline
-    def __imod__(mut self, other: Self) raises:
+    def __imod__(mut self, other: Self) raises BaseError:
         """Computes the remainder in place.
 
         Args:
@@ -964,7 +968,7 @@ struct BigInt10(
     # ===------------------------------------------------------------------=== #
 
     @always_inline
-    def floor_divide(self, other: Self) raises -> Self:
+    def floor_divide(self, other: Self) raises BaseError -> Self:
         """Performs a floor division of two BigInts.
         See `floor_divide()` for more information.
 
@@ -980,7 +984,7 @@ struct BigInt10(
         return bigint10_arithmetics.floor_divide(self, other)
 
     @always_inline
-    def truncate_divide(self, other: Self) raises -> Self:
+    def truncate_divide(self, other: Self) raises BaseError -> Self:
         """Performs a truncated division of two BigInts.
         See `truncate_divide()` for more information.
 
@@ -996,7 +1000,7 @@ struct BigInt10(
         return bigint10_arithmetics.truncate_divide(self, other)
 
     @always_inline
-    def floor_modulo(self, other: Self) raises -> Self:
+    def floor_modulo(self, other: Self) raises BaseError -> Self:
         """Performs a floor modulo of two BigInts.
         See `floor_modulo()` for more information.
 
@@ -1012,7 +1016,7 @@ struct BigInt10(
         return bigint10_arithmetics.floor_modulo(self, other)
 
     @always_inline
-    def truncate_modulo(self, other: Self) raises -> Self:
+    def truncate_modulo(self, other: Self) raises BaseError -> Self:
         """Performs a truncated modulo of two BigInts.
         See `truncate_modulo()` for more information.
 
@@ -1027,7 +1031,7 @@ struct BigInt10(
         """
         return bigint10_arithmetics.truncate_modulo(self, other)
 
-    def power(self, exponent: Int) raises -> Self:
+    def power(self, exponent: Int) raises BaseError -> Self:
         """Raises the BigInt10 to the power of an integer exponent.
         See `power()` for more information.
 
@@ -1047,7 +1051,7 @@ struct BigInt10(
             sign = exponent % 2 == 1
         return Self(magnitude, sign)
 
-    def power(self, exponent: Self) raises -> Self:
+    def power(self, exponent: Self) raises BaseError -> Self:
         """Raises the BigInt10 to the power of another BigInt10.
         See `power()` for more information.
 
@@ -1139,14 +1143,14 @@ struct BigInt10(
     # Internal methods
     # ===------------------------------------------------------------------=== #
 
-    def internal_representation(self) raises -> String:
+    def internal_representation(self) raises BaseError -> String:
         """Returns the internal representation details as a String.
 
         Returns:
             A formatted string showing the internal representation.
 
         Raises:
-            Error: Propagated from string formatting / write operations.
+            BaseError: Propagated from string formatting / write operations.
         """
         # Collect all labels to find max width
         var max_label_len = "number:".byte_length()
@@ -1188,10 +1192,10 @@ struct BigInt10(
         result += sep_line
         return result^
 
-    def print_internal_representation(self) raises:
+    def print_internal_representation(self) raises BaseError:
         """Prints the internal representation details of a BigInt10.
 
         Raises:
-            Error: Propagated from string formatting / write operations.
+            BaseError: Propagated from string formatting / write operations.
         """
         print(self.internal_representation())

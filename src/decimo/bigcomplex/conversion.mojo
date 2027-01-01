@@ -26,7 +26,7 @@ parts. Infinity and NaN are refused, since `BigDecimal` has neither.
 
 from decimo.bigcomplex.bigcomplex import BigComplex
 from decimo.bigdecimal.bigdecimal import BigDecimal
-from decimo.errors import ValueError
+from decimo.errors import BaseError, ValueError
 from decimo.str import shortened
 
 
@@ -141,7 +141,7 @@ def _real_number(bytes: Span[UInt8, _], start: Int, end: Int) -> String:
     return String(unsafe_from_utf8=out)
 
 
-def parse(text: StringSpan) raises -> BigComplex:
+def parse(text: StringSpan) raises BaseError -> BigComplex:
     """Reads a complex number with the syntax of Python's `complex()`.
 
     The text is split at the sign that starts the imaginary part: the last

@@ -32,7 +32,7 @@ from std import testing
 
 from decimo.decimal128.decimal128 import Decimal128
 import decimo.decimal128.utility as decimal128_utility
-from decimo.errors import OverflowError
+from decimo.errors import BaseError, OverflowError
 from decimo.rounding_mode import RoundingMode
 
 # ===------------------------------------------------------------------------===#
@@ -44,7 +44,7 @@ def round(
     number: Decimal128,
     ndigits: Int = 0,
     rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
-) raises -> Decimal128:
+) raises BaseError -> Decimal128:
     """
     Rounds the Decimal128 to the specified number of decimal places.
 
@@ -193,7 +193,7 @@ def quantize(
     value: Decimal128,
     exp: Decimal128,
     rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
-) raises -> Decimal128:
+) raises BaseError -> Decimal128:
     """Rounds the value according to the exponent of the second operand.
     Unlike `round()`, the scale is determined by the scale of the second
     operand, not a number of digits. `quantize()` returns the same value as
@@ -217,7 +217,7 @@ def quantize(
         rounding) and the same scale (exponent) as the second operand.
 
     Raises:
-        Error: If the resulting number doesn't fit within the valid range.
+        BaseError: If the resulting number doesn't fit within the valid range.
 
     Examples:
 

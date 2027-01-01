@@ -36,7 +36,7 @@ wants `decimal`'s `Etiny` answer supplies it from its own context.
 from decimo.bigdecimal.bigdecimal import BigDecimal
 import decimo.bigdecimal.comparison as bigdecimal_comparison
 from decimo.biguint.biguint import BigUInt
-from decimo.errors import ValueError, ZeroDivisionError
+from decimo.errors import BaseError, ValueError, ZeroDivisionError
 from decimo.rounding_mode import RoundingMode
 
 
@@ -67,7 +67,7 @@ def _digits_in_precision(x: BigDecimal, precision: Int) -> String:
     return String("0") * (precision - length) + text
 
 
-def _logical_digits(x: BigDecimal, precision: Int) raises -> String:
+def _logical_digits(x: BigDecimal, precision: Int) raises BaseError -> String:
     """Returns the digits of a logical operand, or raises if it is not one.
 
     Args:
@@ -118,7 +118,7 @@ def _is_power_of_ten(value: BigUInt) -> Bool:
     return True
 
 
-def _from_digits(digits: String) raises -> BigDecimal:
+def _from_digits(digits: String) raises BaseError -> BigDecimal:
     """Returns the non-negative integer a digit string spells.
 
     Args:
@@ -128,7 +128,7 @@ def _from_digits(digits: String) raises -> BigDecimal:
         A `BigDecimal` with exponent zero and no sign.
 
     Raises:
-        Error: If the digits cannot be parsed.
+        BaseError: If the digits cannot be parsed.
     """
     return BigDecimal(BigUInt.from_string(digits), 0, False)
 
@@ -140,7 +140,7 @@ def _from_digits(digits: String) raises -> BigDecimal:
 
 def logical_and(
     x: BigDecimal, y: BigDecimal, precision: Int
-) raises -> BigDecimal:
+) raises BaseError -> BigDecimal:
     """Returns the digit-wise `and` of two logical operands.
 
     Args:
@@ -167,7 +167,7 @@ def logical_and(
 
 def logical_or(
     x: BigDecimal, y: BigDecimal, precision: Int
-) raises -> BigDecimal:
+) raises BaseError -> BigDecimal:
     """Returns the digit-wise `or` of two logical operands.
 
     Args:
@@ -194,7 +194,7 @@ def logical_or(
 
 def logical_xor(
     x: BigDecimal, y: BigDecimal, precision: Int
-) raises -> BigDecimal:
+) raises BaseError -> BigDecimal:
     """Returns the digit-wise `xor` of two logical operands.
 
     Args:
@@ -219,7 +219,9 @@ def logical_xor(
     return _from_digits(out)
 
 
-def logical_invert(x: BigDecimal, precision: Int) raises -> BigDecimal:
+def logical_invert(
+    x: BigDecimal, precision: Int
+) raises BaseError -> BigDecimal:
     """Returns the digit-wise inverse of a logical operand.
 
     Args:
@@ -248,7 +250,9 @@ def logical_invert(x: BigDecimal, precision: Int) raises -> BigDecimal:
 # ===----------------------------------------------------------------------=== #
 
 
-def shift(x: BigDecimal, amount: Int, precision: Int) raises -> BigDecimal:
+def shift(
+    x: BigDecimal, amount: Int, precision: Int
+) raises BaseError -> BigDecimal:
     """Returns `x` with its coefficient shifted, zeros filling in.
 
     Args:
@@ -283,7 +287,9 @@ def shift(x: BigDecimal, amount: Int, precision: Int) raises -> BigDecimal:
     return result^
 
 
-def rotate(x: BigDecimal, amount: Int, precision: Int) raises -> BigDecimal:
+def rotate(
+    x: BigDecimal, amount: Int, precision: Int
+) raises BaseError -> BigDecimal:
     """Returns `x` with its coefficient rotated.
 
     Args:
@@ -325,7 +331,7 @@ def rotate(x: BigDecimal, amount: Int, precision: Int) raises -> BigDecimal:
 
 def _neighbour(
     x: BigDecimal, precision: Int, upwards: Bool
-) raises -> BigDecimal:
+) raises BaseError -> BigDecimal:
     """Returns the representable value next to `x`.
 
     Args:
@@ -390,7 +396,7 @@ def _neighbour(
     return result^
 
 
-def next_plus(x: BigDecimal, precision: Int) raises -> BigDecimal:
+def next_plus(x: BigDecimal, precision: Int) raises BaseError -> BigDecimal:
     """Returns the smallest representable value larger than `x`.
 
     Args:
@@ -406,7 +412,7 @@ def next_plus(x: BigDecimal, precision: Int) raises -> BigDecimal:
     return _neighbour(x, precision, upwards=True)
 
 
-def next_minus(x: BigDecimal, precision: Int) raises -> BigDecimal:
+def next_minus(x: BigDecimal, precision: Int) raises BaseError -> BigDecimal:
     """Returns the largest representable value smaller than `x`.
 
     Args:
@@ -424,7 +430,7 @@ def next_minus(x: BigDecimal, precision: Int) raises -> BigDecimal:
 
 def next_toward(
     x: BigDecimal, y: BigDecimal, precision: Int
-) raises -> BigDecimal:
+) raises BaseError -> BigDecimal:
     """Returns the value next to `x` in the direction of `y`.
 
     Args:
@@ -452,7 +458,7 @@ def next_toward(
 # ===----------------------------------------------------------------------=== #
 
 
-def remainder_near(x: BigDecimal, y: BigDecimal) raises -> BigDecimal:
+def remainder_near(x: BigDecimal, y: BigDecimal) raises BaseError -> BigDecimal:
     """Returns `x - y * n`, where `n` is the integer nearest `x / y`.
 
     Args:
@@ -465,7 +471,7 @@ def remainder_near(x: BigDecimal, y: BigDecimal) raises -> BigDecimal:
 
     Raises:
         ZeroDivisionError: If `y` is zero.
-        Error: If the underlying division fails.
+        BaseError: If the underlying division fails.
     """
     if y.coefficient.is_zero():
         raise ZeroDivisionError(
@@ -503,7 +509,7 @@ def remainder_near(x: BigDecimal, y: BigDecimal) raises -> BigDecimal:
     return remainder.add(y, precision=0)
 
 
-def max_absolute(x: BigDecimal, y: BigDecimal) raises -> BigDecimal:
+def max_absolute(x: BigDecimal, y: BigDecimal) raises BaseError -> BigDecimal:
     """Returns the operand with the larger magnitude.
 
     Args:
@@ -515,7 +521,7 @@ def max_absolute(x: BigDecimal, y: BigDecimal) raises -> BigDecimal:
         when the magnitudes are equal.
 
     Raises:
-        Error: If the underlying comparison fails.
+        BaseError: If the underlying comparison fails.
     """
     var order = bigdecimal_comparison.compare_absolute(x, y)
     if order > 0:
@@ -525,7 +531,7 @@ def max_absolute(x: BigDecimal, y: BigDecimal) raises -> BigDecimal:
     return bigdecimal_comparison.max(x, y)
 
 
-def min_absolute(x: BigDecimal, y: BigDecimal) raises -> BigDecimal:
+def min_absolute(x: BigDecimal, y: BigDecimal) raises BaseError -> BigDecimal:
     """Returns the operand with the smaller magnitude.
 
     Args:
@@ -537,7 +543,7 @@ def min_absolute(x: BigDecimal, y: BigDecimal) raises -> BigDecimal:
         two when the magnitudes are equal.
 
     Raises:
-        Error: If the underlying comparison fails.
+        BaseError: If the underlying comparison fails.
     """
     var order = bigdecimal_comparison.compare_absolute(x, y)
     if order < 0:
@@ -547,7 +553,7 @@ def min_absolute(x: BigDecimal, y: BigDecimal) raises -> BigDecimal:
     return bigdecimal_comparison.min(x, y)
 
 
-def logb(x: BigDecimal) raises -> BigDecimal:
+def logb(x: BigDecimal) raises BaseError -> BigDecimal:
     """Returns the exponent of the leading digit of `x`, as an integer.
 
     Args:

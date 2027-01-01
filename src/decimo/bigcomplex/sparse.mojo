@@ -31,6 +31,7 @@ from decimo.bigcomplex.gamma import (
 from decimo.bigdecimal.arithmetics import checked_scale, true_divide_general
 from decimo.bigdecimal.bigdecimal import BigDecimal
 from decimo.bigdecimal.special import _tightened
+from decimo.errors import BaseError
 from decimo.rounding_mode import RoundingMode
 
 
@@ -60,27 +61,27 @@ struct _Sparse(Copyable, Movable):
         self.terms = List[BigDecimal]()
         self.missing = _COMPLETE
 
-    def __init__(out self, term: BigDecimal) raises:
+    def __init__(out self, term: BigDecimal) raises BaseError:
         """Creates a sum of one term.
 
         Args:
             term: The term.
 
         Raises:
-            Error: Propagated from the arithmetic.
+            BaseError: Propagated from the arithmetic.
         """
         self.terms = List[BigDecimal]()
         self.missing = _COMPLETE
         self.put(term)
 
-    def put(mut self, term: BigDecimal) raises:
+    def put(mut self, term: BigDecimal) raises BaseError:
         """Adds a term.
 
         Args:
             term: The term.
 
         Raises:
-            Error: Propagated from the arithmetic.
+            BaseError: Propagated from the arithmetic.
         """
         var more = term.copy()
         while not more.is_zero():
@@ -103,7 +104,7 @@ struct _Sparse(Copyable, Movable):
 
     def put_times(
         mut self, x: BigDecimal, y: BigDecimal, places: Int = 0
-    ) raises:
+    ) raises BaseError:
         """Adds `x * y * 10^places`, or leaves it out if it is below
         `10^_FLOOR`.
 
@@ -113,7 +114,7 @@ struct _Sparse(Copyable, Movable):
             places: A power of ten.
 
         Raises:
-            Error: Propagated from the arithmetic.
+            BaseError: Propagated from the arithmetic.
         """
         if x.is_zero() or y.is_zero():
             return
@@ -154,7 +155,9 @@ struct _Sparse(Copyable, Movable):
         var product = max(Int128(missing) + Int128(size), Int128(_FLOOR))
         self.missing = max(self.missing, Int(product) + 2)
 
-    def put_product(mut self, x: Self, y: Self, negate: Bool = False) raises:
+    def put_product(
+        mut self, x: Self, y: Self, negate: Bool = False
+    ) raises BaseError:
         """Adds a product of two sums.
 
         Args:
@@ -163,7 +166,7 @@ struct _Sparse(Copyable, Movable):
             negate: Whether to subtract it instead.
 
         Raises:
-            Error: Propagated from the arithmetic.
+            BaseError: Propagated from the arithmetic.
         """
         for term in x.terms:
             var first = term.copy_negate() if negate else term.copy()
@@ -174,14 +177,14 @@ struct _Sparse(Copyable, Movable):
         if x.missing != _COMPLETE:
             self.miss(x.missing, y.missing)
 
-    def put_all(mut self, other: Self) raises:
+    def put_all(mut self, other: Self) raises BaseError:
         """Adds another sum.
 
         Args:
             other: The sum.
 
         Raises:
-            Error: Propagated from the arithmetic.
+            BaseError: Propagated from the arithmetic.
         """
         for term in other.terms:
             self.put(term)
@@ -189,14 +192,14 @@ struct _Sparse(Copyable, Movable):
         if self.missing != _COMPLETE:
             self.missing += 1
 
-    def negated(self) raises -> Self:
+    def negated(self) raises BaseError -> Self:
         """Returns the sum with the other sign.
 
         Returns:
             The sum.
 
         Raises:
-            Error: Propagated from the arithmetic.
+            BaseError: Propagated from the arithmetic.
         """
         var out = self.copy()
         for i in range(len(out.terms)):
@@ -227,7 +230,7 @@ struct _Sparse(Copyable, Movable):
         """
         return max(self.size(), self.missing)
 
-    def shifted(self, places: Int) raises -> Self:
+    def shifted(self, places: Int) raises BaseError -> Self:
         """Returns the sum times a power of ten.
 
         Args:
@@ -237,7 +240,7 @@ struct _Sparse(Copyable, Movable):
             The product, without the terms that would be below `10^_FLOOR`.
 
         Raises:
-            Error: Propagated from the arithmetic.
+            BaseError: Propagated from the arithmetic.
         """
         var out = Self()
         for term in self.terms:
@@ -247,7 +250,7 @@ struct _Sparse(Copyable, Movable):
             out.missing = max(out.missing, Int(max(missing, Int128(_FLOOR))))
         return out^
 
-    def trimmed(self, width: Int) raises -> Self:
+    def trimmed(self, width: Int) raises BaseError -> Self:
         """Returns the sum without the digits that are not worth keeping.
 
         A term of up to `width` digits stays as it is, however far it is from
@@ -260,7 +263,7 @@ struct _Sparse(Copyable, Movable):
             The sum, which says what it lacks.
 
         Raises:
-            Error: Propagated from the arithmetic.
+            BaseError: Propagated from the arithmetic.
         """
         var out = Self()
         out.missing = self.missing
@@ -307,7 +310,7 @@ def _quotient(
     places: Int128,
     precision: Int,
     rounding_mode: RoundingMode,
-) raises -> Optional[BigDecimal]:
+) raises BaseError -> Optional[BigDecimal]:
     """Returns `above / under * 10^places`, correctly rounded.
 
     As in `_decided_sum()` of `gamma`, the side of a rounding boundary `B` that
@@ -325,7 +328,7 @@ def _quotient(
 
     Raises:
         OverflowError: If the quotient is too large or too small to hold.
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
     """
     if len(above.terms) == 0 and above.missing == _COMPLETE:
         return BigDecimal()
@@ -378,7 +381,7 @@ def _quotient(
 
 def _difference(
     above: _Sparse, under: _Sparse, value: BigDecimal, power: Int
-) raises -> _Sparse:
+) raises BaseError -> _Sparse:
     """Returns `above / 10^power - value * under`.
 
     Args:
@@ -391,7 +394,7 @@ def _difference(
         The difference.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
     """
     var rest = _Sparse()
     for term in above.terms:

@@ -80,7 +80,9 @@ struct _Value(Copyable, Movable):
     var places: Int128
     """The power of ten."""
 
-    def __init__(out self, var real: _Sparse, var imag: _Sparse) raises:
+    def __init__(
+        out self, var real: _Sparse, var imag: _Sparse
+    ) raises BaseError:
         """Creates a number whose larger part is just below one.
 
         Args:
@@ -88,7 +90,7 @@ struct _Value(Copyable, Movable):
             imag: The imaginary part.
 
         Raises:
-            Error: Propagated from the arithmetic.
+            BaseError: Propagated from the arithmetic.
         """
         self.places = 0
         var size = max(real.bound(), imag.bound())
@@ -100,29 +102,29 @@ struct _Value(Copyable, Movable):
             self.real = real^
             self.imag = imag^
 
-    def __init__(out self, z: BigComplex) raises:
+    def __init__(out self, z: BigComplex) raises BaseError:
         """Creates an exact number.
 
         Args:
             z: The number.
 
         Raises:
-            Error: Propagated from the arithmetic.
+            BaseError: Propagated from the arithmetic.
         """
         self = Self(_Sparse(z.real), _Sparse(z.imag))
 
-    def __init__(out self, x: BigDecimal) raises:
+    def __init__(out self, x: BigDecimal) raises BaseError:
         """Creates an exact real number.
 
         Args:
             x: The number.
 
         Raises:
-            Error: Propagated from the arithmetic.
+            BaseError: Propagated from the arithmetic.
         """
         self = Self(_Sparse(x), _Sparse())
 
-    def times(self, other: Self, width: Int) raises -> Self:
+    def times(self, other: Self, width: Int) raises BaseError -> Self:
         """Returns a product.
 
         Args:
@@ -133,7 +135,7 @@ struct _Value(Copyable, Movable):
             The product.
 
         Raises:
-            Error: Propagated from the arithmetic.
+            BaseError: Propagated from the arithmetic.
         """
         var real = _Sparse()
         real.put_product(self.real, other.real)
@@ -145,7 +147,7 @@ struct _Value(Copyable, Movable):
         out.places += self.places + other.places
         return out^
 
-    def plus(self, other: Self) raises -> Self:
+    def plus(self, other: Self) raises BaseError -> Self:
         """Returns a sum.
 
         Args:
@@ -155,7 +157,7 @@ struct _Value(Copyable, Movable):
             The sum.
 
         Raises:
-            Error: Propagated from the arithmetic.
+            BaseError: Propagated from the arithmetic.
         """
         var real = self.held(self.real)
         real.put_all(other.held(other.real))
@@ -163,7 +165,7 @@ struct _Value(Copyable, Movable):
         imag.put_all(other.held(other.imag))
         return Self(real^, imag^)
 
-    def held(self, part: _Sparse) raises -> _Sparse:
+    def held(self, part: _Sparse) raises BaseError -> _Sparse:
         """Returns a part with its power of ten.
 
         Args:
@@ -173,7 +175,7 @@ struct _Value(Copyable, Movable):
             The part itself.
 
         Raises:
-            Error: If it is too large.
+            BaseError: If it is too large.
         """
         if self.places > Int128(-_FLOOR):
             raise _undecided("BigComplex.beta()")
@@ -181,25 +183,25 @@ struct _Value(Copyable, Movable):
         # none is held with a wrong power.
         return part.shifted(Int(max(self.places, Int128(3 * (_FLOOR // 2)))))
 
-    def negated(self) raises -> Self:
+    def negated(self) raises BaseError -> Self:
         """Returns the number with the other sign.
 
         Returns:
             The number.
 
         Raises:
-            Error: Propagated from the arithmetic.
+            BaseError: Propagated from the arithmetic.
         """
         return self.times(Self(BigDecimal(-1)), 1 << 40)
 
-    def conjugate(self) raises -> Self:
+    def conjugate(self) raises BaseError -> Self:
         """Returns the complex conjugate.
 
         Returns:
             The conjugate.
 
         Raises:
-            Error: Propagated from the arithmetic.
+            BaseError: Propagated from the arithmetic.
         """
         var out = self.copy()
         for i in range(len(out.imag.terms)):
@@ -225,7 +227,7 @@ struct _Value(Copyable, Movable):
         """
         return self.real.is_zero() and self.imag.is_zero()
 
-    def miss(mut self, size: Int, slant: Int = 0) raises:
+    def miss(mut self, size: Int, slant: Int = 0) raises BaseError:
         """Notes an error of either part.
 
         Args:
@@ -234,7 +236,7 @@ struct _Value(Copyable, Movable):
                 ten that is not positive.
 
         Raises:
-            Error: Propagated from the arithmetic.
+            BaseError: Propagated from the arithmetic.
         """
         var here = Int(max(Int128(size) - self.places, Int128(_FLOOR)))
         self.real.missing = max(self.real.missing, here)
@@ -244,7 +246,7 @@ struct _Value(Copyable, Movable):
         self.imag.missing = max(self.imag.missing, there)
 
 
-def _about(x: BigDecimal, width: Int) raises -> _Sparse:
+def _about(x: BigDecimal, width: Int) raises BaseError -> _Sparse:
     """Returns a number that was rounded to `width` digits.
 
     Args:
@@ -255,7 +257,7 @@ def _about(x: BigDecimal, width: Int) raises -> _Sparse:
         The number and its error.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
     """
     var out = _Sparse(x)
     if not x.is_zero():
@@ -263,7 +265,7 @@ def _about(x: BigDecimal, width: Int) raises -> _Sparse:
     return out^
 
 
-def _about(z: BigComplex, width: Int) raises -> _Value:
+def _about(z: BigComplex, width: Int) raises BaseError -> _Value:
     """Returns a number whose parts were each rounded to `width` digits.
 
     Args:
@@ -274,12 +276,12 @@ def _about(z: BigComplex, width: Int) raises -> _Value:
         The number and its error.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
     """
     return _Value(_about(z.real, width), _about(z.imag, width))
 
 
-def _one_plus(change: _Value, width: Int) raises -> _Value:
+def _one_plus(change: _Value, width: Int) raises BaseError -> _Value:
     """Returns `exp(change)` for a small change.
 
     Args:
@@ -290,7 +292,7 @@ def _one_plus(change: _Value, width: Int) raises -> _Value:
         The value, off by the fourth power.
 
     Raises:
-        Error: If the change is not small.
+        BaseError: If the change is not small.
     """
     var size = change.size()
     if size > -2:
@@ -317,7 +319,9 @@ def _one_plus(change: _Value, width: Int) raises -> _Value:
     return out^
 
 
-def _turn(angle: _Sparse, width: Int) raises -> Tuple[_Sparse, _Sparse]:
+def _turn(
+    angle: _Sparse, width: Int
+) raises BaseError -> Tuple[_Sparse, _Sparse]:
     """Returns the cosine and the sine.
 
     Args:
@@ -328,7 +332,7 @@ def _turn(angle: _Sparse, width: Int) raises -> Tuple[_Sparse, _Sparse]:
         The two values.
 
     Raises:
-        Error: If the angle is too large.
+        BaseError: If the angle is too large.
     """
     var size = angle.bound()
     if size > 2 * _HUGE:
@@ -353,7 +357,7 @@ def _turn(angle: _Sparse, width: Int) raises -> Tuple[_Sparse, _Sparse]:
     return (cosine^, sine^)
 
 
-def _exponential(x: _Sparse, y: _Sparse, width: Int) raises -> _Value:
+def _exponential(x: _Sparse, y: _Sparse, width: Int) raises BaseError -> _Value:
     """Returns `exp(x + yi)`.
 
     Args:
@@ -366,7 +370,7 @@ def _exponential(x: _Sparse, y: _Sparse, width: Int) raises -> _Value:
 
     Raises:
         OverflowError: If it is far out of range.
-        Error: If the imaginary part is too large.
+        BaseError: If the imaginary part is too large.
     """
     var digits = width + 25
     var value = _leading_sum(x.terms, digits)
@@ -394,7 +398,7 @@ def _exponential(x: _Sparse, y: _Sparse, width: Int) raises -> _Value:
     return out^
 
 
-def _log(z: BigComplex, width: Int) raises -> _Value:
+def _log(z: BigComplex, width: Int) raises BaseError -> _Value:
     """Returns `ln(z)`, also if its angle is too small for a `BigDecimal`.
 
     Args:
@@ -405,7 +409,7 @@ def _log(z: BigComplex, width: Int) raises -> _Value:
         The value.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
     """
     if z.imag.is_zero() or _size(z.imag) - _size(z.real) > _FLOOR // 4:
         return _about(z.ln(width), width)
@@ -441,14 +445,14 @@ struct _Near(Copyable, Movable):
     var is_near: Bool
     """Whether that is tiny."""
 
-    def __init__(out self, z: BigComplex) raises:
+    def __init__(out self, z: BigComplex) raises BaseError:
         """Finds the integer next to the real part of `z`.
 
         Args:
             z: The number.
 
         Raises:
-            Error: Propagated from the arithmetic.
+            BaseError: Propagated from the arithmetic.
         """
         if z.real.adjusted() < -1:
             self.whole = BigDecimal()
@@ -490,7 +494,7 @@ struct _Near(Copyable, Movable):
             return 0
         return min(max(_size(self.rest.real), _size(self.rest.imag)) - 1, 0)
 
-    def steps(self) raises -> Int:
+    def steps(self) raises BaseError -> Int:
         """Returns the integer if it is close enough to zero to count to it.
 
         Returns:
@@ -498,7 +502,7 @@ struct _Near(Copyable, Movable):
             is not next to it.
 
         Raises:
-            Error: Propagated from the arithmetic.
+            BaseError: Propagated from the arithmetic.
         """
         if (
             not self.is_near
@@ -508,7 +512,9 @@ struct _Near(Copyable, Movable):
         return Int(self.whole)
 
 
-def _without_tiny_parts(z: BigComplex) raises -> Tuple[BigComplex, BigComplex]:
+def _without_tiny_parts(
+    z: BigComplex,
+) raises BaseError -> Tuple[BigComplex, BigComplex]:
     """Splits a number into its parts of ordinary size and its tiny ones.
 
     Args:
@@ -518,7 +524,7 @@ def _without_tiny_parts(z: BigComplex) raises -> Tuple[BigComplex, BigComplex]:
         The two numbers.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
     """
     var base = z.copy()
     var rest = BigComplex()
@@ -531,7 +537,9 @@ def _without_tiny_parts(z: BigComplex) raises -> Tuple[BigComplex, BigComplex]:
     return (base^, rest^)
 
 
-def _without_tiny_terms(x: _Sparse) raises -> Tuple[BigDecimal, _Sparse]:
+def _without_tiny_terms(
+    x: _Sparse,
+) raises BaseError -> Tuple[BigDecimal, _Sparse]:
     """Splits a sum into its part of ordinary size and its tiny terms.
 
     Args:
@@ -541,7 +549,7 @@ def _without_tiny_terms(x: _Sparse) raises -> Tuple[BigDecimal, _Sparse]:
         The two.
 
     Raises:
-        Error: If the first has too many digits.
+        BaseError: If the first has too many digits.
     """
     var base = BigDecimal()
     var rest = _Sparse()
@@ -583,7 +591,9 @@ def _slant(z: BigComplex, size: Int) -> Int:
     return min(max(_size(z.imag), _FLOOR // 2) - max(size, _FLOOR // 2) + 1, 0)
 
 
-def _sum(z: BigComplex, w: BigComplex, width: Int) raises -> BigComplex:
+def _sum(
+    z: BigComplex, w: BigComplex, width: Int
+) raises BaseError -> BigComplex:
     """Returns `z + w` without writing out the digits in between.
 
     Args:
@@ -595,7 +605,7 @@ def _sum(z: BigComplex, w: BigComplex, width: Int) raises -> BigComplex:
         The sum, still a whole number apart from an integer if it was one.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
     """
     var digits = width + 2 * abs(_TINY)
     if z.real.scale > 0 or w.real.scale > 0:
@@ -616,7 +626,7 @@ def _sum(z: BigComplex, w: BigComplex, width: Int) raises -> BigComplex:
 # ===----------------------------------------------------------------------=== #
 
 
-def _psi(z: BigComplex, width: Int) raises -> _Value:
+def _psi(z: BigComplex, width: Int) raises BaseError -> _Value:
     """Returns `psi(z)`.
 
     Args:
@@ -627,12 +637,12 @@ def _psi(z: BigComplex, width: Int) raises -> _Value:
         The value.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
     """
     return _about(z.digamma(width), width)
 
 
-def _psi(z: BigDecimal, width: Int) raises -> _Value:
+def _psi(z: BigDecimal, width: Int) raises BaseError -> _Value:
     """Returns `psi(z)` for a real number.
 
     Args:
@@ -643,12 +653,12 @@ def _psi(z: BigDecimal, width: Int) raises -> _Value:
         The value.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
     """
     return _Value(_about(z.digamma(width), width), _Sparse())
 
 
-def _decay(z: BigComplex) raises -> Int:
+def _decay(z: BigComplex) raises BaseError -> Int:
     """Returns how small `psi'(z)` is for a large `z`.
 
     It is about `1 / z`, but to the left of zero there is also a term of
@@ -662,7 +672,7 @@ def _decay(z: BigComplex) raises -> Int:
         A positive power of ten that it is below one by, or zero.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
     """
     var far = max(_extent(z) - 2, 0)
     if not _Near(z).is_a_pole():
@@ -674,7 +684,7 @@ def _decay(z: BigComplex) raises -> Int:
     return far if height > 18 else min(far, 10**height)
 
 
-def _slope(z: BigComplex, width: Int) raises -> _Value:
+def _slope(z: BigComplex, width: Int) raises BaseError -> _Value:
     """Returns `psi'(z)` if `z` is close to the real axis, and only its size if
     not.
 
@@ -686,7 +696,7 @@ def _slope(z: BigComplex, width: Int) raises -> _Value:
         The value.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
     """
     var room = _Near(z).room()
     var off = _size(z.imag) - room
@@ -721,7 +731,7 @@ struct _Series(Movable):
     var third: _Value
     """The third."""
 
-    def __init__(out self, whole: BigDecimal, width: Int) raises:
+    def __init__(out self, whole: BigDecimal, width: Int) raises BaseError:
         """Finds the derivatives.
 
         Args:
@@ -729,7 +739,7 @@ struct _Series(Movable):
             width: The digits wanted.
 
         Raises:
-            Error: Propagated from the arithmetic.
+            BaseError: Propagated from the arithmetic.
         """
         var is_a_pole = whole.is_zero() or whole.sign
         # By reflection, a pole at `-k` has them from `psi(k + 1)`.
@@ -777,45 +787,45 @@ struct _Fraction(Movable):
     var width: Int
     """The digits to keep of each piece."""
 
-    def __init__(out self, width: Int) raises:
+    def __init__(out self, width: Int) raises BaseError:
         """Creates the number one.
 
         Args:
             width: The digits to keep.
 
         Raises:
-            Error: Propagated from the arithmetic.
+            BaseError: Propagated from the arithmetic.
         """
         self.above = _Value(BigDecimal.one())
         self.under = _Value(BigDecimal.one())
         self.width = width
 
-    def multiply(mut self, factor: _Value) raises:
+    def multiply(mut self, factor: _Value) raises BaseError:
         """Multiplies by a factor.
 
         Args:
             factor: The factor.
 
         Raises:
-            Error: Propagated from the arithmetic.
+            BaseError: Propagated from the arithmetic.
         """
         self.above = self.above.times(factor, self.width)
 
-    def divide(mut self, factor: _Value) raises:
+    def divide(mut self, factor: _Value) raises BaseError:
         """Divides by a factor.
 
         Args:
             factor: The factor, not zero.
 
         Raises:
-            Error: Propagated from the arithmetic.
+            BaseError: Propagated from the arithmetic.
         """
         self.under = self.under.times(factor, self.width)
 
 
 def _product(
     w: BigComplex, first: Int, count: Int, width: Int
-) raises -> _Value:
+) raises BaseError -> _Value:
     """Returns `(w + first) (w + first + 1) ...`.
 
     Halves are multiplied, so that few factors go through each product and the
@@ -831,7 +841,7 @@ def _product(
         The product.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
     """
     if count == 0:
         return _Value(BigDecimal.one())
@@ -847,7 +857,7 @@ def _product(
 
 def _next_to_an_integer(
     steps: Int, change: BigComplex, w: BigComplex, width: Int
-) raises -> _Fraction:
+) raises BaseError -> _Fraction:
     """Returns `beta(steps + change, w)`.
 
     With `t = w + steps`, `gamma(w) / gamma(t)` is a product, and
@@ -864,7 +874,7 @@ def _next_to_an_integer(
         The value.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
     """
     var out = _Fraction(width)
     var d = _Value(change)
@@ -962,7 +972,7 @@ def _next_to_an_integer(
 
 def _sine(
     whole: _Sparse, height: _Sparse, width: Int
-) raises -> Tuple[_Value, _Sparse]:
+) raises BaseError -> Tuple[_Value, _Sparse]:
     """Returns `sin(pi (f + hi))`, for an `f` between about -1/2 and 1/2.
 
     Args:
@@ -974,7 +984,7 @@ def _sine(
         The value over `e^(pi |h|)`, and `|h|`.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
     """
     var turn = _about(decimal_pi(width + 2), width)
     var is_left = not whole.is_zero() and whole.leads_negative()
@@ -1031,7 +1041,7 @@ def _sine(
 
 def _log_gamma(
     z: BigComplex, width: Int
-) raises -> Tuple[_Sparse, _Sparse, Bool]:
+) raises BaseError -> Tuple[_Sparse, _Sparse, Bool]:
     """Returns `ln gamma(z)`.
 
     Args:
@@ -1043,7 +1053,7 @@ def _log_gamma(
         they say. For a real argument the imaginary part is zero.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
     """
     if z.imag.is_zero():
         var real = _about(z.real.lgamma(width), width)
@@ -1058,7 +1068,7 @@ def _log_gamma(
 
 def _with_a_huge_one(
     z: BigComplex, w: BigComplex, width: Int
-) raises -> _Fraction:
+) raises BaseError -> _Fraction:
     """Returns `beta(z, w)` for a huge `w` and a `z` that is not huge.
 
     With `u` the one of `w` and `-w` that is to the right, it is
@@ -1074,7 +1084,7 @@ def _with_a_huge_one(
         The value.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
     """
     var out = _Fraction(width)
     var split = _without_tiny_parts(z)
@@ -1152,7 +1162,7 @@ def _with_a_huge_one(
 
 def _miss_the_rest(
     mut change: _Value, base: BigComplex, room: Int, d: _Value, w: BigComplex
-) raises:
+) raises BaseError:
     """Notes what the expansion in `d` and `1 / w` leaves out.
 
     Args:
@@ -1163,7 +1173,7 @@ def _miss_the_rest(
         w: The huge argument.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
     """
     var size = max(_extent(base), 0)
     var far = min(_extent(w), -_FLOOR // 4)
@@ -1179,7 +1189,7 @@ def _miss_the_rest(
     change.miss(small + 2 * size + 4 - far, slant)
 
 
-def _with_one(z: BigComplex) raises -> _Sparse:
+def _with_one(z: BigComplex) raises BaseError -> _Sparse:
     """Returns the real part of `1 - z`.
 
     Args:
@@ -1189,14 +1199,14 @@ def _with_one(z: BigComplex) raises -> _Sparse:
         The part.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
     """
     var out = _Sparse(BigDecimal.one())
     out.put(-z.real)
     return out^
 
 
-def _over(w: BigComplex, width: Int) raises -> _Value:
+def _over(w: BigComplex, width: Int) raises BaseError -> _Value:
     """Returns `1 / w`.
 
     Args:
@@ -1207,7 +1217,7 @@ def _over(w: BigComplex, width: Int) raises -> _Value:
         The reciprocal, whose parts are good to `width` digits of the larger.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
     """
     var value = _Value(w)
     var norm = _Sparse()
@@ -1225,7 +1235,7 @@ def _over(w: BigComplex, width: Int) raises -> _Value:
 
 def _with_a_moderate_sum(
     z: BigComplex, w: BigComplex, real: _Sparse, imag: _Sparse, width: Int
-) raises -> _Fraction:
+) raises BaseError -> _Fraction:
     """Returns `beta(z, w)` for two huge arguments whose sum is not huge.
 
     It is `pi gamma(z) / (gamma(z + 1 - s) gamma(s) sin(pi w))`, where `s` is
@@ -1243,7 +1253,7 @@ def _with_a_moderate_sum(
         The value.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
     """
     var out = _Fraction(width)
     var first = _without_tiny_terms(real)
@@ -1307,7 +1317,7 @@ def _with_a_moderate_sum(
 
 def _with_tiny_parts(
     z: BigComplex, w: BigComplex, width: Int
-) raises -> _Fraction:
+) raises BaseError -> _Fraction:
     """Returns `beta(z, w)` for arguments that are not huge and not next to
     small integers.
 
@@ -1320,7 +1330,7 @@ def _with_tiny_parts(
         The value.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
     """
     var out = _Fraction(width)
     var first = _without_tiny_parts(z)
@@ -1403,7 +1413,9 @@ def _unsupported() -> BaseError:
     )
 
 
-def _with_a_huge_sum(z: BigComplex, w: BigComplex) raises -> BaseError:
+def _with_a_huge_sum(
+    z: BigComplex, w: BigComplex
+) raises BaseError -> BaseError:
     """Returns the error for two huge arguments with a huge sum `s`.
 
     The logarithm of the size of the value is about the real part of
@@ -1417,7 +1429,7 @@ def _with_a_huge_sum(z: BigComplex, w: BigComplex) raises -> BaseError:
         The error.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
     """
     var apart = _extent(w) - _extent(z)
     if apart < 0:
@@ -1464,7 +1476,7 @@ def _far_beta(
     zeros: Tuple[Bool, Bool],
     precision: Int,
     rounding_mode: RoundingMode,
-) raises -> BigComplex:
+) raises BaseError -> BigComplex:
     """Returns `beta(z, w)` for arguments with extremely large or small parts.
 
     Args:
@@ -1479,7 +1491,7 @@ def _far_beta(
 
     Raises:
         OverflowError: If a part is too large or too small to hold.
-        Error: If the value, or the rounding of a part, could not be decided.
+        BaseError: If the value, or the rounding of a part, could not be decided.
     """
     var digits = z.real.number_of_digits() + z.imag.number_of_digits()
     digits += w.real.number_of_digits() + w.imag.number_of_digits()
@@ -1524,7 +1536,9 @@ def _far_beta(
         width = min(2 * width, widest)
 
 
-def _fraction(z: BigComplex, w: BigComplex, width: Int) raises -> _Fraction:
+def _fraction(
+    z: BigComplex, w: BigComplex, width: Int
+) raises BaseError -> _Fraction:
     """Returns `beta(z, w)` by the case that fits.
 
     Args:
@@ -1537,7 +1551,7 @@ def _fraction(z: BigComplex, w: BigComplex, width: Int) raises -> _Fraction:
 
     Raises:
         OverflowError: If a part is too large or too small to hold.
-        Error: If no case fits.
+        BaseError: If no case fits.
     """
     var first = _Near(z)
     var second = _Near(w)

@@ -102,7 +102,7 @@ def _widest(z: BigComplex, precision: Int) -> Int:
     return 4 * (precision + digits) + 4096
 
 
-def _check_precision(precision: Int, function: String) raises:
+def _check_precision(precision: Int, function: String) raises BaseError:
     """Raises unless the precision is positive.
 
     Args:
@@ -141,7 +141,7 @@ def _undecided(function: String) -> BaseError:
 
 def sqrt(
     z: BigComplex, precision: Int, rounding_mode: RoundingMode
-) raises -> BigComplex:
+) raises BaseError -> BigComplex:
     """Returns the principal square root, each part correctly rounded.
 
     The real part is never negative, and the imaginary part has the sign of
@@ -157,7 +157,7 @@ def sqrt(
 
     Raises:
         ValueError: If the precision is not positive.
-        Error: Propagated from the `BigDecimal` arithmetic.
+        BaseError: Propagated from the `BigDecimal` arithmetic.
     """
     _check_precision(precision, "BigComplex.sqrt()")
     if z.imag.is_zero():
@@ -210,7 +210,7 @@ def _mirrored(mode: RoundingMode) -> RoundingMode:
 
 def _root_part(
     a: BigDecimal, b: BigDecimal, precision: Int, rounding_mode: RoundingMode
-) raises -> BigDecimal:
+) raises BaseError -> BigDecimal:
     """Returns `sqrt((sqrt(a^2 + b^2) + a) / 2)`, correctly rounded.
 
     This is the real part of `sqrt(a + bi)`, and with `-a` for `a` the size
@@ -231,7 +231,7 @@ def _root_part(
 
     Raises:
         OverflowError: If the part is too small to represent.
-        Error: Propagated from the `BigDecimal` arithmetic.
+        BaseError: Propagated from the `BigDecimal` arithmetic.
     """
     var width = precision + _START
     var half = BigDecimal("0.5")
@@ -267,7 +267,9 @@ def _root_part(
     return _rounded(edge.add(hair), precision, rounding_mode)
 
 
-def _side_of_root(x: BigDecimal, a: BigDecimal, b: BigDecimal) raises -> Int:
+def _side_of_root(
+    x: BigDecimal, a: BigDecimal, b: BigDecimal
+) raises BaseError -> Int:
     """Returns the sign of `4x^4 - 4ax^2 - b^2`.
 
     Args:
@@ -280,7 +282,7 @@ def _side_of_root(x: BigDecimal, a: BigDecimal, b: BigDecimal) raises -> Int:
         below, and `0` if it is that part.
 
     Raises:
-        Error: Propagated from the `BigDecimal` arithmetic.
+        BaseError: Propagated from the `BigDecimal` arithmetic.
     """
     var square = x.multiply(x)
     var four = BigDecimal(4)
@@ -292,7 +294,7 @@ def _side_of_root(x: BigDecimal, a: BigDecimal, b: BigDecimal) raises -> Int:
     return _sign_of_sum(terms^)
 
 
-def _without_trailing_zeros(x: BigDecimal) raises -> BigDecimal:
+def _without_trailing_zeros(x: BigDecimal) raises BaseError -> BigDecimal:
     """Returns the same value without zeros at the end of its fraction.
 
     An exact root then reads as one: `2`, not `2.000`.
@@ -304,7 +306,7 @@ def _without_trailing_zeros(x: BigDecimal) raises -> BigDecimal:
         The value.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
     """
     var count = min(x.number_of_trailing_zeros(), x.scale)
     if count <= 0:
@@ -323,7 +325,7 @@ def _without_trailing_zeros(x: BigDecimal) raises -> BigDecimal:
 
 def exp(
     z: BigComplex, precision: Int, rounding_mode: RoundingMode
-) raises -> BigComplex:
+) raises BaseError -> BigComplex:
     """Returns `e^z`, each part correctly rounded.
 
     `e^(a + bi)` is `e^a cos(b) + i e^a sin(b)`. A real `z` stays real, and
@@ -341,7 +343,7 @@ def exp(
     Raises:
         ValueError: If the precision is not positive.
         OverflowError: If a part is too large or too small to hold.
-        Error: Propagated from the `BigDecimal` functions.
+        BaseError: Propagated from the `BigDecimal` functions.
     """
     _check_precision(precision, "BigComplex.exp()")
     if z.imag.is_zero():
@@ -363,7 +365,7 @@ def _exp_part[
     is_real: Bool
 ](
     z: BigComplex, precision: Int, rounding_mode: RoundingMode
-) raises -> BigDecimal:
+) raises BaseError -> BigDecimal:
     """Returns `e^a cos(b)` or `e^a sin(b)`, correctly rounded.
 
     For an `a` and `b` other than zero neither is ever rational, so the
@@ -384,7 +386,7 @@ def _exp_part[
 
     Raises:
         OverflowError: If the part is too large or too small to hold.
-        Error: If the rounding could not be decided.
+        BaseError: If the rounding could not be decided.
     """
     ref a = z.real
     ref b = z.imag
@@ -428,7 +430,7 @@ def _exp_part[
 
 def _sign_of_small_exponent[
     is_real: Bool
-](a: BigDecimal, b: BigDecimal) raises -> Int:
+](a: BigDecimal, b: BigDecimal) raises BaseError -> Int:
     """Returns the sign of `a + ln(cos(b))`, or of `a + ln(sin(b) / b)`.
 
     It says whether `e^a cos(b)` is above or below `1`, and `e^a sin(b)`
@@ -452,7 +454,7 @@ def _sign_of_small_exponent[
         `1` or `-1`, or `0` when the two terms do not settle it.
 
     Raises:
-        Error: Propagated from the `BigDecimal` arithmetic.
+        BaseError: Propagated from the `BigDecimal` arithmetic.
     """
     if a.sign:
         return -1
@@ -487,7 +489,7 @@ def _sign_of_small_exponent[
 
 def ln(
     z: BigComplex, precision: Int, rounding_mode: RoundingMode
-) raises -> BigComplex:
+) raises BaseError -> BigComplex:
     """Returns the principal logarithm, each part correctly rounded.
 
     The real part is `ln(|z|)` and the imaginary part is `arg(z)`, in
@@ -504,7 +506,7 @@ def ln(
 
     Raises:
         ValueError: If `z` is zero, or the precision is not positive.
-        Error: Propagated from the `BigDecimal` functions.
+        BaseError: Propagated from the `BigDecimal` functions.
     """
     _check_precision(precision, "BigComplex.ln()")
     if z.is_zero():
@@ -524,7 +526,7 @@ comptime _LARGEST_SQUARED = 1_000_000_000_000_000_000
 
 def _ln_modulus(
     z: BigComplex, precision: Int, rounding_mode: RoundingMode
-) raises -> BigDecimal:
+) raises BaseError -> BigDecimal:
     """Returns `ln(|z|)`, correctly rounded.
 
     That is half of `ln(a^2 + b^2)`. Near the unit circle the logarithm is
@@ -541,7 +543,7 @@ def _ln_modulus(
         The logarithm of the modulus.
 
     Raises:
-        Error: If the rounding could not be decided.
+        BaseError: If the rounding could not be decided.
     """
     var larger = abs(z.real)
     var smaller = abs(z.imag)

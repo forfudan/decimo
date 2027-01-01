@@ -22,7 +22,7 @@
 
 from decimo.bigint.arithmetics import multiply_by_word_inplace
 from decimo.bigint.bigint import BigInt
-from decimo.errors import OverflowError, ValueError
+from decimo.errors import BaseError, OverflowError, ValueError
 
 # Largest argument accepted by `factorial`. Even 10^6 already needs ~10^6
 # multiplications, so anything beyond it is impractical with the simple
@@ -41,7 +41,7 @@ comptime PRODUCT_RANGE_LEAF_CUTOFF = 32
 """Maximum factors in a `product_range` leaf before it binary-splits."""
 
 
-def factorial(x: BigInt) raises -> BigInt:
+def factorial(x: BigInt) raises BaseError -> BigInt:
     """Calculates the factorial of a non-negative integer value.
 
     Args:
@@ -81,7 +81,7 @@ def factorial(x: BigInt) raises -> BigInt:
     return product_range(2, n)
 
 
-def product_range(low: Int, high: Int) raises -> BigInt:
+def product_range(low: Int, high: Int) raises BaseError -> BigInt:
     """Returns the product of the consecutive integers in `[low, high]`.
 
     The range is inclusive; an empty range (`low > high`) returns 1. Large
@@ -138,7 +138,7 @@ def product_range(low: Int, high: Int) raises -> BigInt:
     return product_range(low, mid) * product_range(mid + 1, high)
 
 
-def permutation(x: BigInt, k: Int) raises -> BigInt:
+def permutation(x: BigInt, k: Int) raises BaseError -> BigInt:
     """Calculates the number of `k`-permutations of `n = x` items.
 
     `P(n, k) = n! / (n - k)! = (n - k + 1) * (n - k + 2) * ... * n`.
@@ -185,7 +185,7 @@ def permutation(x: BigInt, k: Int) raises -> BigInt:
     return product_range(n - k + 1, n)
 
 
-def binomial(x: BigInt, k: Int) raises -> BigInt:
+def binomial(x: BigInt, k: Int) raises BaseError -> BigInt:
     """Calculates the number of `k`-combinations of `n = x` items.
 
     `C(n, k) = n! / (k! * (n - k)!)`, the count that `permutation()` gives
@@ -265,7 +265,7 @@ comptime FIBONACCI_MAX_INPUT = 10_000_000
 """The largest magnitude accepted by `fibonacci` and `lucas` (10^7)."""
 
 
-def _fibonacci_pair(n: Int) raises -> Tuple[BigInt, BigInt]:
+def _fibonacci_pair(n: Int) raises BaseError -> Tuple[BigInt, BigInt]:
     """Returns `(F(n), F(n+1))` for a non-negative `n`, by fast doubling.
 
     Args:
@@ -275,7 +275,7 @@ def _fibonacci_pair(n: Int) raises -> Tuple[BigInt, BigInt]:
         The pair of consecutive Fibonacci numbers starting at `n`.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
 
     Notes:
 
@@ -306,7 +306,7 @@ def _fibonacci_pair(n: Int) raises -> Tuple[BigInt, BigInt]:
     return (a^, b^)
 
 
-def fibonacci(n: BigInt) raises -> BigInt:
+def fibonacci(n: BigInt) raises BaseError -> BigInt:
     """Returns the `n`-th Fibonacci number.
 
     Args:
@@ -319,7 +319,7 @@ def fibonacci(n: BigInt) raises -> BigInt:
     Raises:
         OverflowError: If the magnitude of `n` is above `FIBONACCI_MAX_INPUT`
             (10^7).
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
 
     Notes:
 
@@ -349,7 +349,7 @@ def fibonacci(n: BigInt) raises -> BigInt:
     return value^
 
 
-def lucas(n: BigInt) raises -> BigInt:
+def lucas(n: BigInt) raises BaseError -> BigInt:
     """Returns the `n`-th Lucas number.
 
     Args:
@@ -362,7 +362,7 @@ def lucas(n: BigInt) raises -> BigInt:
     Raises:
         OverflowError: If the magnitude of `n` is above `FIBONACCI_MAX_INPUT`
             (10^7).
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
 
     Notes:
 
@@ -390,7 +390,7 @@ def lucas(n: BigInt) raises -> BigInt:
     return value^
 
 
-def _odd_product(low: Int, high: Int) raises -> BigInt:
+def _odd_product(low: Int, high: Int) raises BaseError -> BigInt:
     """Returns the product of every other integer in `[low, high]`.
 
     Args:
@@ -401,7 +401,7 @@ def _odd_product(low: Int, high: Int) raises -> BigInt:
         `low * (low + 2) * ... * high`, and 1 for an empty range.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
 
     Notes:
 
@@ -423,7 +423,7 @@ def _odd_product(low: Int, high: Int) raises -> BigInt:
     return _odd_product(low, middle) * _odd_product(middle + 2, high)
 
 
-def double_factorial(n: BigInt) raises -> BigInt:
+def double_factorial(n: BigInt) raises BaseError -> BigInt:
     """Returns `n!!`, the product of `n` and every other integer below it.
 
     Args:
@@ -435,7 +435,7 @@ def double_factorial(n: BigInt) raises -> BigInt:
     Raises:
         ValueError: If `n` is below -1.
         OverflowError: If `n` is above `FACTORIAL_MAX_INPUT` (10^6).
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
 
     Notes:
 

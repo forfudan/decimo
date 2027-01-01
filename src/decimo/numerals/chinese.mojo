@@ -66,7 +66,7 @@ pick a preset on `ChineseNumeralStyle` or build your own.
 # 組首之零須讀，如「一億零一」；與鄰組之零相連者，亦只讀一次。
 # 若起首爲「一十」，讀作「十」。
 
-from decimo.errors import ValueError
+from decimo.errors import BaseError, ValueError
 from decimo.str import parse_numeric_string
 
 comptime MAX_CHINESE_NUMERAL_DIGITS = 10_000
@@ -82,7 +82,7 @@ integers this library exists for.  Pass `max_digits=0` to lift the cap.
 
 def _check_digit_budget(
     num_significant_digits: Int, scale: Int, max_digits: Int, function: String
-) raises -> None:
+) raises BaseError -> None:
     """Raises if writing the number out in full would exceed the budget.
 
     The check is done on a coefficient/scale pair rather than on the expanded
@@ -469,7 +469,7 @@ def decimal_string_to_chinese(
     value: String,
     style: ChineseNumeralStyle = ChineseNumeralStyle.simplified(),
     max_digits: Int = MAX_CHINESE_NUMERAL_DIGITS,
-) raises -> String:
+) raises BaseError -> String:
     """Converts the string of a number into Chinese numerals.
 
     The integer part is read with the 十/百/千/万 units within each section of

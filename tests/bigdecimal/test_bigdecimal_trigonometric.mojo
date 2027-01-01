@@ -7,6 +7,7 @@ from std.python import Python
 
 from decimo import BigDecimal
 import decimo.bigdecimal.trigonometric
+from decimo.errors import BaseError
 from decimo.tests import TestCase, load_test_cases, parse_file
 from decimo.toml.parser import TOMLDocument
 
@@ -14,7 +15,7 @@ comptime file_path = "tests/bigdecimal/test_data/bigdecimal_trigonometric.toml"
 
 
 def run_test[
-    func: def(BigDecimal, Int) thin raises -> BigDecimal
+    func: def(BigDecimal, Int) thin raises BaseError -> BigDecimal
 ](toml: TOMLDocument, table_name: String, msg: String) raises:
     """Run a specific test case from the TOML document."""
     var test_cases = load_test_cases(toml, table_name)
@@ -45,7 +46,7 @@ def run_test[
 
 
 def run_test_two[
-    func: def(BigDecimal, BigDecimal, Int) thin raises -> BigDecimal
+    func: def(BigDecimal, BigDecimal, Int) thin raises BaseError -> BigDecimal
 ](toml: TOMLDocument, table_name: String, msg: String) raises:
     """Run the cases of a two-argument function, whose second operand is `b`."""
     var test_cases = load_test_cases(toml, table_name)

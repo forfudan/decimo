@@ -43,7 +43,7 @@ from std import testing
 
 from decimo.decimal128.decimal128 import Decimal128
 import decimo.decimal128.utility as decimal128_utility
-from decimo.errors import ValueError
+from decimo.errors import BaseError, ValueError
 
 
 def compare(x: Decimal128, y: Decimal128) -> Int8:
@@ -274,7 +274,7 @@ def min(a: Decimal128, b: Decimal128) -> Decimal128:
 
 def clamp(
     x: Decimal128, lower: Decimal128, upper: Decimal128
-) raises -> Decimal128:
+) raises BaseError -> Decimal128:
     """Clamps `x` into the closed interval `[lower, upper]`.
 
     Args:

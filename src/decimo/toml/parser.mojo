@@ -31,7 +31,8 @@ Supports:
 
 from std.collections import Dict
 
-from decimo.errors import ValueError
+from decimo.errors import BaseError, OverflowError, ValueError
+from decimo.str import shortened
 
 from .tokenizer import Token, Tokenizer, TokenType
 
@@ -294,7 +295,7 @@ struct TOMLDocument(Copyable, Movable):
         """Initializes the instance."""
         self.root = Dict[String, TOMLValue]()
 
-    def get(self, key: String) raises -> TOMLValue:
+    def get(self, key: String) raises BaseError -> TOMLValue:
         """Retrieves a value from the document by key.
 
         Args:
@@ -304,14 +305,16 @@ struct TOMLDocument(Copyable, Movable):
             The value for `key`, or an empty `TOMLValue` if not found.
 
         Raises:
-            Error: Propagated from the underlying dictionary operations.
+            BaseError: Propagated from the underlying dictionary operations.
                 Missing keys are handled gracefully and do not raise.
         """
         if key in self.root:
             return self.root[key].copy()
         return TOMLValue()
 
-    def get_table(self, table_name: String) raises -> Dict[String, TOMLValue]:
+    def get_table(
+        self, table_name: String
+    ) raises BaseError -> Dict[String, TOMLValue]:
         """Retrieves a table from the document by name.
 
         Args:
@@ -321,7 +324,7 @@ struct TOMLDocument(Copyable, Movable):
             A copy of the table's key-value pairs, or an empty dictionary.
 
         Raises:
-            Error: Propagated from the underlying dictionary operations.
+            BaseError: Propagated from the underlying dictionary operations.
                 Missing tables are handled gracefully and do not raise.
         """
         if (
@@ -331,7 +334,7 @@ struct TOMLDocument(Copyable, Movable):
             return self.root[table_name].table_values.copy()
         return Dict[String, TOMLValue]()
 
-    def get_array(self, key: String) raises -> List[TOMLValue]:
+    def get_array(self, key: String) raises BaseError -> List[TOMLValue]:
         """Retrieves an array from the document by key.
 
         Args:
@@ -341,7 +344,7 @@ struct TOMLDocument(Copyable, Movable):
             A copy of the array elements, or an empty list.
 
         Raises:
-            Error: Propagated from the underlying dictionary operations.
+            BaseError: Propagated from the underlying dictionary operations.
                 Missing keys are handled gracefully and do not raise.
         """
         if key in self.root and self.root[key].type == TOMLValueType.array:
@@ -350,7 +353,7 @@ struct TOMLDocument(Copyable, Movable):
 
     def get_array_of_tables(
         self, key: String
-    ) raises -> List[Dict[String, TOMLValue]]:
+    ) raises BaseError -> List[Dict[String, TOMLValue]]:
         """Retrieves an array of tables from the document by key.
 
         Args:
@@ -360,7 +363,7 @@ struct TOMLDocument(Copyable, Movable):
             A list of table dictionaries, or an empty list.
 
         Raises:
-            Error: Propagated from the underlying dictionary operations.
+            BaseError: Propagated from the underlying dictionary operations.
                 Missing keys are handled gracefully and do not raise.
         """
         var result = List[Dict[String, TOMLValue]]()
@@ -395,7 +398,7 @@ def _set_value(
     path: List[String],
     key: String,
     var value: TOMLValue,
-) raises:
+) raises BaseError:
     """Set a key-value pair at the given table path inside root.
 
     Navigates through `path` (creating intermediate tables as needed),
@@ -465,7 +468,7 @@ def _set_value(
 # ---------------------------------------------------------------------------
 def _ensure_table_path(
     mut root: Dict[String, TOMLValue], path: List[String]
-) raises:
+) raises BaseError:
     """Ensure all tables along `path` exist in `root`.
 
     Raises:
@@ -510,7 +513,7 @@ def _ensure_table_path(
 # ---------------------------------------------------------------------------
 def _append_array_of_tables(
     mut root: Dict[String, TOMLValue], path: List[String]
-) raises:
+) raises BaseError:
     """Append a new empty table to the array-of-tables at `path`.
 
     Raises:
@@ -633,7 +636,7 @@ struct TOMLParser:
 
     # ---- key parsing (supports dotted and quoted keys) -------------------
 
-    def _parse_key_path(mut self) raises -> List[String]:
+    def _parse_key_path(mut self) raises BaseError -> List[String]:
         """Parse a dotted key path like a.b."c d".e.
 
         Returns a list of key parts.  Accepts both KEY and STRING tokens
@@ -664,8 +667,9 @@ struct TOMLParser:
 
     # ---- value parsing ---------------------------------------------------
 
-    def _parse_integer(self, val_str: String) raises -> TOMLValue:
-        """Parse an integer string, handling hex/octal/binary prefixes."""
+    def _parse_integer(self, token: Token) raises BaseError -> TOMLValue:
+        """Parse an integer token, handling hex/octal/binary prefixes."""
+        ref val_str = token.value
         if val_str.byte_length() > 2:
             var prefix = String(val_str[byte=:2])
             if prefix == "0x" or prefix == "0X":
@@ -697,9 +701,22 @@ struct TOMLParser:
                         ord(String(bin_str[byte=i])) - ord("0")
                     )
                 return TOMLValue(result)
-        return TOMLValue(atol(val_str))
+        try:
+            return TOMLValue(atol(val_str))
+        except:
+            raise OverflowError(
+                message=String(
+                    "The integer ",
+                    shortened(val_str),
+                    " does not fit in an Int at line ",
+                    token.line,
+                    ", column ",
+                    token.column,
+                ),
+                function="parse()",
+            )
 
-    def _parse_float(self, val_str: String) raises -> TOMLValue:
+    def _parse_float(self, val_str: String) raises BaseError -> TOMLValue:
         """Parse a float string, handling inf/nan."""
         if val_str == "inf" or val_str == "+inf":
             return TOMLValue(Float64.max)
@@ -709,7 +726,7 @@ struct TOMLParser:
             return TOMLValue(atof("nan"))
         return TOMLValue(atof(val_str))
 
-    def _parse_value(mut self) raises -> TOMLValue:
+    def _parse_value(mut self) raises BaseError -> TOMLValue:
         """Parse a TOML value."""
         var token = self._tok()
         self._advance()
@@ -718,7 +735,7 @@ struct TOMLParser:
             return TOMLValue(token.value)
 
         elif token.type == TokenType.integer:
-            return self._parse_integer(token.value)
+            return self._parse_integer(token)
 
         elif token.type == TokenType.float:
             return self._parse_float(token.value)
@@ -751,7 +768,7 @@ struct TOMLParser:
 
     # ---- arrays (with newline/comment support) ---------------------------
 
-    def _parse_array(mut self) raises -> TOMLValue:
+    def _parse_array(mut self) raises BaseError -> TOMLValue:
         """Parse an array value (opening [ already consumed)."""
         var elements = List[TOMLValue]()
 
@@ -780,7 +797,7 @@ struct TOMLParser:
 
     # ---- inline tables ---------------------------------------------------
 
-    def _parse_inline_table(mut self) raises -> TOMLValue:
+    def _parse_inline_table(mut self) raises BaseError -> TOMLValue:
         """Parse an inline table { key = value, ... } (opening { consumed).
 
         Raises:
@@ -840,7 +857,7 @@ struct TOMLParser:
 
     # ---- table header parsing --------------------------------------------
 
-    def _parse_table_header(mut self) raises -> List[String]:
+    def _parse_table_header(mut self) raises BaseError -> List[String]:
         """Parse [a.b.c] and return the path.  Opening [ already consumed.
 
         Raises:
@@ -859,7 +876,9 @@ struct TOMLParser:
 
         return path^
 
-    def _parse_array_of_tables_header(mut self) raises -> List[String]:
+    def _parse_array_of_tables_header(
+        mut self,
+    ) raises BaseError -> List[String]:
         """Parse [[a.b.c]] and return the path.  Opening [[ already consumed.
 
         Raises:
@@ -887,14 +906,14 @@ struct TOMLParser:
 
     # ---- main parse loop -------------------------------------------------
 
-    def parse(mut self) raises -> TOMLDocument:
+    def parse(mut self) raises BaseError -> TOMLDocument:
         """Parses the tokens into a `TOMLDocument`.
 
         Returns:
             The parsed `TOMLDocument`.
 
         Raises:
-            Error: If the token stream is malformed (e.g., duplicate keys or
+            BaseError: If the token stream is malformed (e.g., duplicate keys or
                 invalid table headers), or the tokenizer stopped at an
                 error, such as an unterminated string.
         """
@@ -976,7 +995,7 @@ struct TOMLParser:
         return document^
 
 
-def parse_string(input: String) raises -> TOMLDocument:
+def parse_string(input: String) raises BaseError -> TOMLDocument:
     """Parses a TOML string into a document.
 
     Args:
@@ -986,7 +1005,7 @@ def parse_string(input: String) raises -> TOMLDocument:
         The parsed `TOMLDocument`.
 
     Raises:
-        Error: If the text is not valid TOML that the parser recognizes:
+        BaseError: If the text is not valid TOML that the parser recognizes:
             an unterminated string, a newline in a single-line string, an
             escape that is not a Unicode scalar value, a malformed value,
             a duplicate key, or unsupported syntax.
@@ -995,7 +1014,7 @@ def parse_string(input: String) raises -> TOMLDocument:
     return parser.parse()
 
 
-def parse_file(file_path: String) raises -> TOMLDocument:
+def parse_file(file_path: String) raises BaseError -> TOMLDocument:
     """Parses a TOML file into a document.
 
     Args:
@@ -1005,7 +1024,7 @@ def parse_file(file_path: String) raises -> TOMLDocument:
         The parsed `TOMLDocument`.
 
     Raises:
-        Error: If the file cannot be opened or read, or propagated from
+        BaseError: If the file cannot be opened or read, or propagated from
             the underlying tokenizer/parser when an invalid construct is
             explicitly detected.
     """

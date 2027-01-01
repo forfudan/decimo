@@ -20,7 +20,7 @@ Shunting-Yard parser for the Decimo expression engine.
 Converts infix token lists to Reverse Polish Notation (RPN).
 """
 
-from decimo.errors import ValueError
+from decimo.errors import BaseError, ValueError
 
 from .tokenizer import (
     TOKEN_CARET,
@@ -40,7 +40,7 @@ from .tokenizer import (
 )
 
 
-def parse_to_rpn(tokens: List[Token]) raises -> List[Token]:
+def parse_to_rpn(tokens: List[Token]) raises BaseError -> List[Token]:
     """Converts infix tokens to Reverse Polish Notation using Dijkstra's
     shunting-yard algorithm.
 
@@ -64,7 +64,7 @@ def parse_to_rpn(tokens: List[Token]) raises -> List[Token]:
         A new list of tokens in RPN order.
 
     Raises:
-        Error: On mismatched parentheses, misplaced commas, or trailing
+        BaseError: On mismatched parentheses, misplaced commas, or trailing
             operators — with position information when available.
     """
     var output = List[Token]()

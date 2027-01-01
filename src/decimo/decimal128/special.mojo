@@ -21,10 +21,10 @@
 """Implements functions for special operations on Decimal128 objects."""
 
 from decimo.decimal128.decimal128 import Decimal128
-from decimo.errors import OverflowError, ValueError
+from decimo.errors import BaseError, OverflowError, ValueError
 
 
-def factorial(n: Int) raises -> Decimal128:
+def factorial(n: Int) raises BaseError -> Decimal128:
     """Calculates the factorial of a non-negative integer.
 
     Args:
@@ -134,7 +134,7 @@ def factorial(n: Int) raises -> Decimal128:
         )  # 10888869450418352160768000000
 
 
-def factorial_reciprocal(n: Int) raises -> Decimal128:
+def factorial_reciprocal(n: Int) raises BaseError -> Decimal128:
     """Calculates the reciprocal of factorial of a non-negative integer (1/n!).
 
     Args:

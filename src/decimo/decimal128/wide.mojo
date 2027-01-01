@@ -39,7 +39,7 @@ from std.builtin.globals import global_constant
 
 from decimo.decimal128.decimal128 import Decimal128
 import decimo.decimal128.utility as decimal128_utility
-from decimo.errors import OverflowError, ZeroDivisionError
+from decimo.errors import BaseError, OverflowError, ZeroDivisionError
 from decimo.rounding_mode import RoundingMode
 
 
@@ -185,7 +185,7 @@ struct WideValue[DIGITS: Int](Copyable, Movable):
             result.sign = not result.sign
         return result^
 
-    def __add__(self, other: Self) raises -> Self:
+    def __add__(self, other: Self) raises BaseError -> Self:
         """Returns the sum.
 
         Args:
@@ -195,7 +195,7 @@ struct WideValue[DIGITS: Int](Copyable, Movable):
             The sum, normalized.
 
         Raises:
-            Error: If aligning the two would need more digits than `UInt256`
+            BaseError: If aligning the two would need more digits than `UInt256`
                 holds, which cannot happen for values a series produces.
         """
         if self.is_zero():
@@ -244,7 +244,7 @@ struct WideValue[DIGITS: Int](Copyable, Movable):
             return Self(left - right, exponent, self.sign)
         return Self(right - left, exponent, other.sign)
 
-    def __sub__(self, other: Self) raises -> Self:
+    def __sub__(self, other: Self) raises BaseError -> Self:
         """Returns the difference.
 
         Args:
@@ -254,11 +254,11 @@ struct WideValue[DIGITS: Int](Copyable, Movable):
             The difference, normalized.
 
         Raises:
-            Error: Propagated from the addition.
+            BaseError: Propagated from the addition.
         """
         return self + (-other)
 
-    def __mul__(self, other: Self) raises -> Self:
+    def __mul__(self, other: Self) raises BaseError -> Self:
         """Returns the product.
 
         Args:
@@ -268,7 +268,7 @@ struct WideValue[DIGITS: Int](Copyable, Movable):
             The product, normalized.
 
         Raises:
-            Error: Propagated from the normalization.
+            BaseError: Propagated from the normalization.
 
         Notes:
 
@@ -328,7 +328,7 @@ struct WideValue[DIGITS: Int](Copyable, Movable):
                 self.sign != other.sign,
             )
 
-    def divide_by_int(self, divisor: Int) raises -> Self:
+    def divide_by_int(self, divisor: Int) raises BaseError -> Self:
         """Returns the value divided by a whole number.
 
         Args:
@@ -367,7 +367,7 @@ struct WideValue[DIGITS: Int](Copyable, Movable):
             self.sign != (divisor < 0),
         )
 
-    def __truediv__(self, other: Self) raises -> Self:
+    def __truediv__(self, other: Self) raises BaseError -> Self:
         """Returns the quotient of two values.
 
         Args:
@@ -435,7 +435,7 @@ struct WideValue[DIGITS: Int](Copyable, Movable):
             return 0
         return 1 if self.mantissa > other.mantissa else -1
 
-    def to_width[TARGET: Int](self) raises -> WideValue[TARGET]:
+    def to_width[TARGET: Int](self) raises BaseError -> WideValue[TARGET]:
         """Returns the same number carried at another width.
 
         Parameters:
@@ -446,7 +446,7 @@ struct WideValue[DIGITS: Int](Copyable, Movable):
             rounded when it is narrower.
 
         Raises:
-            Error: Propagated from the construction.
+            BaseError: Propagated from the construction.
         """
         return WideValue[TARGET](self.mantissa, self.exponent, self.sign)
 
@@ -465,14 +465,14 @@ struct WideValue[DIGITS: Int](Copyable, Movable):
             result.exponent += places
         return result^
 
-    def to_int_truncated(self) raises -> Int:
+    def to_int_truncated(self) raises BaseError -> Int:
         """Returns the value with everything after the point dropped.
 
         Returns:
             The whole part, truncated toward zero.
 
         Raises:
-            Error: Propagated from the arithmetic.
+            BaseError: Propagated from the arithmetic.
         """
         if self.is_zero() or self.exponent <= -Self.DIGITS:
             return 0
@@ -486,7 +486,7 @@ struct WideValue[DIGITS: Int](Copyable, Movable):
         var value = Int(magnitude)
         return -value if self.sign else value
 
-    def to_int_nearest(self) raises -> Int:
+    def to_int_nearest(self) raises BaseError -> Int:
         """Returns the nearest whole number.
 
         Returns:
@@ -495,7 +495,7 @@ struct WideValue[DIGITS: Int](Copyable, Movable):
             remainder, where the multiple is small enough for `Int`.
 
         Raises:
-            Error: Propagated from the arithmetic.
+            BaseError: Propagated from the arithmetic.
         """
         if self.is_zero():
             return 0
@@ -519,7 +519,7 @@ struct WideValue[DIGITS: Int](Copyable, Movable):
         var value = Int(_drop_digits(shifted.mantissa, drop))
         return -value if self.sign else value
 
-    def rounded_to_integer(self) raises -> Self:
+    def rounded_to_integer(self) raises BaseError -> Self:
         """Returns the nearest whole number, as a value of the same width.
 
         Returns:
@@ -529,7 +529,7 @@ struct WideValue[DIGITS: Int](Copyable, Movable):
             and needs the whole quotient.
 
         Raises:
-            Error: Propagated from the arithmetic.
+            BaseError: Propagated from the arithmetic.
         """
         if self.is_zero() or self.exponent >= 0:
             return self.copy()
@@ -540,7 +540,7 @@ struct WideValue[DIGITS: Int](Copyable, Movable):
         var half = decimal128_utility.power_of_10[DType.uint256](drop) >> 1
         return Self(_drop_digits(self.mantissa + half, drop), 0, self.sign)
 
-    def integer_remainder(self, modulus: Int) raises -> Int:
+    def integer_remainder(self, modulus: Int) raises BaseError -> Int:
         """Returns this whole number modulo a small one.
 
         Args:
@@ -551,7 +551,7 @@ struct WideValue[DIGITS: Int](Copyable, Movable):
             caller applies the sign.
 
         Raises:
-            Error: Propagated from the arithmetic.
+            BaseError: Propagated from the arithmetic.
 
         Notes:
             The value must already be whole. Only the last digits matter, so
@@ -570,7 +570,7 @@ struct WideValue[DIGITS: Int](Copyable, Movable):
             return Int(shifted)
         return Int(whole % UInt256(modulus))
 
-    def to_decimal(self) raises -> Decimal128:
+    def to_decimal(self) raises BaseError -> Decimal128:
         """Returns the value as a `Decimal128`, rounded once.
 
         Returns:
@@ -579,11 +579,13 @@ struct WideValue[DIGITS: Int](Copyable, Movable):
 
         Raises:
             OverflowError: If the value is outside what `Decimal128` holds.
-            Error: Propagated from the construction.
+            BaseError: Propagated from the construction.
         """
         return self.to_decimal_decided(UInt256(0)).value()
 
-    def to_decimal_decided(self, slack: UInt256) raises -> Optional[Decimal128]:
+    def to_decimal_decided(
+        self, slack: UInt256
+    ) raises BaseError -> Optional[Decimal128]:
         """Returns the value as a `Decimal128`, or nothing if the digits
         being dropped do not say which way it rounds.
 
@@ -598,7 +600,7 @@ struct WideValue[DIGITS: Int](Copyable, Movable):
 
         Raises:
             OverflowError: If the value is outside what `Decimal128` holds.
-            Error: Propagated from the construction.
+            BaseError: Propagated from the construction.
 
         Notes:
             A computation is trusted to `slack` units in the last place. That
@@ -872,7 +874,7 @@ comptime FIXED_ONE = Int256(10) ** FIXED_SCALE
 """One, in fixed point."""
 
 
-def fixed_from_wide(value: Wide) raises -> Int256:
+def fixed_from_wide(value: Wide) raises BaseError -> Int256:
     """Returns a `Wide` as a fixed-point value.
 
     Args:
@@ -882,7 +884,7 @@ def fixed_from_wide(value: Wide) raises -> Int256:
         Its mantissa at `FIXED_SCALE` decimal places.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
     """
     if value.is_zero():
         return Int256(0)
@@ -903,7 +905,7 @@ def fixed_from_wide(value: Wide) raises -> Int256:
     return -result if value.sign else result
 
 
-def wide_from_fixed(value: Int256) raises -> Wide:
+def wide_from_fixed(value: Int256) raises BaseError -> Wide:
     """Returns a fixed-point value as a `Wide`.
 
     Args:
@@ -913,7 +915,7 @@ def wide_from_fixed(value: Int256) raises -> Wide:
         The same number, normalized.
 
     Raises:
-        Error: Propagated from the construction.
+        BaseError: Propagated from the construction.
     """
     if value == Int256(0):
         return Wide()
@@ -1264,7 +1266,7 @@ def extended_e_hundredth(digit: Int) -> Extended:
 # ===----------------------------------------------------------------------=== #
 
 
-def ln2_at[WIDTH: Int]() raises -> WideValue[WIDTH]:
+def ln2_at[WIDTH: Int]() raises BaseError -> WideValue[WIDTH]:
     """Returns `ln(2)` at the given width.
 
     Parameters:
@@ -1274,7 +1276,7 @@ def ln2_at[WIDTH: Int]() raises -> WideValue[WIDTH]:
         The constant.
 
     Raises:
-        Error: Propagated from the construction.
+        BaseError: Propagated from the construction.
     """
     comptime if WIDTH <= 38:
         return wide_ln2().to_width[WIDTH]()
@@ -1282,7 +1284,7 @@ def ln2_at[WIDTH: Int]() raises -> WideValue[WIDTH]:
         return extended_ln2().to_width[WIDTH]()
 
 
-def ln10_at[WIDTH: Int]() raises -> WideValue[WIDTH]:
+def ln10_at[WIDTH: Int]() raises BaseError -> WideValue[WIDTH]:
     """Returns `ln(10)` at the given width.
 
     Parameters:
@@ -1292,7 +1294,7 @@ def ln10_at[WIDTH: Int]() raises -> WideValue[WIDTH]:
         The constant.
 
     Raises:
-        Error: Propagated from the construction.
+        BaseError: Propagated from the construction.
     """
     comptime if WIDTH <= 38:
         return wide_ln10().to_width[WIDTH]()
@@ -1300,7 +1302,9 @@ def ln10_at[WIDTH: Int]() raises -> WideValue[WIDTH]:
         return extended_ln10().to_width[WIDTH]()
 
 
-def e_power_of_two_at[WIDTH: Int](index: Int) raises -> WideValue[WIDTH]:
+def e_power_of_two_at[
+    WIDTH: Int
+](index: Int) raises BaseError -> WideValue[WIDTH]:
     """Returns `e**(2**index)` at the given width.
 
     Parameters:
@@ -1313,7 +1317,7 @@ def e_power_of_two_at[WIDTH: Int](index: Int) raises -> WideValue[WIDTH]:
         The constant.
 
     Raises:
-        Error: Propagated from the construction.
+        BaseError: Propagated from the construction.
     """
     comptime if WIDTH <= 38:
         return wide_e_power_of_two(index).to_width[WIDTH]()
@@ -1321,7 +1325,7 @@ def e_power_of_two_at[WIDTH: Int](index: Int) raises -> WideValue[WIDTH]:
         return extended_e_power_of_two(index).to_width[WIDTH]()
 
 
-def e_tenth_at[WIDTH: Int](digit: Int) raises -> WideValue[WIDTH]:
+def e_tenth_at[WIDTH: Int](digit: Int) raises BaseError -> WideValue[WIDTH]:
     """Returns `e**(digit / 10)` at the given width.
 
     Parameters:
@@ -1334,7 +1338,7 @@ def e_tenth_at[WIDTH: Int](digit: Int) raises -> WideValue[WIDTH]:
         The constant.
 
     Raises:
-        Error: Propagated from the construction.
+        BaseError: Propagated from the construction.
     """
     comptime if WIDTH <= 38:
         return wide_e_tenth(digit).to_width[WIDTH]()
@@ -1342,7 +1346,7 @@ def e_tenth_at[WIDTH: Int](digit: Int) raises -> WideValue[WIDTH]:
         return extended_e_tenth(digit).to_width[WIDTH]()
 
 
-def e_hundredth_at[WIDTH: Int](digit: Int) raises -> WideValue[WIDTH]:
+def e_hundredth_at[WIDTH: Int](digit: Int) raises BaseError -> WideValue[WIDTH]:
     """Returns `e**(digit / 100)` at the given width.
 
     Parameters:
@@ -1355,7 +1359,7 @@ def e_hundredth_at[WIDTH: Int](digit: Int) raises -> WideValue[WIDTH]:
         The constant.
 
     Raises:
-        Error: Propagated from the construction.
+        BaseError: Propagated from the construction.
     """
     comptime if WIDTH <= 38:
         return wide_e_hundredth(digit).to_width[WIDTH]()

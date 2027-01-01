@@ -132,7 +132,7 @@ and still in range for the binary exponential."""
 
 def gamma(
     z: BigComplex, precision: Int, rounding_mode: RoundingMode
-) raises -> BigComplex:
+) raises BaseError -> BigComplex:
     """Returns the gamma function, each part correctly rounded.
 
     For a real `z` the imaginary part is a zero, with the sign that makes
@@ -150,7 +150,7 @@ def gamma(
         ValueError: If `z` is zero or a negative integer, or the precision is
             not positive.
         OverflowError: If a part is too large or too small to hold.
-        Error: If the rounding of a part could not be decided.
+        BaseError: If the rounding of a part could not be decided.
     """
     _check_precision(precision, "BigComplex.gamma()")
     if z.imag.is_zero():
@@ -186,7 +186,7 @@ def gamma(
 
 def lgamma(
     z: BigComplex, precision: Int, rounding_mode: RoundingMode
-) raises -> BigComplex:
+) raises BaseError -> BigComplex:
     """Returns the logarithm of the gamma function, each part correctly
     rounded.
 
@@ -207,7 +207,7 @@ def lgamma(
         ValueError: If `z` is zero or a negative integer, or the precision is
             not positive.
         OverflowError: If a part is too large or too small to hold.
-        Error: If the rounding of a part could not be decided.
+        BaseError: If the rounding of a part could not be decided.
     """
     _check_precision(precision, "BigComplex.lgamma()")
     var mode = _mirrored(rounding_mode) if z.imag.sign else rounding_mode
@@ -246,7 +246,7 @@ def lgamma(
     return answer.conjugate() if z.imag.sign else answer^
 
 
-def _digamma_is_negative(a: BigDecimal) raises -> Bool:
+def _digamma_is_negative(a: BigDecimal) raises BaseError -> Bool:
     """Returns whether `gamma(x)` falls in magnitude as `x` grows past `a`.
 
     Args:
@@ -256,7 +256,7 @@ def _digamma_is_negative(a: BigDecimal) raises -> Bool:
         Whether `psi(a)` is negative.
 
     Raises:
-        Error: Propagated from the digamma function.
+        BaseError: Propagated from the digamma function.
     """
     if not a.sign and a >= BigDecimal(2):
         return False
@@ -265,7 +265,7 @@ def _digamma_is_negative(a: BigDecimal) raises -> Bool:
 
 def _half_turns(
     a: BigDecimal, precision: Int, rounding_mode: RoundingMode
-) raises -> BigDecimal:
+) raises BaseError -> BigDecimal:
     """Returns `floor(a) π`, correctly rounded.
 
     That is the imaginary part of `ln gamma` just above the negative real axis:
@@ -280,7 +280,7 @@ def _half_turns(
         The product.
 
     Raises:
-        Error: If the rounding could not be decided.
+        BaseError: If the rounding could not be decided.
     """
     var count = a.to_integral_value(RoundingMode.ROUND_FLOOR)
     var width = precision + _START
@@ -331,7 +331,7 @@ def _gap(x: BigDecimal, y: BigDecimal) -> Int:
     return min(_size(x) - y.adjusted(), 1 << 60)
 
 
-def _room_around(a: BigDecimal) raises -> BigDecimal:
+def _room_around(a: BigDecimal) raises BaseError -> BigDecimal:
     """Returns how far from `a` the gamma function changes its behaviour.
 
     Args:
@@ -342,7 +342,7 @@ def _room_around(a: BigDecimal) raises -> BigDecimal:
         pole.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
     """
     if not a.is_zero() and not a.sign:
         return a.copy() if a.adjusted() < 0 else BigDecimal.one()
@@ -376,7 +376,7 @@ def _wide_gamma(
     most: Int,
     want_real: Bool,
     want_imag: Bool,
-) raises -> BigComplex:
+) raises BaseError -> BigComplex:
     """Returns `gamma(a + bi)` with each part within `GAMMA_SLACK` units.
 
     Close to the real axis the parts are `gamma(a)` and `b gamma'(a)`, and the
@@ -398,7 +398,7 @@ def _wide_gamma(
 
     Raises:
         OverflowError: If a part is too large or too small to hold.
-        Error: If a part is too close to zero for `most`.
+        BaseError: If a part is too close to zero for `most`.
     """
     var room = _room_around(a)
     if not room.is_zero():
@@ -476,7 +476,7 @@ def _wide_lgamma(
     most: Int,
     want_real: Bool,
     want_imag: Bool,
-) raises -> BigComplex:
+) raises BaseError -> BigComplex:
     """Returns `ln gamma(a + bi)` with each part within `GAMMA_SLACK` units.
 
     Close to the real axis the real part is `ln |gamma(a)|`. The imaginary
@@ -497,7 +497,7 @@ def _wide_lgamma(
 
     Raises:
         OverflowError: If a part is too large or too small to hold.
-        Error: If a part is too close to zero for `most`.
+        BaseError: If a part is too close to zero for `most`.
     """
     var real = BigDecimal()
     var imag = BigDecimal()
@@ -560,7 +560,7 @@ def _wide_lgamma(
         return BigComplex(real, imag)
 
 
-def _is_one_or_two(a: BigDecimal) raises -> Bool:
+def _is_one_or_two(a: BigDecimal) raises BaseError -> Bool:
     """Returns whether `ln gamma(a)` is zero.
 
     Args:
@@ -570,7 +570,7 @@ def _is_one_or_two(a: BigDecimal) raises -> Bool:
         Whether it is one or two.
 
     Raises:
-        Error: Propagated from the comparison.
+        BaseError: Propagated from the comparison.
     """
     return a == BigDecimal.one() or a == BigDecimal(2)
 
@@ -603,7 +603,7 @@ def _likely_loss(places: Int) -> Int:
 
 def _more_bits(
     needed: Int, extra: Int, target: Int, most: Int, function: String
-) raises -> Int:
+) raises BaseError -> Int:
     """Returns how many extra bits to try next.
 
     Args:
@@ -617,7 +617,7 @@ def _more_bits(
         The number of bits.
 
     Raises:
-        Error: If more than `most` bits are lost.
+        BaseError: If more than `most` bits are lost.
     """
     if needed > most:
         raise RuntimeError(
@@ -648,7 +648,7 @@ def _out_of_range(is_small: Bool, function: String) -> BaseError:
     )
 
 
-def _to_decimal(x: BigFloat, digits: Int) raises -> BigDecimal:
+def _to_decimal(x: BigFloat, digits: Int) raises BaseError -> BigDecimal:
     """Returns a binary value rounded to `digits` decimal digits.
 
     Args:
@@ -659,7 +659,7 @@ def _to_decimal(x: BigFloat, digits: Int) raises -> BigDecimal:
         The decimal value.
 
     Raises:
-        Error: Propagated from the conversion.
+        BaseError: Propagated from the conversion.
     """
     if x.is_zero():
         return BigDecimal()
@@ -709,7 +709,7 @@ def _leading(x: BigFloat) -> Int:
     return x.exponent + x.precision - 1
 
 
-def _to_binary(x: BigDecimal, working: Int) raises -> BigFloat:
+def _to_binary(x: BigDecimal, working: Int) raises BaseError -> BigFloat:
     """Returns a decimal value in binary.
 
     Args:
@@ -720,7 +720,7 @@ def _to_binary(x: BigDecimal, working: Int) raises -> BigFloat:
         The value, off by a unit or two of `working` bits.
 
     Raises:
-        Error: Propagated from the conversion.
+        BaseError: Propagated from the conversion.
 
     Notes:
 
@@ -740,7 +740,9 @@ def _to_binary(x: BigDecimal, working: Int) raises -> BigFloat:
     return BigFloat.from_bigdecimal(short, working)
 
 
-def _log_gamma(a: BigDecimal, b: BigDecimal, working: Int) raises -> _Log:
+def _log_gamma(
+    a: BigDecimal, b: BigDecimal, working: Int
+) raises BaseError -> _Log:
     """Returns `ln gamma(a + bi)`, worked out in `working` bits.
 
     For a negative `a` it uses the reflection formula. With `b` positive and
@@ -759,7 +761,7 @@ def _log_gamma(a: BigDecimal, b: BigDecimal, working: Int) raises -> _Log:
         The logarithm.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
     """
     var y = _to_binary(b, working)
     if not a.sign or a.is_zero():
@@ -794,7 +796,9 @@ def _log_gamma(a: BigDecimal, b: BigDecimal, working: Int) raises -> _Log:
     return _Log(real^, imag^, top + 2)
 
 
-def _log_of_one_less_q(f: BigFloat, b: BigFloat, working: Int) raises -> _Log:
+def _log_of_one_less_q(
+    f: BigFloat, b: BigFloat, working: Int
+) raises BaseError -> _Log:
     """Returns `ln(1 - e^(2 pi i (f + bi)))`.
 
     With `E = e^(-2 pi b)` and `s` and `c` the sine and the cosine of `pi f`,
@@ -809,7 +813,7 @@ def _log_of_one_less_q(f: BigFloat, b: BigFloat, working: Int) raises -> _Log:
         The logarithm.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
     """
     if max(_leading(f), _leading(b)) < -working:
         # `1 - q` is `-2 pi i (f + bi)` there, or `2 pi (b - fi)`.
@@ -845,7 +849,7 @@ def _log_of_one_less_q(f: BigFloat, b: BigFloat, working: Int) raises -> _Log:
     return _log(real, imag, working)
 
 
-def _log(x: BigFloat, y: BigFloat, working: Int) raises -> _Log:
+def _log(x: BigFloat, y: BigFloat, working: Int) raises BaseError -> _Log:
     """Returns the principal logarithm of `x + yi`.
 
     Args:
@@ -857,7 +861,7 @@ def _log(x: BigFloat, y: BigFloat, working: Int) raises -> _Log:
         The logarithm.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
     """
     var place = max(_leading(x), _leading(y))
     var first = _nudged(x, place, working)
@@ -903,7 +907,7 @@ def _log(x: BigFloat, y: BigFloat, working: Int) raises -> _Log:
     return _Log(real^, imag^, top)
 
 
-def _nudged(x: BigFloat, place: Int, working: Int) raises -> BigFloat:
+def _nudged(x: BigFloat, place: Int, working: Int) raises BaseError -> BigFloat:
     """Returns `x / 2^place`, or something as good that is not extremely small.
 
     Args:
@@ -916,7 +920,7 @@ def _nudged(x: BigFloat, place: Int, working: Int) raises -> BigFloat:
         made larger, so that its square and its reciprocal can be held.
 
     Raises:
-        Error: Propagated from the construction.
+        BaseError: Propagated from the construction.
     """
     if x.is_zero():
         return x.copy()
@@ -935,7 +939,7 @@ def _nudged(x: BigFloat, place: Int, working: Int) raises -> BigFloat:
 
 def _log_gamma_on_the_right(
     a: BigFloat, b: BigFloat, working: Int
-) raises -> _Log:
+) raises BaseError -> _Log:
     """Returns `ln gamma(a + bi)` for an `a` that is not negative.
 
     `gamma(z)` is `gamma(z + r) / (z (z + 1) ... (z + r - 1))`. The angle of
@@ -951,7 +955,7 @@ def _log_gamma_on_the_right(
         The logarithm.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
     """
     var steps = _steps_to_the_right(a, b, working)
     if steps == 0:
@@ -987,7 +991,7 @@ def _log_gamma_on_the_right(
     return _Log(real^, imag^, max(far.top, taken.top) + 1)
 
 
-def _to_float64(x: BigFloat) raises -> Float64:
+def _to_float64(x: BigFloat) raises BaseError -> Float64:
     """Returns a value below `2^62` as a `Float64`.
 
     Args:
@@ -997,7 +1001,7 @@ def _to_float64(x: BigFloat) raises -> Float64:
         The nearest `Float64`, or zero for a very small value.
 
     Raises:
-        Error: Propagated from the conversion.
+        BaseError: Propagated from the conversion.
     """
     if _leading(x) < -200:
         return 0.0
@@ -1009,7 +1013,9 @@ def _to_float64(x: BigFloat) raises -> Float64:
 # ===----------------------------------------------------------------------=== #
 
 
-def _steps_to_the_right(a: BigFloat, b: BigFloat, working: Int) raises -> Int:
+def _steps_to_the_right(
+    a: BigFloat, b: BigFloat, working: Int
+) raises BaseError -> Int:
     """Returns how many whole steps bring `a + bi` to where the series is used.
 
     What the series leaves out after `n - 1` terms is at most the size of the
@@ -1026,7 +1032,7 @@ def _steps_to_the_right(a: BigFloat, b: BigFloat, working: Int) raises -> Int:
         The steps: zero, or one more than a multiple of eight.
 
     Raises:
-        Error: Propagated from the conversions.
+        BaseError: Propagated from the conversions.
     """
     if max(_leading(a), _leading(b)) >= 60:
         return 0
@@ -1048,7 +1054,7 @@ def _steps_to_the_right(a: BigFloat, b: BigFloat, working: Int) raises -> Int:
     return (low + 6) // 8 * 8 + 1
 
 
-def _stirling(a: BigFloat, b: BigFloat, working: Int) raises -> _Log:
+def _stirling(a: BigFloat, b: BigFloat, working: Int) raises BaseError -> _Log:
     """Returns `ln gamma(a + bi)` by Stirling's series.
 
     Args:
@@ -1061,7 +1067,7 @@ def _stirling(a: BigFloat, b: BigFloat, working: Int) raises -> _Log:
         The logarithm.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
     """
     var half = BigFloat.power_of_two(-1)
     var log = _log(a, b, working)
@@ -1098,7 +1104,7 @@ def _stirling(a: BigFloat, b: BigFloat, working: Int) raises -> _Log:
 
 def _stirling_sum[
     derivative: Bool = False
-](a: BigFloat, b: BigFloat, scale: Int) raises -> _Scaled:
+](a: BigFloat, b: BigFloat, scale: Int) raises BaseError -> _Scaled:
     """Returns the sum of `B(2k) / (2k (2k - 1) z^(2k - 1))` for `z = a + bi`.
 
     As in `_stirling_sum()` of `bigfloat.gamma`, the powers of `1/z` are kept
@@ -1117,7 +1123,7 @@ def _stirling_sum[
         The sum, off by a few units of `2^-scale` for each term.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
     """
     var total = _Scaled(BigInt.zero(), BigInt.zero(), scale)
     var place = max(_leading(a), _leading(b))
@@ -1247,7 +1253,7 @@ struct _Scaled(Movable):
             self.imag >>= extra
             self.places -= extra
 
-    def to_float(self, part: BigInt, working: Int) raises -> BigFloat:
+    def to_float(self, part: BigInt, working: Int) raises BaseError -> BigFloat:
         """Returns one of the parts as a `BigFloat`.
 
         Args:
@@ -1258,7 +1264,7 @@ struct _Scaled(Movable):
             The value.
 
         Raises:
-            Error: Propagated from the construction.
+            BaseError: Propagated from the construction.
         """
         if part.is_zero():
             return BigFloat.zero(working)
@@ -1299,7 +1305,7 @@ def _fixed(x: BigFloat, places: Int) -> BigInt:
 
 def _rising_product(
     a: BigFloat, b: BigFloat, steps: Int, working: Int
-) raises -> Tuple[BigFloat, BigFloat]:
+) raises BaseError -> Tuple[BigFloat, BigFloat]:
     """Returns `z (z + 1) ... (z + steps - 1)` for `z = a + bi`.
 
     The factors after the first are taken eight at a time, as in
@@ -1316,7 +1322,7 @@ def _rising_product(
         factor at most, relative to the size of the product.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
     """
     if steps == 1:
         return (a.copy(), b.copy())
@@ -1353,7 +1359,7 @@ def _rising_product(
 
 def _blocks_of_eight(
     z: _Scaled, square: _Scaled, start: Int, stop: Int, bits: Int
-) raises -> _Scaled:
+) raises BaseError -> _Scaled:
     """Returns the product of some blocks of eight factors.
 
     With `t = Z (Z + 7)` the block from `Z = z + k` is
@@ -1370,7 +1376,7 @@ def _blocks_of_eight(
         The product.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
     """
     if stop - start > 1:
         var middle = start + (stop - start) // 2
@@ -1414,7 +1420,7 @@ def _gamma_beside_an_integer[
     is_real: Bool
 ](
     a: BigDecimal, b: BigDecimal, precision: Int, rounding_mode: RoundingMode
-) raises -> Optional[BigDecimal]:
+) raises BaseError -> Optional[BigDecimal]:
     """Returns a part of `gamma(a + bi)` close to an integer.
 
     With `w = d + bi` the distance to the integer, `psi` and `psi'` at the
@@ -1446,7 +1452,7 @@ def _gamma_beside_an_integer[
 
     Raises:
         OverflowError: If the part is too large or too small to hold.
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
     """
     if _size(b) > _CLOSE:
         return None
@@ -1561,7 +1567,7 @@ def _over_a_large_factorial(
     error: Int,
     precision: Int,
     rounding_mode: RoundingMode,
-) raises -> Optional[BigDecimal]:
+) raises BaseError -> Optional[BigDecimal]:
     """Returns `(t1 + t2 + ...) / ((first + second) gamma(m))`, correctly
     rounded.
 
@@ -1582,7 +1588,7 @@ def _over_a_large_factorial(
 
     Raises:
         OverflowError: If the quotient is too large or too small to hold.
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
     """
     var width = precision + _START
     while width <= 4 * precision + 64:
@@ -1614,7 +1620,7 @@ def _over_a_large_factorial(
     return None
 
 
-def _trigamma(m: Int, width: Int) raises -> BigDecimal:
+def _trigamma(m: Int, width: Int) raises BaseError -> BigDecimal:
     """Returns `psi'(m)`, which is `pi^2 / 6 - 1 - 1/4 - ... - 1/(m - 1)^2`.
 
     Args:
@@ -1625,7 +1631,7 @@ def _trigamma(m: Int, width: Int) raises -> BigDecimal:
         The value, good to about `width` places.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
     """
     var turn = decimal_pi(width + 6)
     var value = turn.multiply(turn).true_divide(BigDecimal(6), width + 6)
@@ -1638,7 +1644,7 @@ def _trigamma(m: Int, width: Int) raises -> BigDecimal:
 
 def _lgamma_beside_a_zero(
     a: BigDecimal, b: BigDecimal, precision: Int, rounding_mode: RoundingMode
-) raises -> Optional[BigDecimal]:
+) raises BaseError -> Optional[BigDecimal]:
     """Returns the real part of `ln gamma(a + bi)` close to one or two.
 
     With `w = d + bi` the distance, the part is
@@ -1659,7 +1665,7 @@ def _lgamma_beside_a_zero(
 
     Raises:
         OverflowError: If the part is too small to hold.
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
     """
     if a.sign or a.adjusted() < -1 or a.adjusted() > 0 or _size(b) > _CLOSE:
         return None
@@ -1699,7 +1705,7 @@ def _lgamma_beside_a_zero(
 
 def _lgamma_angle_beside_zero(
     a: BigDecimal, b: BigDecimal, precision: Int, rounding_mode: RoundingMode
-) raises -> Optional[BigDecimal]:
+) raises BaseError -> Optional[BigDecimal]:
     """Returns the imaginary part of `ln gamma(a + bi)` for a small `a` and a
     much smaller `b`.
 
@@ -1719,7 +1725,7 @@ def _lgamma_angle_beside_zero(
 
     Raises:
         OverflowError: If the part is too small to hold.
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
     """
     if a.sign or a.is_zero() or _size(a) > _CLOSE:
         return None
@@ -1770,7 +1776,7 @@ def _decided_sum(
     rounding_mode: RoundingMode,
     function: String,
     places: Int = 0,
-) raises -> Optional[BigDecimal]:
+) raises BaseError -> Optional[BigDecimal]:
     """Returns `(t1 + t2 + ...) / (first + second) * 10^places`, correctly
     rounded.
 
@@ -1794,7 +1800,7 @@ def _decided_sum(
 
     Raises:
         OverflowError: If the quotient is too large or too small to hold.
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
     """
     var width = precision + _START
     var top = _leading_sum(terms, width + 3)
@@ -1829,7 +1835,9 @@ def _decided_sum(
     return answer^
 
 
-def _times(x: BigDecimal, y: BigDecimal, places: Int = 0) raises -> BigDecimal:
+def _times(
+    x: BigDecimal, y: BigDecimal, places: Int = 0
+) raises BaseError -> BigDecimal:
     """Returns `x * y * 10^places`, even where a `BigDecimal` is not meant to
     go.
 
@@ -1847,7 +1855,7 @@ def _times(x: BigDecimal, y: BigDecimal, places: Int = 0) raises -> BigDecimal:
         The exact product, or the stand-in.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
     """
     if x.is_zero() or y.is_zero():
         return BigDecimal()
@@ -1873,7 +1881,9 @@ def _without_exponent(x: BigDecimal) -> BigDecimal:
     return BigDecimal(x.coefficient.copy(), x.number_of_digits() - 1, x.sign)
 
 
-def _leading_sum(terms: List[BigDecimal], digits: Int) raises -> BigDecimal:
+def _leading_sum(
+    terms: List[BigDecimal], digits: Int
+) raises BaseError -> BigDecimal:
     """Returns a sum without the terms too small to matter.
 
     Args:
@@ -1885,7 +1895,7 @@ def _leading_sum(terms: List[BigDecimal], digits: Int) raises -> BigDecimal:
         the exact sum is.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
     """
     var left = List[BigDecimal]()
     for term in terms:

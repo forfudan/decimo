@@ -80,6 +80,7 @@ from decimo.bigfloat.rounding import (
     working_width,
 )
 from decimo.bigint.bigint import BigInt
+from decimo.errors import BaseError
 from decimo.rounding_mode import RoundingMode
 
 
@@ -94,7 +95,7 @@ is wider, because the working width grows with the width asked for.
 """
 
 
-def _saturation_magnitude(width: Int) raises -> BigFloat:
+def _saturation_magnitude(width: Int) raises BaseError -> BigFloat:
     """The `|x|` past which `e^-2|x|` cannot reach the last place of `width`.
 
     Args:
@@ -104,7 +105,7 @@ def _saturation_magnitude(width: Int) raises -> BigFloat:
         A bound on `|x|`. Past it `tanh(x)` is within half a unit of one.
 
     Raises:
-        Error: Propagated from the construction.
+        BaseError: Propagated from the construction.
 
     Notes:
 
@@ -127,7 +128,9 @@ def _saturation_magnitude(width: Int) raises -> BigFloat:
     return BigFloat.from_int(bound, Int(bit_width(UInt(bound))) + 1)
 
 
-def _at_width(value: BigFloat, width: Int, negative: Bool) raises -> BigFloat:
+def _at_width(
+    value: BigFloat, width: Int, negative: Bool
+) raises BaseError -> BigFloat:
     """Rounds a working value into the width a kernel returns, with a sign.
 
     Args:
@@ -140,7 +143,7 @@ def _at_width(value: BigFloat, width: Int, negative: Bool) raises -> BigFloat:
         The value at `width` bits with that sign.
 
     Raises:
-        Error: Propagated from the rounding.
+        BaseError: Propagated from the rounding.
     """
     return BigFloat.from_rounded_parts(
         value.significand, value.exponent, width, negative
@@ -152,7 +155,7 @@ def _at_width(value: BigFloat, width: Int, negative: Bool) raises -> BigFloat:
 # ===----------------------------------------------------------------------=== #
 
 
-def _sinh_kernel(x: BigFloat, width: Int) raises -> BigFloat:
+def _sinh_kernel(x: BigFloat, width: Int) raises BaseError -> BigFloat:
     """`sinh(x)` to `width` bits.
 
     Args:
@@ -163,7 +166,7 @@ def _sinh_kernel(x: BigFloat, width: Int) raises -> BigFloat:
         The value, within `_HYPERBOLIC_SLACK` units of the last place.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
 
     Notes:
 
@@ -205,7 +208,7 @@ def _sinh_kernel(x: BigFloat, width: Int) raises -> BigFloat:
     )
 
 
-def _cosh_kernel(x: BigFloat, width: Int) raises -> BigFloat:
+def _cosh_kernel(x: BigFloat, width: Int) raises BaseError -> BigFloat:
     """`cosh(x)` to `width` bits.
 
     Args:
@@ -216,7 +219,7 @@ def _cosh_kernel(x: BigFloat, width: Int) raises -> BigFloat:
         The value, within `_HYPERBOLIC_SLACK` units of the last place.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
 
     Notes:
 
@@ -252,7 +255,7 @@ def _cosh_kernel(x: BigFloat, width: Int) raises -> BigFloat:
     )
 
 
-def _tanh_kernel(x: BigFloat, width: Int) raises -> BigFloat:
+def _tanh_kernel(x: BigFloat, width: Int) raises BaseError -> BigFloat:
     """`tanh(x)` to `width` bits.
 
     Args:
@@ -263,7 +266,7 @@ def _tanh_kernel(x: BigFloat, width: Int) raises -> BigFloat:
         The value, within `_HYPERBOLIC_SLACK` units of the last place.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
 
     Notes:
 
@@ -302,7 +305,7 @@ def _tanh_kernel(x: BigFloat, width: Int) raises -> BigFloat:
     )
 
 
-def _is_far_above_one(x: BigFloat, width: Int) raises -> Bool:
+def _is_far_above_one(x: BigFloat, width: Int) raises BaseError -> Bool:
     """Whether `x` is large enough that `ln(2|x|)` is the whole answer.
 
     Args:
@@ -313,7 +316,7 @@ def _is_far_above_one(x: BigFloat, width: Int) raises -> Bool:
         True when `|x|` is at least `2^(width/2 + 2)`.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
 
     Notes:
 
@@ -328,7 +331,7 @@ def _is_far_above_one(x: BigFloat, width: Int) raises -> Bool:
     return leading_bit_position(x) >= BigInt(width // 2 + 2)
 
 
-def _arcsinh_kernel(x: BigFloat, width: Int) raises -> BigFloat:
+def _arcsinh_kernel(x: BigFloat, width: Int) raises BaseError -> BigFloat:
     """`arcsinh(x)` to `width` bits.
 
     Args:
@@ -339,7 +342,7 @@ def _arcsinh_kernel(x: BigFloat, width: Int) raises -> BigFloat:
         The value, within `_HYPERBOLIC_SLACK` units of the last place.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
 
     Notes:
 
@@ -394,7 +397,7 @@ def _arcsinh_kernel(x: BigFloat, width: Int) raises -> BigFloat:
     return _at_width(result, width, x.sign)
 
 
-def _arccosh_kernel(x: BigFloat, width: Int) raises -> BigFloat:
+def _arccosh_kernel(x: BigFloat, width: Int) raises BaseError -> BigFloat:
     """`arccosh(x)` to `width` bits.
 
     Args:
@@ -406,7 +409,7 @@ def _arccosh_kernel(x: BigFloat, width: Int) raises -> BigFloat:
         NaN where the function has no real value.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
 
     Notes:
 
@@ -476,7 +479,7 @@ def _arccosh_kernel(x: BigFloat, width: Int) raises -> BigFloat:
     return _at_width(result, width, False)
 
 
-def _arctanh_kernel(x: BigFloat, width: Int) raises -> BigFloat:
+def _arctanh_kernel(x: BigFloat, width: Int) raises BaseError -> BigFloat:
     """`arctanh(x)` to `width` bits.
 
     Args:
@@ -488,7 +491,7 @@ def _arctanh_kernel(x: BigFloat, width: Int) raises -> BigFloat:
         infinity at the ends of the interval, or a NaN outside it.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
 
     Notes:
 
@@ -552,7 +555,7 @@ def _arctanh_kernel(x: BigFloat, width: Int) raises -> BigFloat:
 
 def _saturated_tanh(
     precision: Int, rounding_mode: RoundingMode, negative: Bool
-) raises -> BigFloat:
+) raises BaseError -> BigFloat:
     """`tanh` of an argument past `_saturation_magnitude(precision)`.
 
     Args:
@@ -565,7 +568,7 @@ def _saturated_tanh(
         round that way.
 
     Raises:
-        Error: Propagated from the construction.
+        BaseError: Propagated from the construction.
 
     Notes:
 
@@ -625,7 +628,7 @@ def sinh(
     x: BigFloat,
     precision: Int,
     rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
-) raises -> BigFloat:
+) raises BaseError -> BigFloat:
     """The hyperbolic sine of a value, correctly rounded.
 
     Args:
@@ -640,7 +643,7 @@ def sinh(
         ValueError: If `precision` is not positive.
         OverflowError: If the answer's exponent would not fit in an `Int`,
             which an argument from `2^62` up already asks for.
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
 
     Notes:
 
@@ -670,7 +673,7 @@ def cosh(
     x: BigFloat,
     precision: Int,
     rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
-) raises -> BigFloat:
+) raises BaseError -> BigFloat:
     """The hyperbolic cosine of a value, correctly rounded.
 
     Args:
@@ -685,7 +688,7 @@ def cosh(
     Raises:
         ValueError: If `precision` is not positive.
         OverflowError: If the answer's exponent would not fit in an `Int`.
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
 
     Notes:
 
@@ -733,7 +736,7 @@ def tanh(
     x: BigFloat,
     precision: Int,
     rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
-) raises -> BigFloat:
+) raises BaseError -> BigFloat:
     """The hyperbolic tangent of a value, correctly rounded.
 
     Args:
@@ -750,7 +753,7 @@ def tanh(
 
     Raises:
         ValueError: If `precision` is not positive.
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
 
     Notes:
 
@@ -801,7 +804,7 @@ def arcsinh(
     x: BigFloat,
     precision: Int,
     rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
-) raises -> BigFloat:
+) raises BaseError -> BigFloat:
     """The inverse hyperbolic sine of a value, correctly rounded.
 
     Args:
@@ -814,7 +817,7 @@ def arcsinh(
 
     Raises:
         ValueError: If `precision` is not positive.
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
 
     Notes:
 
@@ -843,7 +846,7 @@ def arccosh(
     x: BigFloat,
     precision: Int,
     rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
-) raises -> BigFloat:
+) raises BaseError -> BigFloat:
     """The inverse hyperbolic cosine of a value, correctly rounded.
 
     Args:
@@ -857,7 +860,7 @@ def arccosh(
 
     Raises:
         ValueError: If `precision` is not positive.
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
 
     Notes:
 
@@ -875,7 +878,7 @@ def arctanh(
     x: BigFloat,
     precision: Int,
     rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
-) raises -> BigFloat:
+) raises BaseError -> BigFloat:
     """The inverse hyperbolic tangent of a value, correctly rounded.
 
     Args:
@@ -889,7 +892,7 @@ def arctanh(
 
     Raises:
         ValueError: If `precision` is not positive.
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
 
     Notes:
 

@@ -56,6 +56,7 @@ from decimo.bigint.chudnovsky import (
     chudnovsky_split_dropping_p,
 )
 import decimo.bigint.exponential as bigint_exponential
+from decimo.errors import BaseError
 from decimo.rounding_mode import RoundingMode
 
 
@@ -98,7 +99,9 @@ def _series_scale(width: Int) -> Int:
     return width + Int(bit_width(UInt(width))) + 8
 
 
-def _arctangent_of_reciprocal(denominator: Int, width: Int) raises -> BigInt:
+def _arctangent_of_reciprocal(
+    denominator: Int, width: Int
+) raises BaseError -> BigInt:
     """`arctan(1 / denominator)` as an integer scaled by `2^width`.
 
     Args:
@@ -109,7 +112,7 @@ def _arctangent_of_reciprocal(denominator: Int, width: Int) raises -> BigInt:
         The scaled value, within a few units of the true one on either side.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
 
     Notes:
 
@@ -146,7 +149,7 @@ def _arctangent_of_reciprocal(denominator: Int, width: Int) raises -> BigInt:
 
 def _arctangent_hyperbolic_of_reciprocal(
     denominator: Int, width: Int
-) raises -> BigInt:
+) raises BaseError -> BigInt:
     """`arctanh(1 / denominator)` as an integer scaled by `2^width`.
 
     Args:
@@ -157,7 +160,7 @@ def _arctangent_hyperbolic_of_reciprocal(
         The scaled value, below the true one by less than two units.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
 
     Notes:
 
@@ -181,7 +184,7 @@ def _arctangent_hyperbolic_of_reciprocal(
         k += 1
 
 
-def _pi_computed(width: Int) raises -> BigFloat:
+def _pi_computed(width: Int) raises BaseError -> BigFloat:
     """Pi to `width` bits, by the Chudnovsky series.
 
     Args:
@@ -191,7 +194,7 @@ def _pi_computed(width: Int) raises -> BigFloat:
         Pi, within `_CONSTANT_SLACK` units of the last place.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
 
     Notes:
 
@@ -248,7 +251,7 @@ def _pi_computed(width: Int) raises -> BigFloat:
     return BigFloat.from_rounded_parts(total, -places, width, False)
 
 
-def _pi_by_machin(width: Int) raises -> BigFloat:
+def _pi_by_machin(width: Int) raises BaseError -> BigFloat:
     """Pi to `width` bits, by Machin's formula.
 
     Args:
@@ -258,7 +261,7 @@ def _pi_by_machin(width: Int) raises -> BigFloat:
         Pi, within `_CONSTANT_SLACK` units of the last place.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
 
     Notes:
 
@@ -274,7 +277,7 @@ def _pi_by_machin(width: Int) raises -> BigFloat:
     return BigFloat.from_rounded_parts(total, -scale, width, False)
 
 
-def _ln2_computed(width: Int) raises -> BigFloat:
+def _ln2_computed(width: Int) raises BaseError -> BigFloat:
     """The natural logarithm of two to `width` bits.
 
     Args:
@@ -284,14 +287,14 @@ def _ln2_computed(width: Int) raises -> BigFloat:
         The logarithm, within `_CONSTANT_SLACK` units of the last place.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
     """
     var scale = _series_scale(width)
     var total = BigInt(2) * _arctangent_hyperbolic_of_reciprocal(3, scale)
     return BigFloat.from_rounded_parts(total, -scale, width, False)
 
 
-def _ln10_computed(width: Int) raises -> BigFloat:
+def _ln10_computed(width: Int) raises BaseError -> BigFloat:
     """The natural logarithm of ten to `width` bits.
 
     Args:
@@ -301,7 +304,7 @@ def _ln10_computed(width: Int) raises -> BigFloat:
         The logarithm, within `_CONSTANT_SLACK` units of the last place.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
 
     Notes:
 
@@ -329,7 +332,7 @@ def _ln10_computed(width: Int) raises -> BigFloat:
     return BigFloat.from_rounded_parts(total, -scale, width, False)
 
 
-def _ln_two_pi_computed(width: Int) raises -> BigFloat:
+def _ln_two_pi_computed(width: Int) raises BaseError -> BigFloat:
     """The natural logarithm of `2 pi` to `width` bits.
 
     Args:
@@ -339,7 +342,7 @@ def _ln_two_pi_computed(width: Int) raises -> BigFloat:
         The logarithm, within `_CONSTANT_SLACK` units of the last place.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
 
     Notes:
 
@@ -362,7 +365,7 @@ def _ln_two_pi_computed(width: Int) raises -> BigFloat:
     )
 
 
-def _euler_gamma_computed(width: Int) raises -> BigFloat:
+def _euler_gamma_computed(width: Int) raises BaseError -> BigFloat:
     """Euler's constant, 0.5772..., to `width` bits.
 
     Args:
@@ -372,7 +375,7 @@ def _euler_gamma_computed(width: Int) raises -> BigFloat:
         The constant, within `_CONSTANT_SLACK` units of the last place.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
 
     Notes:
 
@@ -426,7 +429,7 @@ def _euler_gamma_computed(width: Int) raises -> BigFloat:
     return BigFloat.from_rounded_parts(total, -scale, width, False)
 
 
-def _e_computed(width: Int) raises -> BigFloat:
+def _e_computed(width: Int) raises BaseError -> BigFloat:
     """Euler's number to `width` bits, as the sum of the reciprocal factorials.
 
     Args:
@@ -436,7 +439,7 @@ def _e_computed(width: Int) raises -> BigFloat:
         The number, within `_CONSTANT_SLACK` units of the last place.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
     """
     var scale = _series_scale(width)
     var term = BigInt.one() << scale
@@ -533,7 +536,7 @@ which documents itself as unsafe to use from two threads at once.
 """
 
 
-def _computed(which: Int, width: Int) raises -> BigFloat:
+def _computed(which: Int, width: Int) raises BaseError -> BigFloat:
     """One of the constants, computed rather than remembered.
 
     Args:
@@ -546,7 +549,7 @@ def _computed(which: Int, width: Int) raises -> BigFloat:
         The value, within `_CONSTANT_SLACK` units of the last place.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
     """
     if which == 0:
         return _pi_computed(width)
@@ -561,7 +564,7 @@ def _computed(which: Int, width: Int) raises -> BigFloat:
     return _euler_gamma_computed(width)
 
 
-def _truncated(value: BigFloat, width: Int) raises -> BigFloat:
+def _truncated(value: BigFloat, width: Int) raises BaseError -> BigFloat:
     """A held constant cut down to a narrower width.
 
     Args:
@@ -573,7 +576,7 @@ def _truncated(value: BigFloat, width: Int) raises -> BigFloat:
         the last place of that width.
 
     Raises:
-        Error: Propagated from the rounding.
+        BaseError: Propagated from the rounding.
 
     Notes:
 
@@ -606,7 +609,7 @@ def _narrow_target(width: Int) -> Int:
     return target
 
 
-def _cached(which: Int, width: Int) raises -> BigFloat:
+def _cached(which: Int, width: Int) raises BaseError -> BigFloat:
     """One of the constants, from the cache where the cache has it.
 
     Args:
@@ -622,7 +625,7 @@ def _cached(which: Int, width: Int) raises -> BigFloat:
         and so nothing here.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
     """
     var cache = _SHARED_CONSTANTS.get_or_create_ptr()
     if cache[].busy.fetch_add(1) != 0:
@@ -669,7 +672,7 @@ def _cached(which: Int, width: Int) raises -> BigFloat:
         raise error
 
 
-def _pi_kernel(width: Int) raises -> BigFloat:
+def _pi_kernel(width: Int) raises BaseError -> BigFloat:
     """Pi to `width` bits, from the cache where it is there.
 
     Args:
@@ -679,12 +682,12 @@ def _pi_kernel(width: Int) raises -> BigFloat:
         The value, within `_CONSTANT_SLACK` units of the last place.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
     """
     return _cached(0, width)
 
 
-def _ln2_kernel(width: Int) raises -> BigFloat:
+def _ln2_kernel(width: Int) raises BaseError -> BigFloat:
     """The natural logarithm of two to `width` bits, from the cache.
 
     Args:
@@ -694,12 +697,12 @@ def _ln2_kernel(width: Int) raises -> BigFloat:
         The value, within `_CONSTANT_SLACK` units of the last place.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
     """
     return _cached(1, width)
 
 
-def _ln10_kernel(width: Int) raises -> BigFloat:
+def _ln10_kernel(width: Int) raises BaseError -> BigFloat:
     """The natural logarithm of ten to `width` bits, from the cache.
 
     Args:
@@ -709,12 +712,12 @@ def _ln10_kernel(width: Int) raises -> BigFloat:
         The value, within `_CONSTANT_SLACK` units of the last place.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
     """
     return _cached(3, width)
 
 
-def _e_kernel(width: Int) raises -> BigFloat:
+def _e_kernel(width: Int) raises BaseError -> BigFloat:
     """Euler's number to `width` bits, from the cache.
 
     Args:
@@ -724,12 +727,12 @@ def _e_kernel(width: Int) raises -> BigFloat:
         The value, within `_CONSTANT_SLACK` units of the last place.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
     """
     return _cached(2, width)
 
 
-def ln_two_pi_at_width(width: Int) raises -> BigFloat:
+def ln_two_pi_at_width(width: Int) raises BaseError -> BigFloat:
     """The natural logarithm of `2 pi` to `width` bits, from the cache.
 
     Args:
@@ -739,12 +742,12 @@ def ln_two_pi_at_width(width: Int) raises -> BigFloat:
         The value, within `_CONSTANT_SLACK` units of the last place.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
     """
     return _cached(4, width)
 
 
-def euler_gamma_at_width(width: Int) raises -> BigFloat:
+def euler_gamma_at_width(width: Int) raises BaseError -> BigFloat:
     """Euler's constant, 0.5772..., to `width` bits, from the cache.
 
     Args:
@@ -754,7 +757,7 @@ def euler_gamma_at_width(width: Int) raises -> BigFloat:
         The value, within `_CONSTANT_SLACK` units of the last place.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
     """
     return _cached(5, width)
 
@@ -762,7 +765,7 @@ def euler_gamma_at_width(width: Int) raises -> BigFloat:
 def pi(
     precision: Int,
     rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
-) raises -> BigFloat:
+) raises BaseError -> BigFloat:
     """Pi, correctly rounded.
 
     Args:
@@ -775,7 +778,7 @@ def pi(
     Raises:
         ValueError: If `precision` is not positive, or above
             `MAX_PRECISION`.
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
     """
     _ = checked_precision(precision, "pi()")
     return round_by_deciding[_pi_kernel, _CONSTANT_SLACK](
@@ -786,7 +789,7 @@ def pi(
 def ln2(
     precision: Int,
     rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
-) raises -> BigFloat:
+) raises BaseError -> BigFloat:
     """The natural logarithm of two, correctly rounded.
 
     Args:
@@ -799,7 +802,7 @@ def ln2(
     Raises:
         ValueError: If `precision` is not positive, or above
             `MAX_PRECISION`.
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
 
     Notes:
 
@@ -815,7 +818,7 @@ def ln2(
 def e(
     precision: Int,
     rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
-) raises -> BigFloat:
+) raises BaseError -> BigFloat:
     """Euler's number, correctly rounded.
 
     Args:
@@ -828,7 +831,7 @@ def e(
     Raises:
         ValueError: If `precision` is not positive, or above
             `MAX_PRECISION`.
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
     """
     _ = checked_precision(precision, "e()")
     return round_by_deciding[_e_kernel, _CONSTANT_SLACK](
@@ -839,7 +842,7 @@ def e(
 def ln10(
     precision: Int,
     rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
-) raises -> BigFloat:
+) raises BaseError -> BigFloat:
     """The natural logarithm of ten, correctly rounded.
 
     Args:
@@ -852,7 +855,7 @@ def ln10(
     Raises:
         ValueError: If `precision` is not positive, or above
             `MAX_PRECISION`.
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
 
     Notes:
 

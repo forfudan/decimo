@@ -49,6 +49,7 @@ from decimo.bigfloat.constants import (
 )
 from decimo.bigfloat.exponential import round_by_deciding
 from decimo.bigint.bigint import BigInt
+from decimo.errors import BaseError
 from decimo.rounding_mode import RoundingMode
 
 
@@ -634,7 +635,7 @@ def test_a_wider_answer_truncates_to_a_narrower_one() raises:
         )
 
 
-def _kernel_on_the_boundary(width: Int) raises -> BigFloat:
+def _kernel_on_the_boundary(width: Int) raises BaseError -> BigFloat:
     """A value sitting exactly on a ten-bit rounding boundary, at any width.
 
     Args:

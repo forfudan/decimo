@@ -63,7 +63,7 @@ from decimo.bigfloat.rounding import (
 )
 from decimo.bigint.bigint import BigInt
 from decimo.bigint.special import product_range
-from decimo.errors import OverflowError
+from decimo.errors import BaseError, OverflowError
 from decimo.rounding_mode import RoundingMode
 
 
@@ -121,7 +121,7 @@ struct Scaled[radix: Int](Copyable, Movable):
         """
         return self.value.is_zero()
 
-    def to_float(self, bits: Int) raises -> BigFloat:
+    def to_float(self, bits: Int) raises BaseError -> BigFloat:
         """The nearest float.
 
         Args:
@@ -131,7 +131,7 @@ struct Scaled[radix: Int](Copyable, Movable):
             The float.
 
         Raises:
-            Error: Propagated from the conversion.
+            BaseError: Propagated from the conversion.
         """
         if self.value.is_zero():
             return BigFloat.zero(bits)
@@ -154,7 +154,7 @@ struct Scaled[radix: Int](Copyable, Movable):
                 sign=self.value.is_negative(),
             )
 
-    def plus(self, other: Self) raises -> Optional[Self]:
+    def plus(self, other: Self) raises BaseError -> Optional[Self]:
         """The exact sum, if it is not too long to build.
 
         Args:
@@ -164,7 +164,7 @@ struct Scaled[radix: Int](Copyable, Movable):
             The sum, or nothing when the exponents are too far apart.
 
         Raises:
-            Error: Propagated from the arithmetic.
+            BaseError: Propagated from the arithmetic.
         """
         if self.is_zero():
             return other.copy()
@@ -182,7 +182,7 @@ struct Scaled[radix: Int](Copyable, Movable):
         )
 
 
-def _power(radix: Int, exponent: Int) raises -> BigInt:
+def _power(radix: Int, exponent: Int) raises BaseError -> BigInt:
     """`radix^exponent`.
 
     Args:
@@ -193,7 +193,7 @@ def _power(radix: Int, exponent: Int) raises -> BigInt:
         The power.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
     """
     if radix == 2:
         return BigInt.one() << exponent
@@ -215,14 +215,14 @@ struct _Nearest[radix: Int](Copyable, Movable):
     var rest: Scaled[Self.radix]
     """The argument less the integer, exactly."""
 
-    def __init__(out self, x: Scaled[Self.radix]) raises:
+    def __init__(out self, x: Scaled[Self.radix]) raises BaseError:
         """Splits an argument.
 
         Args:
             x: The argument.
 
         Raises:
-            Error: Propagated from the arithmetic.
+            BaseError: Propagated from the arithmetic.
         """
         self.rest = Scaled[Self.radix](BigInt.zero(), 0)
         self.is_odd = False
@@ -247,7 +247,7 @@ struct _Nearest[radix: Int](Copyable, Movable):
 
     def integer(
         self, x: Scaled[Self.radix], bits: Int
-    ) raises -> Optional[BigInt]:
+    ) raises BaseError -> Optional[BigInt]:
         """The integer, written out if it is not too long.
 
         Args:
@@ -258,7 +258,7 @@ struct _Nearest[radix: Int](Copyable, Movable):
             The integer, or nothing when it is longer.
 
         Raises:
-            Error: Propagated from the arithmetic.
+            BaseError: Propagated from the arithmetic.
         """
         if self.whole:
             return self.whole.copy()
@@ -316,7 +316,7 @@ struct BetaArguments[radix: Int](Copyable, Movable):
 
     def __init__(
         out self, var a: Scaled[Self.radix], var b: Scaled[Self.radix]
-    ) raises:
+    ) raises BaseError:
         """Prepares two arguments.
 
         Args:
@@ -324,7 +324,7 @@ struct BetaArguments[radix: Int](Copyable, Movable):
             b: The second argument, not zero, without trailing zeros.
 
         Raises:
-            Error: Propagated from the arithmetic.
+            BaseError: Propagated from the arithmetic.
 
         Notes:
 
@@ -364,14 +364,14 @@ struct BetaArguments[radix: Int](Copyable, Movable):
         self.a = a^
         self.b = b^
 
-    def sum_is_a_pole(self) raises -> Bool:
+    def sum_is_a_pole(self) raises BaseError -> Bool:
         """Whether `a + b` is zero or a negative integer.
 
         Returns:
             True when it is.
 
         Raises:
-            Error: Propagated from the arithmetic.
+            BaseError: Propagated from the arithmetic.
         """
         if not self.rest or not self.rest.value().is_zero():
             return False
@@ -380,7 +380,7 @@ struct BetaArguments[radix: Int](Copyable, Movable):
             return sum.is_zero() or sum.value.is_negative()
         return self.sum_to_float(64).sign
 
-    def is_at_a_pole(self) raises -> Bool:
+    def is_at_a_pole(self) raises BaseError -> Bool:
         """Whether `beta` is infinite here, or has no limit.
 
         Returns:
@@ -388,7 +388,7 @@ struct BetaArguments[radix: Int](Copyable, Movable):
             is a positive integer and the sum is zero or negative.
 
         Raises:
-            Error: Propagated from the arithmetic.
+            BaseError: Propagated from the arithmetic.
         """
         var a = self.near_a.is_a_pole(self.a)
         var b = self.near_b.is_a_pole(self.b)
@@ -397,14 +397,14 @@ struct BetaArguments[radix: Int](Copyable, Movable):
         ref other = self.near_b if a else self.near_a
         return (a and b) or not other.rest.is_zero() or not self.sum_is_a_pole()
 
-    def is_a_zero(self) raises -> Bool:
+    def is_a_zero(self) raises BaseError -> Bool:
         """Whether `beta` is zero here.
 
         Returns:
             True when only the sum is zero or a negative integer.
 
         Raises:
-            Error: Propagated from the arithmetic.
+            BaseError: Propagated from the arithmetic.
         """
         return (
             self.sum_is_a_pole()
@@ -412,7 +412,7 @@ struct BetaArguments[radix: Int](Copyable, Movable):
             and not self.near_b.is_a_pole(self.b)
         )
 
-    def sum_to_float(self, bits: Int) raises -> BigFloat:
+    def sum_to_float(self, bits: Int) raises BaseError -> BigFloat:
         """`a + b`, rounded once.
 
         Args:
@@ -423,7 +423,7 @@ struct BetaArguments[radix: Int](Copyable, Movable):
             nothing cancels.
 
         Raises:
-            Error: Propagated from the arithmetic.
+            BaseError: Propagated from the arithmetic.
         """
         if self.sum:
             return self.sum.value().to_float(bits)
@@ -431,7 +431,7 @@ struct BetaArguments[radix: Int](Copyable, Movable):
             self.a.to_float(bits + 2), self.b.to_float(bits + 2), bits
         )
 
-    def rest_to_float(self, bits: Int) raises -> BigFloat:
+    def rest_to_float(self, bits: Int) raises BaseError -> BigFloat:
         """What `a + b` is away from the nearest integer, rounded once.
 
         Args:
@@ -441,7 +441,7 @@ struct BetaArguments[radix: Int](Copyable, Movable):
             The distance, up to an integer the sine does not see.
 
         Raises:
-            Error: Propagated from the arithmetic.
+            BaseError: Propagated from the arithmetic.
         """
         if self.rest:
             return self.rest.value().to_float(bits)
@@ -459,7 +459,7 @@ struct BetaArguments[radix: Int](Copyable, Movable):
 
 def _log_of_one_plus_ratio(
     y: BigFloat, x: BigFloat, working: Int
-) raises -> BigFloat:
+) raises BaseError -> BigFloat:
     """`ln(1 + y/x)` for `y` at most `x`, both positive.
 
     Args:
@@ -471,7 +471,7 @@ def _log_of_one_plus_ratio(
         The logarithm, within a few units however small it is.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
 
     Notes:
 
@@ -488,7 +488,7 @@ def _log_of_one_plus_ratio(
 
 def _beta_of_positive(
     first: BigFloat, second: BigFloat, width: Int
-) raises -> BigFloat:
+) raises BaseError -> BigFloat:
     """`beta(x, y)` for two positive arguments.
 
     Args:
@@ -501,7 +501,7 @@ def _beta_of_positive(
 
     Raises:
         OverflowError: If the value is too small to represent.
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
 
     Notes:
 
@@ -622,7 +622,7 @@ def _beta_of_positive(
     )
 
 
-def _raise_out_of_range() raises:
+def _raise_out_of_range() raises BaseError:
     """Raises for a result that no exponent can hold.
 
     Raises:
@@ -634,7 +634,7 @@ def _raise_out_of_range() raises:
     )
 
 
-def _stirling_float(z: BigFloat, working: Int) raises -> BigFloat:
+def _stirling_float(z: BigFloat, working: Int) raises BaseError -> BigFloat:
     """The sum in Stirling's series.
 
     Args:
@@ -645,7 +645,7 @@ def _stirling_float(z: BigFloat, working: Int) raises -> BigFloat:
         The sum, to an absolute error of a few units.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
     """
     var total = _stirling_sum(z, working)
     if total.is_zero():
@@ -655,7 +655,7 @@ def _stirling_float(z: BigFloat, working: Int) raises -> BigFloat:
 
 def beta_at_width[
     radix: Int
-](arguments: BetaArguments[radix], width: Int) raises -> BigFloat:
+](arguments: BetaArguments[radix], width: Int) raises BaseError -> BigFloat:
     """`beta(a, b)` to `width` bits.
 
     Parameters:
@@ -672,7 +672,7 @@ def beta_at_width[
 
     Raises:
         OverflowError: If the value is too large or too small to represent.
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
 
     Notes:
 
@@ -818,7 +818,7 @@ struct NearFraction(Copyable, Movable):
         self.room = room^
 
 
-def _index(whole: BigInt) raises -> BigInt:
+def _index(whole: BigInt) raises BaseError -> BigInt:
     """The `h` with `gamma(n) = h!`, or `1/gamma` next to a pole at `-h`.
 
     Args:
@@ -828,14 +828,14 @@ def _index(whole: BigInt) raises -> BigInt:
         `n - 1` for a positive integer and `-n` for any other.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
     """
     if whole > BigInt.zero():
         return whole - BigInt.one()
     return -whole
 
 
-def _run(start: BigInt, step: BigInt, count: Int) raises -> BigInt:
+def _run(start: BigInt, step: BigInt, count: Int) raises BaseError -> BigInt:
     """`start (start + step) ... `, with `count` factors.
 
     Args:
@@ -847,7 +847,7 @@ def _run(start: BigInt, step: BigInt, count: Int) raises -> BigInt:
         The product, one when there are none.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
     """
     var product = BigInt.one()
     var factor = start.copy()
@@ -859,7 +859,7 @@ def _run(start: BigInt, step: BigInt, count: Int) raises -> BigInt:
 
 def _fraction_of_integers(
     a: BigInt, b: BigInt, limit: Int
-) raises -> Optional[Tuple[BigInt, BigInt]]:
+) raises BaseError -> Optional[Tuple[BigInt, BigInt]]:
     """The factorials in `beta` next to two integers.
 
     Args:
@@ -874,7 +874,7 @@ def _fraction_of_integers(
         that takes too many factors.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
 
     Notes:
 
@@ -932,7 +932,9 @@ def _fraction_of_integers(
 
 def rational_beta[
     radix: Int
-](arguments: BetaArguments[radix], bits: Int) raises -> Optional[NearFraction]:
+](arguments: BetaArguments[radix], bits: Int) raises BaseError -> Optional[
+    NearFraction
+]:
     """`beta(a, b)` when an argument is a small positive integer.
 
     Parameters:
@@ -947,7 +949,7 @@ def rational_beta[
         the fraction is too long to be worth building.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
 
     Notes:
 
@@ -1000,7 +1002,7 @@ def rational_beta[
 
 def _side_and_room(
     total: BigFloat, doubt: BigInt
-) raises -> Optional[Tuple[Int, BigInt]]:
+) raises BaseError -> Optional[Tuple[Int, BigInt]]:
     """Reads a relative correction whose size is only known roughly.
 
     Args:
@@ -1012,7 +1014,7 @@ def _side_and_room(
         nothing when the doubt is larger.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
     """
     if total.is_zero():
         return None
@@ -1024,7 +1026,7 @@ def _side_and_room(
 
 def _harmonic_difference(
     low: BigInt, high: BigInt, working: Int
-) raises -> BigFloat:
+) raises BaseError -> BigFloat:
     """`H(low) - H(high)` for the harmonic numbers.
 
     Args:
@@ -1036,7 +1038,7 @@ def _harmonic_difference(
         The difference, and exactly zero when the two are the same.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
     """
     if low == high:
         return BigFloat.zero(working)
@@ -1050,7 +1052,9 @@ def _harmonic_difference(
 
 def _next_to_two_integers[
     radix: Int
-](arguments: BetaArguments[radix], bits: Int) raises -> Optional[NearFraction]:
+](arguments: BetaArguments[radix], bits: Int) raises BaseError -> Optional[
+    NearFraction
+]:
     """`beta(a, b)` when both arguments are integers or extremely close to one.
 
     Parameters:
@@ -1064,7 +1068,7 @@ def _next_to_two_integers[
         The fraction next to the value, or nothing.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
 
     Notes:
 
@@ -1216,9 +1220,9 @@ def _next_to_two_integers[
 
 def _next_to_one_integer[
     radix: Int
-](arguments: BetaArguments[radix], bits: Int, swapped: Bool) raises -> Optional[
-    NearFraction
-]:
+](
+    arguments: BetaArguments[radix], bits: Int, swapped: Bool
+) raises BaseError -> Optional[NearFraction]:
     """`beta(a, b)` when `a` is extremely close to an integer and `b` is not.
 
     Parameters:
@@ -1233,7 +1237,7 @@ def _next_to_one_integer[
         The fraction next to the value, or nothing.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
 
     Notes:
 
@@ -1320,9 +1324,9 @@ def _next_to_one_integer[
 
 def _far_out[
     radix: Int
-](arguments: BetaArguments[radix], bits: Int, swapped: Bool) raises -> Optional[
-    NearFraction
-]:
+](
+    arguments: BetaArguments[radix], bits: Int, swapped: Bool
+) raises BaseError -> Optional[NearFraction]:
     """`beta(a, b)` when `b` is a very large integer and `a` is close to one.
 
     Parameters:
@@ -1337,7 +1341,7 @@ def _far_out[
         The fraction next to the value, or nothing.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
 
     Notes:
 
@@ -1438,7 +1442,9 @@ def _far_out[
 
 def fraction_beside_beta[
     radix: Int
-](arguments: BetaArguments[radix], bits: Int) raises -> Optional[NearFraction]:
+](arguments: BetaArguments[radix], bits: Int) raises BaseError -> Optional[
+    NearFraction
+]:
     """A fraction that `beta(a, b)` is extremely close to, if there is one.
 
     Parameters:
@@ -1453,7 +1459,7 @@ def fraction_beside_beta[
         when no argument is close to an integer or very large.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
     """
     var needed = bits + 64
     for swapped in [False, True]:
@@ -1480,7 +1486,7 @@ def fraction_beside_beta[
 
 def _rounded_fraction(
     fraction: NearFraction, precision: Int, rounding_mode: RoundingMode
-) raises -> BigFloat:
+) raises BaseError -> BigFloat:
     """An exact fraction, rounded once.
 
     Args:
@@ -1493,7 +1499,7 @@ def _rounded_fraction(
 
     Raises:
         OverflowError: If the value is too large or too small to represent.
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
     """
     var magnitude = abs(fraction.numerator)
     var shift = max(
@@ -1520,7 +1526,7 @@ def _rounded_fraction(
     )
 
 
-def _exponent_in_range(exponent: BigInt) raises -> Int:
+def _exponent_in_range(exponent: BigInt) raises BaseError -> Int:
     """An exponent as an `Int`.
 
     Args:
@@ -1531,7 +1537,7 @@ def _exponent_in_range(exponent: BigInt) raises -> Int:
 
     Raises:
         OverflowError: If it does not fit.
-        Error: Propagated from the conversion.
+        BaseError: Propagated from the conversion.
     """
     if exponent > BigInt(Int.max) or exponent < BigInt(Int.min):
         _raise_out_of_range()
@@ -1540,7 +1546,7 @@ def _exponent_in_range(exponent: BigInt) raises -> Int:
 
 def _rounded_beside_fraction(
     fraction: NearFraction, precision: Int, rounding_mode: RoundingMode
-) raises -> Optional[BigFloat]:
+) raises BaseError -> Optional[BigFloat]:
     """The value next to a fraction, if the fraction is a float.
 
     Args:
@@ -1554,7 +1560,7 @@ def _rounded_beside_fraction(
 
     Raises:
         OverflowError: If the value is too large or too small to represent.
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
     """
     var twos = fraction.denominator.trailing_zeros()
     var parts = abs(fraction.numerator).__divmod__(fraction.denominator >> twos)
@@ -1577,7 +1583,7 @@ def _rounded_beside_fraction(
     return rounded_beside(exact, precision, rounding_mode, fraction.side < 0)
 
 
-def _as_scaled(x: BigFloat) raises -> Scaled[2]:
+def _as_scaled(x: BigFloat) raises BaseError -> Scaled[2]:
     """A float as an integer and a power of two.
 
     Args:
@@ -1587,7 +1593,7 @@ def _as_scaled(x: BigFloat) raises -> Scaled[2]:
         The same value, without trailing zeros.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
     """
     var tight = tightened(x)
     return Scaled[2](
@@ -1601,7 +1607,7 @@ def beta(
     b: BigFloat,
     precision: Int,
     rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
-) raises -> BigFloat:
+) raises BaseError -> BigFloat:
     """The beta function of two values, correctly rounded.
 
     Args:
@@ -1617,7 +1623,7 @@ def beta(
         ValueError: If `precision` is not positive.
         OverflowError: If the result is too large or too small to represent, or
             an argument is too close to the smallest exponent to work with.
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
 
     Notes:
 
@@ -1670,7 +1676,9 @@ def beta(
     )
 
 
-def _beta_kernel(a: BigFloat, b: BigFloat, width: Int) raises -> BigFloat:
+def _beta_kernel(
+    a: BigFloat, b: BigFloat, width: Int
+) raises BaseError -> BigFloat:
     """`beta(a, b)` to `width` bits, as the deciding loop calls it.
 
     Args:
@@ -1683,14 +1691,14 @@ def _beta_kernel(a: BigFloat, b: BigFloat, width: Int) raises -> BigFloat:
 
     Raises:
         OverflowError: If the value is too large or too small to represent.
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
     """
     return beta_at_width(BetaArguments[2](_as_scaled(a), _as_scaled(b)), width)
 
 
 def _beta_at_infinity(
     a: BigFloat, b: BigFloat, precision: Int
-) raises -> BigFloat:
+) raises BaseError -> BigFloat:
     """The limit of `beta` when an argument is an infinity.
 
     Args:
@@ -1702,7 +1710,7 @@ def _beta_at_infinity(
         The limit, or a NaN when there is none.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
 
     Notes:
 

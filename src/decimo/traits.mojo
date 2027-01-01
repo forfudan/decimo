@@ -41,10 +41,10 @@ Folding `sqrt` into `Numeric` would leave both unable to advertise a capability
 they demonstrably have, and would oblige every future numeric type to grow one.
 A consumer that needs both asks for `T: Numeric & Rootable`.
 
-Every operation is declared `raises`, which is the widest signature: a
-non-raising implementation satisfies a raising requirement, so `BigInt.__add__`
-conforms unchanged while `BigDecimal.__add__` -- which really can raise --
-conforms too.
+Every operation is declared `raises Self.Failure`, which comes from `Fallible`.
+It is `BaseError` for the types here and `Error` for a type that does not set it,
+so a type with plain `raises` conforms too. An operation that does not raise at
+all satisfies either, as `BigInt.__add__` does.
 
 `Movable` sits alongside `Copyable` in the supertraits because every method
 here hands back an owned `Self`. A caller that stores such a result, or returns
@@ -56,7 +56,17 @@ type already satisfies.
 """
 
 
-trait Numeric(Copyable, Deinitable, Movable, Writable):
+trait Fallible:
+    """A type that says what its operations raise.
+
+    A type that does not say so raises an `Error`, as a plain `raises` does.
+    """
+
+    comptime Failure: Copyable & Deinitable & Writable = Error
+    """What an operation raises."""
+
+
+trait Numeric(Copyable, Deinitable, Fallible, Movable, Writable):
     """A type closed under addition, subtraction and multiplication.
 
     Enough for the whole of dense linear algebra: matrix addition, scaling,
@@ -81,7 +91,7 @@ trait Numeric(Copyable, Deinitable, Movable, Writable):
         """
         ...
 
-    def __neg__(self) raises -> Self:
+    def __neg__(self) raises Self.Failure -> Self:
         """Returns the additive inverse.
 
         Returns:
@@ -92,7 +102,7 @@ trait Numeric(Copyable, Deinitable, Movable, Writable):
         """
         ...
 
-    def __add__(self, other: Self) raises -> Self:
+    def __add__(self, other: Self) raises Self.Failure -> Self:
         """Returns the sum of `self` and `other`.
 
         Args:
@@ -106,7 +116,7 @@ trait Numeric(Copyable, Deinitable, Movable, Writable):
         """
         ...
 
-    def __sub__(self, other: Self) raises -> Self:
+    def __sub__(self, other: Self) raises Self.Failure -> Self:
         """Returns `other` subtracted from `self`.
 
         Args:
@@ -120,7 +130,7 @@ trait Numeric(Copyable, Deinitable, Movable, Writable):
         """
         ...
 
-    def __mul__(self, other: Self) raises -> Self:
+    def __mul__(self, other: Self) raises Self.Failure -> Self:
         """Returns the product of `self` and `other`.
 
         Args:
@@ -134,7 +144,7 @@ trait Numeric(Copyable, Deinitable, Movable, Writable):
         """
         ...
 
-    def __truediv__(self, other: Self) raises -> Self:
+    def __truediv__(self, other: Self) raises Self.Failure -> Self:
         """Returns `self` divided by `other`.
 
         On an integral type this truncates toward zero, as `Int` does.
@@ -152,7 +162,7 @@ trait Numeric(Copyable, Deinitable, Movable, Writable):
         ...
 
 
-trait Rootable(Deinitable, Movable):
+trait Rootable(Deinitable, Fallible, Movable):
     """A type that can take the square root of one of its values.
 
     The bound that a Cholesky or QR factorisation needs, and nothing more. It
@@ -174,7 +184,7 @@ trait Rootable(Deinitable, Movable):
     that has had a square root all along.
     """
 
-    def sqrt(self) raises -> Self:
+    def sqrt(self) raises Self.Failure -> Self:
         """Returns the square root of `self`.
 
         Returns:
@@ -193,7 +203,7 @@ trait Rootable(Deinitable, Movable):
         ...
 
 
-trait Parsable:
+trait Parsable(Fallible):
     """A type that can be built from its decimal string form.
 
     The counterpart of `Writable`: `Parsable` reads a number back out of the
@@ -203,7 +213,7 @@ trait Parsable:
     """
 
     @staticmethod
-    def from_string(value: StringSpan) raises -> Self:
+    def from_string(value: StringSpan) raises Self.Failure -> Self:
         """Returns the value the decimal literal `value` denotes.
 
         Args:

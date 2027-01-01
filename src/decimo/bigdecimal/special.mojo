@@ -46,7 +46,7 @@ import decimo.bigfloat.erf as bigfloat_erf
 import decimo.bigfloat.gamma as bigfloat_gamma
 import decimo.bigfloat.zeta as bigfloat_zeta
 from decimo.bigint.bigint import BigInt
-from decimo.errors import OverflowError, RuntimeError, ValueError
+from decimo.errors import BaseError, OverflowError, RuntimeError, ValueError
 from decimo.rounding_mode import RoundingMode
 
 # Extra significant digits carried during a rounded factorial, on top of the
@@ -64,7 +64,7 @@ comptime FACTORIAL_MAX_INPUT = 1_000_000
 """The largest argument accepted by `factorial` (10^6)."""
 
 
-def factorial(x: BigDecimal, precision: Int = 0) raises -> BigDecimal:
+def factorial(x: BigDecimal, precision: Int = 0) raises BaseError -> BigDecimal:
     """Calculates the factorial of a non-negative integer value.
 
     Args:
@@ -128,7 +128,7 @@ def factorial(x: BigDecimal, precision: Int = 0) raises -> BigDecimal:
     return result.multiply(BigDecimal(1), precision)
 
 
-def product_range(low: Int, high: Int) raises -> BigDecimal:
+def product_range(low: Int, high: Int) raises BaseError -> BigDecimal:
     """Returns the exact product of the consecutive integers in `[low, high]`.
 
     The range is inclusive; an empty range (`low > high`) returns 1. Uses
@@ -143,7 +143,7 @@ def product_range(low: Int, high: Int) raises -> BigDecimal:
         `low * (low + 1) * ... * high` (1 when the range is empty).
 
     Raises:
-        Error: Propagated from an intermediate `BigDecimal` multiplication.
+        BaseError: Propagated from an intermediate `BigDecimal` multiplication.
     """
     if low > high:
         return BigDecimal(1)
@@ -155,7 +155,9 @@ def product_range(low: Int, high: Int) raises -> BigDecimal:
     return product_range(low, mid).multiply(product_range(mid + 1, high))
 
 
-def permutation(x: BigDecimal, k: Int, precision: Int = 0) raises -> BigDecimal:
+def permutation(
+    x: BigDecimal, k: Int, precision: Int = 0
+) raises BaseError -> BigDecimal:
     """Calculates the number of `k`-permutations of `n = x` items.
 
     `P(n, k) = n! / (n - k)!`. The result is exact when `precision == 0`; a
@@ -239,7 +241,7 @@ comptime _GAMMA_ROOM = 64
 """
 
 
-def _nearest_integer(x: BigDecimal) raises -> Tuple[Int, BigDecimal]:
+def _nearest_integer(x: BigDecimal) raises BaseError -> Tuple[Int, BigDecimal]:
     """The integer nearest to `x`, and what is left over.
 
     Args:
@@ -249,7 +251,7 @@ def _nearest_integer(x: BigDecimal) raises -> Tuple[Int, BigDecimal]:
         The integer `n`, and `x - n` exactly.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
     """
     if x.adjusted() < -1:
         return (0, x.copy())
@@ -258,7 +260,7 @@ def _nearest_integer(x: BigDecimal) raises -> Tuple[Int, BigDecimal]:
     return (Int(whole), rest^)
 
 
-def _check_gamma_domain(x: BigDecimal, function: String) raises:
+def _check_gamma_domain(x: BigDecimal, function: String) raises BaseError:
     """Raises when `x` is zero or a negative integer.
 
     Args:
@@ -291,7 +293,9 @@ def _bits_of_distance(distance: BigDecimal) -> Int:
     return (places * 10 + 2) // 3
 
 
-def _distance_to_a_pole(x: BigDecimal) raises -> Tuple[BigDecimal, BigDecimal]:
+def _distance_to_a_pole(
+    x: BigDecimal,
+) raises BaseError -> Tuple[BigDecimal, BigDecimal]:
     """The integer nearest to a negative `x`, and what is left over.
 
     Args:
@@ -301,7 +305,7 @@ def _distance_to_a_pole(x: BigDecimal) raises -> Tuple[BigDecimal, BigDecimal]:
         The integer `n`, and `x - n` exactly.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
     """
     if x.adjusted() < -1:
         return (BigDecimal.zero(), x.copy())
@@ -324,7 +328,9 @@ def _bits_before_the_point(x: BigDecimal) -> Int:
     return ((x.adjusted() + 1) * 10 + 2) // 3
 
 
-def _gamma_in_binary(x: BigDecimal, precision: Int) raises -> BigDecimal:
+def _gamma_in_binary(
+    x: BigDecimal, precision: Int
+) raises BaseError -> BigDecimal:
     """`gamma(x)` to `precision` digits, worked out in the binary layer.
 
     Args:
@@ -336,7 +342,7 @@ def _gamma_in_binary(x: BigDecimal, precision: Int) raises -> BigDecimal:
 
     Raises:
         OverflowError: If the value is too large or too small to represent.
-        Error: Propagated from the conversions or the binary function.
+        BaseError: Propagated from the conversions or the binary function.
 
     Notes:
 
@@ -358,7 +364,7 @@ def _gamma_in_binary(x: BigDecimal, precision: Int) raises -> BigDecimal:
 
 def _gamma_beside_an_exact_value(
     x: BigDecimal, precision: Int, rounding_mode: RoundingMode
-) raises -> Optional[BigDecimal]:
+) raises BaseError -> Optional[BigDecimal]:
     """`gamma(x)` when `x` is an integer or very close to one.
 
     Args:
@@ -370,7 +376,7 @@ def _gamma_beside_an_exact_value(
         The rounded value, or nothing when the deciding loop can settle.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
 
     Notes:
 
@@ -427,7 +433,7 @@ def _gamma_beside_an_exact_value(
 
 def gamma_rounded(
     x: BigDecimal, precision: Int, rounding_mode: RoundingMode
-) raises -> BigDecimal:
+) raises BaseError -> BigDecimal:
     """Returns `gamma(x)` rounded to `precision` digits, decided not assumed.
 
     Args:
@@ -441,7 +447,7 @@ def gamma_rounded(
     Raises:
         ValueError: If `x` is zero or a negative integer.
         OverflowError: If the result is too large or too small to represent.
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
     """
     _check_gamma_domain(x, "gamma()")
     if x.compare_absolute(BigDecimal(_GAMMA_LARGEST_ARGUMENT)) > 0:
@@ -459,7 +465,9 @@ def gamma_rounded(
     )
 
 
-def _lgamma_in_binary(x: BigDecimal, precision: Int) raises -> BigDecimal:
+def _lgamma_in_binary(
+    x: BigDecimal, precision: Int
+) raises BaseError -> BigDecimal:
     """`ln |gamma(x)|` to `precision` digits, worked out in the binary layer.
 
     Args:
@@ -470,7 +478,7 @@ def _lgamma_in_binary(x: BigDecimal, precision: Int) raises -> BigDecimal:
         The value, within `GAMMA_SLACK` units of the last place.
 
     Raises:
-        Error: Propagated from the conversions or the binary function, or if
+        BaseError: Propagated from the conversions or the binary function, or if
             the value is too close to zero to be found.
 
     Notes:
@@ -533,7 +541,7 @@ def _lgamma_in_binary(x: BigDecimal, precision: Int) raises -> BigDecimal:
 
 def lgamma_rounded(
     x: BigDecimal, precision: Int, rounding_mode: RoundingMode
-) raises -> BigDecimal:
+) raises BaseError -> BigDecimal:
     """Returns `ln |gamma(x)|` rounded to `precision` digits, decided.
 
     Args:
@@ -547,7 +555,7 @@ def lgamma_rounded(
     Raises:
         ValueError: If `x` is zero or a negative integer.
         OverflowError: If the result is too large to represent.
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
     """
     _check_gamma_domain(x, "lgamma()")
     if x == BigDecimal(1) or x == BigDecimal(2):
@@ -558,7 +566,9 @@ def lgamma_rounded(
     )
 
 
-def _digamma_in_binary(x: BigDecimal, precision: Int) raises -> BigDecimal:
+def _digamma_in_binary(
+    x: BigDecimal, precision: Int
+) raises BaseError -> BigDecimal:
     """`psi(x)` to `precision` digits, worked out in the binary layer.
 
     Args:
@@ -569,7 +579,7 @@ def _digamma_in_binary(x: BigDecimal, precision: Int) raises -> BigDecimal:
         The value, within `GAMMA_SLACK` units of the last place.
 
     Raises:
-        Error: Propagated from the conversions or the binary function, or if
+        BaseError: Propagated from the conversions or the binary function, or if
             the value is too close to zero to be found.
 
     Notes:
@@ -610,7 +620,7 @@ def _digamma_in_binary(x: BigDecimal, precision: Int) raises -> BigDecimal:
 
 def _digamma_beside_a_pole(
     x: BigDecimal, precision: Int, rounding_mode: RoundingMode
-) raises -> Optional[BigDecimal]:
+) raises BaseError -> Optional[BigDecimal]:
     """`psi(x)` when `x` is so close to a pole that `-1/d` is nearly exact.
 
     Args:
@@ -622,7 +632,7 @@ def _digamma_beside_a_pole(
         The rounded value, or nothing when the deciding loop can settle.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
 
     Notes:
 
@@ -654,7 +664,7 @@ def _digamma_beside_a_pole(
 
 def digamma_rounded(
     x: BigDecimal, precision: Int, rounding_mode: RoundingMode
-) raises -> BigDecimal:
+) raises BaseError -> BigDecimal:
     """Returns `psi(x)` rounded to `precision` digits, decided not assumed.
 
     Args:
@@ -667,7 +677,7 @@ def digamma_rounded(
 
     Raises:
         ValueError: If `x` is zero or a negative integer.
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
     """
     _check_gamma_domain(x, "digamma()")
     var beside = _digamma_beside_a_pole(x, precision, rounding_mode)
@@ -683,7 +693,7 @@ def digamma_rounded(
 # ===----------------------------------------------------------------------=== #
 
 
-def _as_scaled(x: BigDecimal) raises -> bigfloat_beta.Scaled[10]:
+def _as_scaled(x: BigDecimal) raises BaseError -> bigfloat_beta.Scaled[10]:
     """A decimal as an integer and a power of ten.
 
     Args:
@@ -693,7 +703,7 @@ def _as_scaled(x: BigDecimal) raises -> bigfloat_beta.Scaled[10]:
         The same value, without trailing zeros.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
     """
     var tight = _tightened(x)
     return bigfloat_beta.Scaled[10](
@@ -701,7 +711,7 @@ def _as_scaled(x: BigDecimal) raises -> bigfloat_beta.Scaled[10]:
     )
 
 
-def _scale_of(power: BigInt) raises -> Int:
+def _scale_of(power: BigInt) raises BaseError -> Int:
     """The scale of an integer times a power of ten, before it is rounded.
 
     Args:
@@ -712,7 +722,7 @@ def _scale_of(power: BigInt) raises -> Int:
         check when the digits it does not keep are gone.
 
     Raises:
-        Error: Propagated from the conversion.
+        BaseError: Propagated from the conversion.
     """
     # Far outside the range of a scale, and still inside an `Int`.
     var limit = BigInt(Int.max // 2)
@@ -723,7 +733,7 @@ def _rounded_fraction(
     fraction: bigfloat_beta.NearFraction,
     precision: Int,
     rounding_mode: RoundingMode,
-) raises -> BigDecimal:
+) raises BaseError -> BigDecimal:
     """An exact fraction, rounded once.
 
     Args:
@@ -737,7 +747,7 @@ def _rounded_fraction(
 
     Raises:
         OverflowError: If the value is too large or too small to represent.
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
     """
     var magnitude = abs(fraction.numerator)
     var places = max(
@@ -777,7 +787,7 @@ def _rounded_beside_fraction(
     fraction: bigfloat_beta.NearFraction,
     precision: Int,
     rounding_mode: RoundingMode,
-) raises -> Optional[BigDecimal]:
+) raises BaseError -> Optional[BigDecimal]:
     """The value next to a fraction, if the fraction is a decimal.
 
     Args:
@@ -791,7 +801,7 @@ def _rounded_beside_fraction(
 
     Raises:
         OverflowError: If the value is too large or too small to represent.
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
     """
     # What is left of the denominator without its twos and fives has to divide
     # the numerator.
@@ -827,7 +837,7 @@ def beta_rounded(
     b: BigDecimal,
     precision: Int,
     rounding_mode: RoundingMode,
-) raises -> BigDecimal:
+) raises BaseError -> BigDecimal:
     """Returns `beta(a, b)` rounded to `precision` digits, decided.
 
     Args:
@@ -844,7 +854,7 @@ def beta_rounded(
             other one is a positive integer `n` and this one is `-n` or
             below.
         OverflowError: If the result is too large or too small to represent.
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
     """
     if a.is_zero() or b.is_zero():
         raise ValueError(
@@ -918,7 +928,7 @@ comptime _ERFC_LARGEST_ARGUMENT = 2_500_000_000
 """
 
 
-def _erf_is_saturated(x: BigDecimal, precision: Int) raises -> Bool:
+def _erf_is_saturated(x: BigDecimal, precision: Int) raises BaseError -> Bool:
     """Whether `erfc(|x|)` is below `10^-(precision + 3)`.
 
     Args:
@@ -929,7 +939,7 @@ def _erf_is_saturated(x: BigDecimal, precision: Int) raises -> Bool:
         True when it surely is. Close to the limit it may say no.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
 
     Notes:
 
@@ -943,7 +953,9 @@ def _erf_is_saturated(x: BigDecimal, precision: Int) raises -> Bool:
     return x.multiply(x, 18, RoundingMode.ROUND_DOWN) > bound
 
 
-def _erf_in_binary(x: BigDecimal, precision: Int) raises -> BigDecimal:
+def _erf_in_binary(
+    x: BigDecimal, precision: Int
+) raises BaseError -> BigDecimal:
     """`erf(x)` to `precision` digits, worked out in the binary layer.
 
     Args:
@@ -954,7 +966,7 @@ def _erf_in_binary(x: BigDecimal, precision: Int) raises -> BigDecimal:
         The value, within `ERF_SLACK` units of the last place.
 
     Raises:
-        Error: Propagated from the conversions or the binary function.
+        BaseError: Propagated from the conversions or the binary function.
 
     Notes:
 
@@ -967,7 +979,9 @@ def _erf_in_binary(x: BigDecimal, precision: Int) raises -> BigDecimal:
     ).to_bigdecimal_rounded(precision, RoundingMode.ROUND_HALF_EVEN)
 
 
-def _erfc_in_binary(x: BigDecimal, precision: Int) raises -> BigDecimal:
+def _erfc_in_binary(
+    x: BigDecimal, precision: Int
+) raises BaseError -> BigDecimal:
     """`erfc(x)` to `precision` digits, worked out in the binary layer.
 
     Args:
@@ -979,7 +993,7 @@ def _erfc_in_binary(x: BigDecimal, precision: Int) raises -> BigDecimal:
 
     Raises:
         OverflowError: If the value is too small to represent.
-        Error: Propagated from the conversions or the binary function.
+        BaseError: Propagated from the conversions or the binary function.
 
     Notes:
 
@@ -994,7 +1008,7 @@ def _erfc_in_binary(x: BigDecimal, precision: Int) raises -> BigDecimal:
 
 def erf_rounded(
     x: BigDecimal, precision: Int, rounding_mode: RoundingMode
-) raises -> BigDecimal:
+) raises BaseError -> BigDecimal:
     """Returns `erf(x)` rounded to `precision` digits, decided not assumed.
 
     Args:
@@ -1008,7 +1022,7 @@ def erf_rounded(
     Raises:
         OverflowError: If `x` is too close to the smallest exponent to work
             with.
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
     """
     if x.is_zero():
         return BigDecimal.zero()
@@ -1023,7 +1037,7 @@ def erf_rounded(
 
 def erfc_rounded(
     x: BigDecimal, precision: Int, rounding_mode: RoundingMode
-) raises -> BigDecimal:
+) raises BaseError -> BigDecimal:
     """Returns `1 - erf(x)` rounded to `precision` digits, decided.
 
     Args:
@@ -1036,7 +1050,7 @@ def erfc_rounded(
 
     Raises:
         OverflowError: If the result is too small to represent.
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
     """
     if x.is_zero():
         return BigDecimal(1)
@@ -1062,7 +1076,9 @@ def erfc_rounded(
 # ===----------------------------------------------------------------------=== #
 
 
-def _zeta_in_binary(x: BigDecimal, precision: Int) raises -> BigDecimal:
+def _zeta_in_binary(
+    x: BigDecimal, precision: Int
+) raises BaseError -> BigDecimal:
     """`zeta(x)` to `precision` digits, worked out in the binary layer.
 
     Args:
@@ -1075,7 +1091,7 @@ def _zeta_in_binary(x: BigDecimal, precision: Int) raises -> BigDecimal:
 
     Raises:
         OverflowError: If the value is too large to represent.
-        Error: Propagated from the conversions or the binary function.
+        BaseError: Propagated from the conversions or the binary function.
 
     Notes:
 
@@ -1102,7 +1118,7 @@ def _zeta_in_binary(x: BigDecimal, precision: Int) raises -> BigDecimal:
 
 def zeta_rounded(
     x: BigDecimal, precision: Int, rounding_mode: RoundingMode
-) raises -> BigDecimal:
+) raises BaseError -> BigDecimal:
     """Returns `zeta(x)` rounded to `precision` digits, decided not assumed.
 
     Args:
@@ -1116,7 +1132,7 @@ def zeta_rounded(
     Raises:
         ValueError: If `x` is one.
         OverflowError: If the result is too large to represent.
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
 
     Notes:
 

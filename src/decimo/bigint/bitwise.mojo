@@ -45,7 +45,7 @@ two's complement conversion is needed — just word-by-word operation.
 
 from decimo.bigint.bigint import BigInt, Magnitude
 from decimo.bigint.number_theory import _count_trailing_zeros
-from decimo.errors import ValueError
+from decimo.errors import BaseError, ValueError
 
 
 # ===----------------------------------------------------------------------=== #
@@ -510,7 +510,7 @@ def _magnitude_bit(words: Magnitude, index: Int) -> Int:
     return Int((words[word] >> UInt64(index % 64)) & 1)
 
 
-def test_bit(x: BigInt, index: Int) raises -> Bool:
+def test_bit(x: BigInt, index: Int) raises BaseError -> Bool:
     """Returns whether bit `index` of `x` is set.
 
     Args:
@@ -549,7 +549,7 @@ def test_bit(x: BigInt, index: Int) raises -> Bool:
     return _magnitude_bit(x.words, index) == 0
 
 
-def set_bit(x: BigInt, index: Int) raises -> BigInt:
+def set_bit(x: BigInt, index: Int) raises BaseError -> BigInt:
     """Returns `x` with bit `index` set.
 
     Args:
@@ -580,7 +580,7 @@ def set_bit(x: BigInt, index: Int) raises -> BigInt:
     return x | (BigInt.one() << index)
 
 
-def clear_bit(x: BigInt, index: Int) raises -> BigInt:
+def clear_bit(x: BigInt, index: Int) raises BaseError -> BigInt:
     """Returns `x` with bit `index` cleared.
 
     Args:
@@ -609,7 +609,7 @@ def clear_bit(x: BigInt, index: Int) raises -> BigInt:
     return x & ~(BigInt.one() << index)
 
 
-def flip_bit(x: BigInt, index: Int) raises -> BigInt:
+def flip_bit(x: BigInt, index: Int) raises BaseError -> BigInt:
     """Returns `x` with bit `index` inverted.
 
     Args:
@@ -650,7 +650,7 @@ def trailing_zeros(x: BigInt) -> Int:
     return _count_trailing_zeros(x.words)
 
 
-def bit_scan1(x: BigInt, start: Int) raises -> Int:
+def bit_scan1(x: BigInt, start: Int) raises BaseError -> Int:
     """Returns the index of the first set bit at or above `start`.
 
     Args:
@@ -668,7 +668,7 @@ def bit_scan1(x: BigInt, start: Int) raises -> Int:
     return _bit_scan(x, start, True, "bit_scan1()")
 
 
-def bit_scan0(x: BigInt, start: Int) raises -> Int:
+def bit_scan0(x: BigInt, start: Int) raises BaseError -> Int:
     """Returns the index of the first clear bit at or above `start`.
 
     Args:
@@ -688,7 +688,7 @@ def bit_scan0(x: BigInt, start: Int) raises -> Int:
 
 def _bit_scan(
     x: BigInt, start: Int, wanted: Bool, function: String
-) raises -> Int:
+) raises BaseError -> Int:
     """Scans upwards from `start` for a bit equal to `wanted`.
 
     Args:
@@ -727,7 +727,7 @@ def _bit_scan(
     return top if x.sign == wanted else -1
 
 
-def hamming_distance(x: BigInt, y: BigInt) raises -> Int:
+def hamming_distance(x: BigInt, y: BigInt) raises BaseError -> Int:
     """Returns the number of bit positions where `x` and `y` differ.
 
     Args:

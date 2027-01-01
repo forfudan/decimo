@@ -73,7 +73,7 @@ from decimo.bigfloat.constants import pi
 from decimo.bigfloat.exponential import exp_at_width, sqrt
 from decimo.bigfloat.trigonometric import _cos_kernel, _sin_kernel
 from decimo.bigint.bigint import BigInt
-from decimo.errors import OverflowError
+from decimo.errors import BaseError, OverflowError
 from decimo.rounding_mode import RoundingMode
 
 
@@ -99,7 +99,7 @@ comptime _ERFC_ON_THE_LEFT = 2
 
 def erf(
     z: BigComplex, precision: Int, rounding_mode: RoundingMode
-) raises -> BigComplex:
+) raises BaseError -> BigComplex:
     """Returns the error function, each part correctly rounded.
 
     A part that is zero in `z` is a zero of the same sign in the result.
@@ -116,7 +116,7 @@ def erf(
         ValueError: If the precision is not positive.
         OverflowError: If a part is too large or too small to hold, or both
             parts of `z` are too large to reduce the angle of `e^(-z^2)`.
-        Error: If the rounding of a part could not be decided.
+        BaseError: If the rounding of a part could not be decided.
     """
     _check_precision(precision, "BigComplex.erf()")
     if z.imag.is_zero():
@@ -139,7 +139,7 @@ def erf(
 
 def erfc(
     z: BigComplex, precision: Int, rounding_mode: RoundingMode
-) raises -> BigComplex:
+) raises BaseError -> BigComplex:
     """Returns `1 - erf(z)`, each part correctly rounded.
 
     For a real `z` the imaginary part is a zero with the sign opposite to that
@@ -157,7 +157,7 @@ def erfc(
         ValueError: If the precision is not positive.
         OverflowError: If a part is too large or too small to hold, or both
             parts of `z` are too large to reduce the angle of `e^(-z^2)`.
-        Error: If the rounding of a part could not be decided.
+        BaseError: If the rounding of a part could not be decided.
     """
     _check_precision(precision, "BigComplex.erfc()")
     if z.imag.is_zero():
@@ -184,7 +184,7 @@ def _rounded_parts(
     real_mode: RoundingMode,
     imag_mode: RoundingMode,
     function: String,
-) raises -> BigComplex:
+) raises BaseError -> BigComplex:
     """Returns the parts for `|a| + |b|i`, each correctly rounded.
 
     Args:
@@ -201,7 +201,7 @@ def _rounded_parts(
     Raises:
         OverflowError: If a part is too large or too small to hold, or both
             parts of `z` are too large to reduce the angle of `e^(-z^2)`.
-        Error: If the rounding of a part could not be decided.
+        BaseError: If the rounding of a part could not be decided.
     """
     var a = abs(z.real)
     var b = abs(z.imag)
@@ -239,7 +239,9 @@ def _rounded_parts(
     return BigComplex(real.take(), imag.take())
 
 
-def _power(a: BigDecimal, b: BigDecimal, function: String) raises -> BigDecimal:
+def _power(
+    a: BigDecimal, b: BigDecimal, function: String
+) raises BaseError -> BigDecimal:
     """Returns `b^2 - a^2`, the logarithm of the size of `e^(-z^2)`.
 
     Args:
@@ -253,7 +255,7 @@ def _power(a: BigDecimal, b: BigDecimal, function: String) raises -> BigDecimal:
     Raises:
         OverflowError: If `e` to that power is out of range, or the angle of
             `e^(-z^2)` is too large to reduce.
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
     """
     var above = _size(b) > _size(a)
     var most = max(_size(a), _size(b))
@@ -293,7 +295,7 @@ def _beside_a_whole_number(
     rounding_mode: RoundingMode,
     most: Int,
     function: String,
-) raises -> Optional[BigDecimal]:
+) raises BaseError -> Optional[BigDecimal]:
     """Returns the real part if it is too close to 1 or 2 for its digits to
     tell on which side it is.
 
@@ -311,7 +313,7 @@ def _beside_a_whole_number(
         The rounded part, or `None` if it is not that close.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
     """
     # `|erfc(z)|` is not above `e^(b^2 - a^2)`, and for a large `z` close to the
     # diagonal or below it not above that over `|z|` either. In places:
@@ -339,7 +341,7 @@ def _beside_a_whole_number(
 # ===----------------------------------------------------------------------=== #
 
 
-def _square(x: BigDecimal) raises -> Float64:
+def _square(x: BigDecimal) raises BaseError -> Float64:
     """Returns about `x^2`.
 
     Args:
@@ -349,7 +351,7 @@ def _square(x: BigDecimal) raises -> Float64:
         The square, or zero for a small value.
 
     Raises:
-        Error: Propagated from the conversion.
+        BaseError: Propagated from the conversion.
     """
     if _size(x) < -100:
         return 0.0
@@ -357,7 +359,7 @@ def _square(x: BigDecimal) raises -> Float64:
     return root * root
 
 
-def _short_square(x: BigDecimal, width: Int) raises -> BigDecimal:
+def _short_square(x: BigDecimal, width: Int) raises BaseError -> BigDecimal:
     """Returns `x^2`, good enough for `e^(x^2)` to `width` digits.
 
     Args:
@@ -369,7 +371,7 @@ def _short_square(x: BigDecimal, width: Int) raises -> BigDecimal:
         range then.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
     """
     if 2 * _size(x) < -width - 2:
         return BigDecimal()
@@ -393,7 +395,7 @@ def _is_tiny_beside(x: BigDecimal, other: BigDecimal, width: Int) -> Bool:
     return 2 * (_size(x) + max(_size(other), 0)) + 1 < -width - 2
 
 
-def _slope(square: BigDecimal, width: Int) raises -> BigDecimal:
+def _slope(square: BigDecimal, width: Int) raises BaseError -> BigDecimal:
     """Returns `2 / sqrt(pi) e^square`, the derivative of `erf` on an axis.
 
     Args:
@@ -404,7 +406,7 @@ def _slope(square: BigDecimal, width: Int) raises -> BigDecimal:
         The value, off by less than a unit.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
     """
     var bits = _bits_for_digits(width)
     var result = _two_over_root_pi(bits)
@@ -416,7 +418,7 @@ def _slope(square: BigDecimal, width: Int) raises -> BigDecimal:
     return _to_decimal(result, width)
 
 
-def _two_over_root_pi(working: Int) raises -> BigFloat:
+def _two_over_root_pi(working: Int) raises BaseError -> BigFloat:
     """Returns `2 / sqrt(pi)`.
 
     Args:
@@ -426,7 +428,7 @@ def _two_over_root_pi(working: Int) raises -> BigFloat:
         The value.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
     """
     return sqrt(
         bigfloat_arithmetics.divide(
@@ -443,7 +445,7 @@ def _wide_real(
     width: Int,
     most: Int,
     function: String,
-) raises -> BigDecimal:
+) raises BaseError -> BigDecimal:
     """Returns the real part, within `_SLACK` units.
 
     Args:
@@ -459,7 +461,7 @@ def _wide_real(
 
     Raises:
         OverflowError: If the part is too large or too small to hold.
-        Error: If the part is too close to zero for `most`.
+        BaseError: If the part is too close to zero for `most`.
     """
     # Next to the imaginary axis it is `a erf'(bi)`.
     var wider = width + 3
@@ -491,7 +493,7 @@ def _wide_real(
 
 def _wide_imag(
     a: BigDecimal, b: BigDecimal, width: Int, most: Int, function: String
-) raises -> BigDecimal:
+) raises BaseError -> BigDecimal:
     """Returns the imaginary part of `erf(a + bi)`, within `_SLACK` units.
 
     Args:
@@ -506,7 +508,7 @@ def _wide_imag(
 
     Raises:
         OverflowError: If the part is too large or too small to hold.
-        Error: If the part is too close to zero for `most`.
+        BaseError: If the part is too close to zero for `most`.
     """
     # Next to the real axis it is `b erf'(a)`.
     if _is_tiny_beside(b, a, width):
@@ -526,7 +528,7 @@ def _from_binary[
     width: Int,
     most: Int,
     function: String,
-) raises -> BigDecimal:
+) raises BaseError -> BigDecimal:
     """Returns one part, worked out in the binary layer.
 
     Parameters:
@@ -545,7 +547,7 @@ def _from_binary[
 
     Raises:
         OverflowError: If the part is too large or too small to hold.
-        Error: If the part is too close to zero for `most`.
+        BaseError: If the part is too close to zero for `most`.
     """
     var target = _bits_for_digits(width)
     var is_far = max(_size(a), _size(b)) > 9
@@ -621,9 +623,9 @@ def _places(working: Int) -> Int:
 
 def _by_power_series[
     is_real: Bool
-](a: BigDecimal, b: BigDecimal, working: Int, reach: Int) raises -> Tuple[
-    BigFloat, Int
-]:
+](
+    a: BigDecimal, b: BigDecimal, working: Int, reach: Int
+) raises BaseError -> Tuple[BigFloat, Int]:
     """Returns one part of `erf(a + bi)` by the series around zero.
 
     Parameters:
@@ -640,7 +642,7 @@ def _by_power_series[
         small multiple of `2^(top - working)`.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
 
     Notes:
 
@@ -741,7 +743,9 @@ def _by_power_series[
     )
 
 
-def _to_float(value: BigInt, places: Int, working: Int) raises -> BigFloat:
+def _to_float(
+    value: BigInt, places: Int, working: Int
+) raises BaseError -> BigFloat:
     """Returns `value / 2^places`.
 
     Args:
@@ -753,7 +757,7 @@ def _to_float(value: BigInt, places: Int, working: Int) raises -> BigFloat:
         The value.
 
     Raises:
-        Error: Propagated from the construction.
+        BaseError: Propagated from the construction.
     """
     if value.is_zero():
         return BigFloat.zero(working)
@@ -762,7 +766,9 @@ def _to_float(value: BigInt, places: Int, working: Int) raises -> BigFloat:
 
 def _by_asymptotic_series[
     is_real: Bool
-](a: BigDecimal, b: BigDecimal, working: Int) raises -> Tuple[BigFloat, Int]:
+](a: BigDecimal, b: BigDecimal, working: Int) raises BaseError -> Tuple[
+    BigFloat, Int
+]:
     """Returns one part of `erfc(a + bi)` by the series for a large argument.
 
     Parameters:
@@ -779,7 +785,7 @@ def _by_asymptotic_series[
         small multiple of `2^(top - working)`.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
 
     Notes:
 
@@ -878,7 +884,7 @@ def _signed_fixed(x: BigFloat, places: Int) -> BigInt:
 
 def _product(
     a: BigFloat, b: BigFloat, c: BigFloat, d: BigFloat, working: Int
-) raises -> Tuple[BigFloat, BigFloat]:
+) raises BaseError -> Tuple[BigFloat, BigFloat]:
     """Returns the parts of `(a + bi) (c + di)`.
 
     Args:
@@ -892,7 +898,7 @@ def _product(
         The two parts.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
     """
     return (
         bigfloat_arithmetics.subtract(

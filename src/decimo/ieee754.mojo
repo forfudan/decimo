@@ -40,7 +40,7 @@ and can be out of range entirely, so the conversion is allowed to fail.
 
 from std.simd import SIMD
 
-from decimo.errors import OverflowError, ValueError
+from decimo.errors import BaseError, OverflowError, ValueError
 
 
 comptime DECIMAL128_PRECISION = 34
@@ -88,7 +88,7 @@ comptime _EXPONENT_MASK = UInt128(0x3FFF)
 
 def encode_decimal128(
     sign: Bool, coefficient: UInt128, exponent: Int
-) raises -> UInt128:
+) raises BaseError -> UInt128:
     """Writes a number as a decimal128.
 
     Args:
@@ -133,7 +133,9 @@ def encode_decimal128(
     return bits
 
 
-def decode_decimal128(bits: UInt128) raises -> Tuple[Bool, UInt128, Int]:
+def decode_decimal128(
+    bits: UInt128,
+) raises BaseError -> Tuple[Bool, UInt128, Int]:
     """Reads a decimal128 as a sign, a coefficient and an exponent.
 
     Args:

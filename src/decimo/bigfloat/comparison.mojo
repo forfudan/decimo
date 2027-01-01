@@ -37,7 +37,7 @@ a total order over every value, NaNs and both zeros included.
 import decimo.bigfloat.arithmetics as bigfloat_arithmetics
 from decimo.bigfloat.bigfloat import BigFloat
 from decimo.bigint.bigint import BigInt
-from decimo.errors import ValueError
+from decimo.errors import BaseError, ValueError
 from decimo.rounding_mode import RoundingMode
 
 
@@ -90,7 +90,9 @@ def _compare_leading_bit(
     )
 
 
-def _raise_on_nan(x1: BigFloat, x2: BigFloat, function: String) raises:
+def _raise_on_nan(
+    x1: BigFloat, x2: BigFloat, function: String
+) raises BaseError:
     """Refuses a NaN, which has no place in an order.
 
     Args:
@@ -181,7 +183,7 @@ def _compare_ordered(x1: BigFloat, x2: BigFloat) -> Int8:
     return -magnitude if x1.sign else magnitude
 
 
-def compare(x1: BigFloat, x2: BigFloat) raises -> Int8:
+def compare(x1: BigFloat, x2: BigFloat) raises BaseError -> Int8:
     """Compares two values.
 
     Args:
@@ -199,7 +201,7 @@ def compare(x1: BigFloat, x2: BigFloat) raises -> Int8:
     return _compare_ordered(x1, x2)
 
 
-def compare_absolute(x1: BigFloat, x2: BigFloat) raises -> Int8:
+def compare_absolute(x1: BigFloat, x2: BigFloat) raises BaseError -> Int8:
     """Compares the magnitudes of two values.
 
     Args:
@@ -452,7 +454,7 @@ def is_close(
     x2: BigFloat,
     rel_tol: BigFloat,
     abs_tol: BigFloat,
-) raises -> Bool:
+) raises BaseError -> Bool:
     """Returns whether two values are close, by the rule of Python's
     `math.isclose()`: `|x1 - x2| <= max(rel_tol * max(|x1|, |x2|), abs_tol)`.
 
@@ -470,7 +472,7 @@ def is_close(
         ValueError: If a tolerance is negative.
         OverflowError: If the exponents are so near the ends of `Int` that the
             difference or the tolerance has none.
-        Error: If the underlying arithmetic fails.
+        BaseError: If the underlying arithmetic fails.
     """
     var zero = BigFloat()
     if less(rel_tol, zero) or less(abs_tol, zero):
@@ -494,7 +496,7 @@ def is_close(
 
 def _differ_by_at_most(
     x1: BigFloat, x2: BigFloat, tolerance: BigFloat
-) raises -> Bool:
+) raises BaseError -> Bool:
     """Returns whether `|x1 - x2| <= tolerance`, for two different values.
 
     Args:
@@ -506,7 +508,7 @@ def _differ_by_at_most(
         True if the difference is no larger than the tolerance.
 
     Raises:
-        Error: If the subtraction fails.
+        BaseError: If the subtraction fails.
     """
     if tolerance.is_nan() or tolerance.is_zero():
         return False

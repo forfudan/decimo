@@ -17,7 +17,7 @@
 """Useful constants for Decimal128 type."""
 
 from decimo.decimal128.decimal128 import Decimal128
-from decimo.errors import ValueError
+from decimo.errors import BaseError, ValueError
 
 # ===----------------------------------------------------------------------=== #
 #
@@ -388,7 +388,7 @@ def INV1D9() -> Decimal128:
 
 
 @always_inline
-def N_DIVIDE_NEXT(n: Int) raises -> Decimal128:
+def N_DIVIDE_NEXT(n: Int) raises BaseError -> Decimal128:
     """
     Returns the pre-calculated value of n/(n+1) for n between 1 and 20.
 

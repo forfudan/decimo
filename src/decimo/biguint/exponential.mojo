@@ -21,7 +21,7 @@ from std.memory import unsafe_memset_zero
 
 import decimo.biguint.arithmetics as biguint_arithmetics
 from decimo.biguint.biguint import BigUInt
-from decimo.errors import ValueError
+from decimo.errors import BaseError, ValueError
 from decimo.utility import isqrt_uint128, isqrt_uint64
 
 # ===----------------------------------------------------------------------=== #
@@ -187,7 +187,7 @@ def sqrt_initial_guess(x: BigUInt) -> BigUInt:
     return result^
 
 
-def root(x: BigUInt, n: Int) raises -> BigUInt:
+def root(x: BigUInt, n: Int) raises BaseError -> BigUInt:
     """Returns the integer `n`-th root of `x`, truncated toward zero.
 
     Args:
@@ -200,7 +200,7 @@ def root(x: BigUInt, n: Int) raises -> BigUInt:
 
     Raises:
         ValueError: If `n` is not positive.
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
 
     Notes:
 

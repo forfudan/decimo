@@ -65,7 +65,7 @@ from decimo.bigfloat.bigfloat import BigFloat
 from decimo.bigfloat.comparison import compare_absolute
 from decimo.bigfloat.exponential import exp_at_width
 from decimo.bigfloat.trigonometric import _cos_kernel, _sin_kernel
-from decimo.errors import ValueError
+from decimo.errors import BaseError, ValueError
 from decimo.rounding_mode import RoundingMode
 
 
@@ -93,7 +93,7 @@ comptime _LARGEST_SIZE = 2_400_000_000_000_000_000
 
 def beta(
     z: BigComplex, w: BigComplex, precision: Int, rounding_mode: RoundingMode
-) raises -> BigComplex:
+) raises BaseError -> BigComplex:
     """Returns the beta function, each part correctly rounded.
 
     A part that is exactly zero is `0`. Only for two real arguments whose
@@ -112,7 +112,7 @@ def beta(
         ValueError: If an argument is zero or a negative integer and the value
             is not finite, or the precision is not positive.
         OverflowError: If a part is too large or too small to hold.
-        Error: If an argument has an extremely large or small part and the
+        BaseError: If an argument has an extremely large or small part and the
             digits of the value could not be found, or the rounding of a part
             could not be decided.
     """
@@ -181,7 +181,7 @@ def beta(
     return BigComplex(real.take(), imag.take())
 
 
-def _is_a_pole(z: BigComplex) raises -> Bool:
+def _is_a_pole(z: BigComplex) raises BaseError -> Bool:
     """Returns whether `gamma(z)` is infinite.
 
     Args:
@@ -191,14 +191,14 @@ def _is_a_pole(z: BigComplex) raises -> Bool:
         Whether it is zero or a negative integer.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
     """
     if not z.imag.is_zero():
         return False
     return z.real.is_zero() or (z.real.sign and z.real.is_integer())
 
 
-def _sum_is_a_pole(z: BigComplex, w: BigComplex) raises -> Bool:
+def _sum_is_a_pole(z: BigComplex, w: BigComplex) raises BaseError -> Bool:
     """Returns whether `gamma(z + w)` is infinite.
 
     Args:
@@ -209,7 +209,7 @@ def _sum_is_a_pole(z: BigComplex, w: BigComplex) raises -> Bool:
         Whether the sum is zero or a negative integer.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
     """
     if z.imag != -w.imag:
         return False
@@ -221,7 +221,9 @@ def _sum_is_a_pole(z: BigComplex, w: BigComplex) raises -> Bool:
     return len(real.terms) == 0 or real.leads_negative()
 
 
-def _far_zero_parts(z: BigComplex, w: BigComplex) raises -> Tuple[Bool, Bool]:
+def _far_zero_parts(
+    z: BigComplex, w: BigComplex
+) raises BaseError -> Tuple[Bool, Bool]:
     """Returns which parts are known to be zero for extreme arguments.
 
     Args:
@@ -232,7 +234,7 @@ def _far_zero_parts(z: BigComplex, w: BigComplex) raises -> Tuple[Bool, Bool]:
         Whether the real and whether the imaginary part is zero.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
     """
     if not z.imag.is_zero() and not w.imag.is_zero() and z.imag != -w.imag:
         return (False, False)
@@ -252,7 +254,7 @@ def _far_zero_parts(z: BigComplex, w: BigComplex) raises -> Tuple[Bool, Bool]:
     return _zero_parts(z, w, sum)
 
 
-def _add_up_to_one(x: BigDecimal, y: BigDecimal) raises -> Bool:
+def _add_up_to_one(x: BigDecimal, y: BigDecimal) raises BaseError -> Bool:
     """Returns whether two extreme numbers are integers with a sum of one.
 
     Args:
@@ -263,7 +265,7 @@ def _add_up_to_one(x: BigDecimal, y: BigDecimal) raises -> Bool:
         Whether they are. Also `False` if they are too long to add up.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
     """
     if x.is_zero() or y.is_zero() or x.sign == y.sign:
         return False
@@ -280,7 +282,7 @@ def _add_up_to_one(x: BigDecimal, y: BigDecimal) raises -> Bool:
 # ===----------------------------------------------------------------------=== #
 
 
-def _signed_log_gamma(z: BigComplex, working: Int) raises -> _Log:
+def _signed_log_gamma(z: BigComplex, working: Int) raises BaseError -> _Log:
     """Returns `ln gamma(z)` on either side of the real axis or on it.
 
     Args:
@@ -291,7 +293,7 @@ def _signed_log_gamma(z: BigComplex, working: Int) raises -> _Log:
         The logarithm, up to whole turns on the negative real axis.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
     """
     var log = _log_gamma(z.real, abs(z.imag), working)
     if z.imag.sign:
@@ -307,7 +309,7 @@ def _wide_beta(
     most: Int,
     want_real: Bool,
     want_imag: Bool,
-) raises -> BigComplex:
+) raises BaseError -> BigComplex:
     """Returns `beta(z, w)` with each part within `GAMMA_SLACK` units.
 
     The parts are `e^x cos(y)` and `e^x sin(y)`, as in `_wide_gamma()` of
@@ -329,7 +331,7 @@ def _wide_beta(
 
     Raises:
         OverflowError: If a part is too large or too small to hold.
-        Error: If a part is too close to zero for `most`.
+        BaseError: If a part is too close to zero for `most`.
     """
     var target = _bits_for_digits(width)
     var extra = 0
@@ -391,7 +393,7 @@ def _wide_beta(
 # ===----------------------------------------------------------------------=== #
 
 
-def _factors(z: BigComplex, w: BigComplex) raises -> Int:
+def _factors(z: BigComplex, w: BigComplex) raises BaseError -> Int:
     """Returns `z` if it is a positive integer small enough for the product.
 
     Args:
@@ -402,7 +404,7 @@ def _factors(z: BigComplex, w: BigComplex) raises -> Int:
         The integer, or zero.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
     """
     if (
         not z.imag.is_zero()
@@ -432,7 +434,7 @@ def _is_short(z: BigComplex, count: Int) -> Bool:
 
 def _rising(
     z: BigComplex, count: Int, places: Int = 0
-) raises -> Tuple[_Sparse, _Sparse]:
+) raises BaseError -> Tuple[_Sparse, _Sparse]:
     """Returns `z (z + 1) ... (z + count - 1) / 10^places` exactly.
 
     Args:
@@ -444,7 +446,7 @@ def _rising(
         The real and the imaginary part.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
     """
     var real = _Sparse(BigDecimal.one())
     var imag = _Sparse()
@@ -470,7 +472,7 @@ def _rising(
 
 def _over_a_product(
     w: BigComplex, count: Int, precision: Int, rounding_mode: RoundingMode
-) raises -> BigComplex:
+) raises BaseError -> BigComplex:
     """Returns `beta(n, w)` for a positive integer `n`.
 
     Args:
@@ -484,7 +486,7 @@ def _over_a_product(
 
     Raises:
         OverflowError: If a part is too large or too small to hold.
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
     """
     var size = max(_size(w.real), _size(w.imag))
     if size - 1 > _LARGEST_SIZE // count:
@@ -532,7 +534,7 @@ def _over_a_product(
 
 def _zero_parts(
     z: BigComplex, w: BigComplex, sum: BigComplex
-) raises -> Tuple[Bool, Bool]:
+) raises BaseError -> Tuple[Bool, Bool]:
     """Returns which parts of `beta(z, w)` are exactly zero.
 
     With `w = conj(z) + k`, the value is `|gamma(z)|^2 / gamma(z + w)`, which is
@@ -549,7 +551,7 @@ def _zero_parts(
         Whether the real and whether the imaginary part is zero.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
     """
     if z.imag.is_zero():
         return _zeros_of_rising(w, z.real)
@@ -565,7 +567,7 @@ def _zero_parts(
 
 def _zeros_of_rising(
     z: BigComplex, factors: BigDecimal
-) raises -> Tuple[Bool, Bool]:
+) raises BaseError -> Tuple[Bool, Bool]:
     """Returns which parts of `z (z + 1) ... (z + factors - 1)` are zero.
 
     Args:
@@ -577,7 +579,7 @@ def _zeros_of_rising(
         Whether the real and whether the imaginary part is zero.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
     """
     if not factors.is_integer() or (factors.sign and not factors.is_zero()):
         return (False, False)

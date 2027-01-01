@@ -22,7 +22,7 @@ Converts an expression string into a list of tokens for the parser.
 
 from std.collections import Dict
 
-from decimo.errors import ValueError
+from decimo.errors import BaseError, ValueError
 
 from ..bigdecimal.bigdecimal import Decimal
 
@@ -267,7 +267,7 @@ def _in_sign_position(tokens: List[Token]) -> Bool:
 def tokenize(
     expr: String,
     known_variables: Dict[String, Decimal] = Dict[String, Decimal](),
-) raises -> List[Token]:
+) raises BaseError -> List[Token]:
     """Converts an expression string into a list of tokens.
 
     Handles: numbers (integer and decimal), operators (+, -, *, /, ^),
@@ -290,7 +290,7 @@ def tokenize(
         A list of tokens representing the expression.
 
     Raises:
-        Error: On empty/whitespace-only input (without position info),
+        BaseError: On empty/whitespace-only input (without position info),
             unknown identifiers, or unexpected characters (with the
             column position included in the message).
     """

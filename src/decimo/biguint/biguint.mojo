@@ -32,7 +32,7 @@ from std.sys import size_of
 import decimo.biguint.arithmetics as biguint_arithmetics
 import decimo.biguint.comparison as biguint_comparison
 import decimo.biguint.exponential as biguint_exponential
-from decimo.errors import IndexError, OverflowError, ValueError
+from decimo.errors import BaseError, IndexError, OverflowError, ValueError
 from decimo.rounding_mode import RoundingMode
 import decimo.str as decimo_str
 from decimo.traits import Rootable
@@ -354,6 +354,9 @@ struct BigUInt(
     carry, not how many fit in a word.
     """
 
+    comptime Failure = BaseError
+    """What an operation raises."""
+
     var words: Coefficient
     """A list of Self.Word words representing the coefficient.
 
@@ -442,7 +445,7 @@ struct BigUInt(
 
     @staticmethod
     @always_inline
-    def power_of_10(exponent: Int) raises -> Self:
+    def power_of_10(exponent: Int) raises BaseError -> Self:
         """Calculates 10^exponent efficiently.
 
         Args:
@@ -546,7 +549,7 @@ struct BigUInt(
         self.words = Coefficient(capacity=unsafe_uninit_capacity)
         self.words.resize(unsafe_uninit_length=unsafe_uninit_length)
 
-    def __init__(out self, var words: List[Self.Word]) raises:
+    def __init__(out self, var words: List[Self.Word]) raises BaseError:
         """Initializes a BigUInt from a list of words.
         The BigUInt constructed in this way is guaranteed to be valid.
         If the list is empty, the BigUInt is initialized with value 0.
@@ -595,7 +598,7 @@ struct BigUInt(
     @implicit
     def __init__(
         out self, value: Scalar
-    ) raises where value.dtype.is_integral():
+    ) raises BaseError where value.dtype.is_integral():
         """Initializes a BigUInt from any integral scalar.
         This includes all SIMD integral types, both unsigned (UInt8, UInt32,
         UInt64, ...) and signed (Int8, Int32, Int64, the platform-sized `Int`,
@@ -904,7 +907,9 @@ struct BigUInt(
             Self._literal_words_padded(words, L % P, H)
             Self._literal_words_trimmed(words, high, H)
 
-    def __init__(out self, value: String, *, ignore_sign: Bool = False) raises:
+    def __init__(
+        out self, value: String, *, ignore_sign: Bool = False
+    ) raises BaseError:
         """Initializes a BigUInt from a string representation.
 
         Args:
@@ -934,7 +939,7 @@ struct BigUInt(
     # ===------------------------------------------------------------------=== #
 
     @staticmethod
-    def from_list(var words: List[Self.Word]) raises -> Self:
+    def from_list(var words: List[Self.Word]) raises BaseError -> Self:
         """Initializes a BigUInt from a list of words safely.
         If the list is empty, the BigUInt is initialized with value 0.
         If there are leading zero words, they are removed.
@@ -992,7 +997,7 @@ struct BigUInt(
         return result^
 
     @staticmethod
-    def from_words(*words: Self.Word) raises -> Self:
+    def from_words(*words: Self.Word) raises BaseError -> Self:
         """Initializes a BigUInt from raw words safely.
 
         Args:
@@ -1139,7 +1144,7 @@ struct BigUInt(
     @staticmethod
     def from_integral_scalar[
         dtype: DType, //
-    ](value: SIMD[dtype, 1]) raises -> Self where dtype.is_integral():
+    ](value: SIMD[dtype, 1]) raises BaseError -> Self where dtype.is_integral():
         """Initializes a BigUInt from any integral scalar.
         This includes all SIMD integral types, both unsigned (UInt8, UInt16,
         UInt32, UInt64, UInt128, UInt256 and the platform-sized `UInt`) and
@@ -1340,7 +1345,7 @@ struct BigUInt(
             return result^
 
     @staticmethod
-    def _from_digits(value: StringSpan) raises -> Optional[BigUInt]:
+    def _from_digits(value: StringSpan) raises BaseError -> Optional[BigUInt]:
         """Reads `[+]?digits` into words without an intermediate list.
 
         Args:
@@ -1352,7 +1357,7 @@ struct BigUInt(
             which case the caller falls back to `parse_numeric_string()`.
 
         Raises:
-            Error: If building the value fails.
+            BaseError: If building the value fails.
 
         Notes:
             The general parser writes a `List[UInt8]` of one digit per byte
@@ -1397,7 +1402,7 @@ struct BigUInt(
     @staticmethod
     def from_string(
         value: StringSpan, ignore_sign: Bool = False
-    ) raises -> BigUInt:
+    ) raises BaseError -> BigUInt:
         """Initializes a BigUInt from a string representation.
         The string is normalized with `decimo.str.parse_numeric_string()`.
 
@@ -1569,7 +1574,7 @@ struct BigUInt(
         """
         writer.write(self.to_string())
 
-    def to_int(self) raises -> Int:
+    def to_int(self) raises BaseError -> Int:
         """Returns the number as Int.
 
         Returns:
@@ -1612,7 +1617,7 @@ struct BigUInt(
 
         return Int(value)
 
-    def to_uint64(self) raises -> UInt64:
+    def to_uint64(self) raises BaseError -> UInt64:
         """Returns the number as UInt64.
 
         Returns:
@@ -1859,7 +1864,7 @@ struct BigUInt(
         return biguint_arithmetics.absolute(self)
 
     @always_inline
-    def __neg__(self) raises -> Self:
+    def __neg__(self) raises BaseError -> Self:
         """Returns the negation of this number.
         See `negative()` for more information.
 
@@ -1905,7 +1910,7 @@ struct BigUInt(
         return biguint_arithmetics.add(self, other)
 
     @always_inline
-    def __sub__(self, other: Self) raises -> Self:
+    def __sub__(self, other: Self) raises BaseError -> Self:
         """Subtracts two values.
 
         Args:
@@ -1935,7 +1940,7 @@ struct BigUInt(
         return biguint_arithmetics.multiply(self, other)
 
     @always_inline
-    def __floordiv__(self, other: Self) raises -> Self:
+    def __floordiv__(self, other: Self) raises BaseError -> Self:
         """Divides two values using floor division.
 
         Args:
@@ -1950,7 +1955,7 @@ struct BigUInt(
         return biguint_arithmetics.floor_divide(self, other)
 
     @always_inline
-    def __ceildiv__(self, other: Self) raises -> Self:
+    def __ceildiv__(self, other: Self) raises BaseError -> Self:
         """Returns the result of ceiling division.
 
         Args:
@@ -1965,7 +1970,7 @@ struct BigUInt(
         return biguint_arithmetics.ceil_divide(self, other)
 
     @always_inline
-    def __mod__(self, other: Self) raises -> Self:
+    def __mod__(self, other: Self) raises BaseError -> Self:
         """Returns the remainder of division.
 
         Args:
@@ -1980,7 +1985,7 @@ struct BigUInt(
         return biguint_arithmetics.floor_modulo(self, other)
 
     @always_inline
-    def __divmod__(self, other: Self) raises -> Tuple[Self, Self]:
+    def __divmod__(self, other: Self) raises BaseError -> Tuple[Self, Self]:
         """Returns the quotient and remainder of division.
 
         Args:
@@ -1998,7 +2003,7 @@ struct BigUInt(
             raise e^
 
     @always_inline
-    def __pow__(self, exponent: Self) raises -> Self:
+    def __pow__(self, exponent: Self) raises BaseError -> Self:
         """Raises to a power.
 
         Args:
@@ -2013,7 +2018,7 @@ struct BigUInt(
         return self.power(exponent)
 
     @always_inline
-    def __pow__(self, exponent: Int) raises -> Self:
+    def __pow__(self, exponent: Int) raises BaseError -> Self:
         """Raises to a power.
 
         Args:
@@ -2035,7 +2040,7 @@ struct BigUInt(
     # ===------------------------------------------------------------------=== #
 
     @always_inline
-    def __radd__(self, other: Self) raises -> Self:
+    def __radd__(self, other: Self) raises BaseError -> Self:
         """Adds two values (reflected).
 
         Args:
@@ -2045,12 +2050,12 @@ struct BigUInt(
             The sum.
 
         Raises:
-            Error: Propagated from underlying operations.
+            BaseError: Propagated from underlying operations.
         """
         return biguint_arithmetics.add(self, other)
 
     @always_inline
-    def __rsub__(self, other: Self) raises -> Self:
+    def __rsub__(self, other: Self) raises BaseError -> Self:
         """Subtracts two values (reflected).
 
         Args:
@@ -2065,7 +2070,7 @@ struct BigUInt(
         return biguint_arithmetics.subtract(other, self)
 
     @always_inline
-    def __rmul__(self, other: Self) raises -> Self:
+    def __rmul__(self, other: Self) raises BaseError -> Self:
         """Multiplies two values (reflected).
 
         Args:
@@ -2075,12 +2080,12 @@ struct BigUInt(
             The product.
 
         Raises:
-            Error: Propagated from underlying operations.
+            BaseError: Propagated from underlying operations.
         """
         return biguint_arithmetics.multiply(self, other)
 
     @always_inline
-    def __rfloordiv__(self, other: Self) raises -> Self:
+    def __rfloordiv__(self, other: Self) raises BaseError -> Self:
         """Divides two values using floor division (reflected).
 
         Args:
@@ -2095,7 +2100,7 @@ struct BigUInt(
         return biguint_arithmetics.floor_divide(other, self)
 
     @always_inline
-    def __rmod__(self, other: Self) raises -> Self:
+    def __rmod__(self, other: Self) raises BaseError -> Self:
         """Returns the remainder of division (reflected).
 
         Args:
@@ -2110,7 +2115,7 @@ struct BigUInt(
         return biguint_arithmetics.floor_modulo(other, self)
 
     @always_inline
-    def __rdivmod__(self, other: Self) raises -> Tuple[Self, Self]:
+    def __rdivmod__(self, other: Self) raises BaseError -> Tuple[Self, Self]:
         """Returns the quotient and remainder of division (reflected).
 
         Args:
@@ -2125,7 +2130,7 @@ struct BigUInt(
         return biguint_arithmetics.floor_divide_modulo(other, self)
 
     @always_inline
-    def __rpow__(self, base: Self) raises -> Self:
+    def __rpow__(self, base: Self) raises BaseError -> Self:
         """Raises to a power (reflected).
 
         Args:
@@ -2157,7 +2162,7 @@ struct BigUInt(
         biguint_arithmetics.add_inplace(self, other)
 
     @always_inline
-    def __isub__(mut self, other: Self) raises:
+    def __isub__(mut self, other: Self) raises BaseError:
         """Subtracts `other` from `self` in place.
         See `biguint.arithmetics.subtract_inplace()` for more information.
 
@@ -2170,19 +2175,19 @@ struct BigUInt(
         biguint_arithmetics.subtract_inplace(self, other)
 
     @always_inline
-    def __imul__(mut self, other: Self) raises:
+    def __imul__(mut self, other: Self) raises BaseError:
         """Multiplies in place.
 
         Args:
             other: The operand to multiply by.
 
         Raises:
-            Error: Propagated from underlying operations.
+            BaseError: Propagated from underlying operations.
         """
         self = biguint_arithmetics.multiply(self, other)
 
     @always_inline
-    def __ifloordiv__(mut self, other: Self) raises:
+    def __ifloordiv__(mut self, other: Self) raises BaseError:
         """Divides in place using floor division.
 
         Args:
@@ -2194,7 +2199,7 @@ struct BigUInt(
         self = biguint_arithmetics.floor_divide(self, other)
 
     @always_inline
-    def __imod__(mut self, other: Self) raises:
+    def __imod__(mut self, other: Self) raises BaseError:
         """Computes the remainder in place.
 
         Args:
@@ -2307,7 +2312,7 @@ struct BigUInt(
     # ===------------------------------------------------------------------=== #
 
     @always_inline
-    def add_inplace(mut self, other: Self) raises:
+    def add_inplace(mut self, other: Self) raises BaseError:
         """Adds `other` to this number in place.
         It is equal to `self += other`.
         See `add_inplace()` for more information.
@@ -2316,12 +2321,12 @@ struct BigUInt(
             other: The operand to add.
 
         Raises:
-            Error: Propagated from underlying operations.
+            BaseError: Propagated from underlying operations.
         """
         biguint_arithmetics.add_inplace(self, other)
 
     @always_inline
-    def floor_divide(self, other: Self) raises -> Self:
+    def floor_divide(self, other: Self) raises BaseError -> Self:
         """Returns the result of floor dividing this number by `other`.
         It is equal to `self // other`.
         See `floor_divide()` for more information.
@@ -2338,7 +2343,7 @@ struct BigUInt(
         return biguint_arithmetics.floor_divide(self, other)
 
     @always_inline
-    def truncate_divide(self, other: Self) raises -> Self:
+    def truncate_divide(self, other: Self) raises BaseError -> Self:
         """Returns the result of truncate dividing this number by `other`.
         It is equal to `self // other`.
         See `truncate_divide()` for more information.
@@ -2355,7 +2360,7 @@ struct BigUInt(
         return biguint_arithmetics.truncate_divide(self, other)
 
     @always_inline
-    def ceil_divide(self, other: Self) raises -> Self:
+    def ceil_divide(self, other: Self) raises BaseError -> Self:
         """Returns the result of ceil dividing this number by `other`.
         See `ceil_divide()` for more information.
 
@@ -2371,7 +2376,7 @@ struct BigUInt(
         return biguint_arithmetics.ceil_divide(self, other)
 
     @always_inline
-    def floor_modulo(self, other: Self) raises -> Self:
+    def floor_modulo(self, other: Self) raises BaseError -> Self:
         """Returns the result of floor modulo this number by `other`.
         See `floor_modulo()` for more information.
 
@@ -2387,7 +2392,7 @@ struct BigUInt(
         return biguint_arithmetics.floor_modulo(self, other)
 
     @always_inline
-    def truncate_modulo(self, other: Self) raises -> Self:
+    def truncate_modulo(self, other: Self) raises BaseError -> Self:
         """Returns the result of truncate modulo this number by `other`.
         See `truncate_modulo()` for more information.
 
@@ -2403,7 +2408,7 @@ struct BigUInt(
         return biguint_arithmetics.truncate_modulo(self, other)
 
     @always_inline
-    def ceil_modulo(self, other: Self) raises -> Self:
+    def ceil_modulo(self, other: Self) raises BaseError -> Self:
         """Returns the result of ceil modulo this number by `other`.
         See `ceil_modulo()` for more information.
 
@@ -2419,7 +2424,7 @@ struct BigUInt(
         return biguint_arithmetics.ceil_modulo(self, other)
 
     @always_inline
-    def divmod(self, other: Self) raises -> Tuple[Self, Self]:
+    def divmod(self, other: Self) raises BaseError -> Tuple[Self, Self]:
         """Returns the result of divmod this number by `other`.
         See `divmod()` for more information.
 
@@ -2435,13 +2440,13 @@ struct BigUInt(
         return biguint_arithmetics.floor_divide_modulo(self, other)
 
     @always_inline
-    def floor_divide_by_2_inplace(mut self) raises:
+    def floor_divide_by_2_inplace(mut self) raises BaseError:
         """Divides this number by 2 in place.
         See `decimo.biguint.arithmetics.floor_divide_by_2_inplace()`
         for more information.
 
         Raises:
-            Error: Propagated from underlying operations.
+            BaseError: Propagated from underlying operations.
         """
         biguint_arithmetics.floor_divide_by_2_inplace(self)
 
@@ -2494,7 +2499,7 @@ struct BigUInt(
         """
         biguint_arithmetics.multiply_by_power_of_base_inplace(self, n)
 
-    def power(self, exponent: Int) raises -> Self:
+    def power(self, exponent: Int) raises BaseError -> Self:
         """Returns the result of raising this number to the power of `exponent`.
 
         Args:
@@ -2543,7 +2548,7 @@ struct BigUInt(
 
         return result^
 
-    def power(self, exponent: Self) raises -> Self:
+    def power(self, exponent: Self) raises BaseError -> Self:
         """Returns the result of raising this number to the power of `exponent`.
 
         Args:
@@ -2580,7 +2585,7 @@ struct BigUInt(
         """
         return biguint_exponential.sqrt(self)
 
-    def root(self, n: Int) raises -> Self:
+    def root(self, n: Int) raises BaseError -> Self:
         """Returns the integer `n`-th root of this BigUInt.
         See `root()` for more information.
 
@@ -2826,7 +2831,7 @@ struct BigUInt(
         return False
 
     @always_inline
-    def ith_digit(self, i: Int) raises -> UInt8:
+    def ith_digit(self, i: Int) raises BaseError -> UInt8:
         """Returns the ith least significant digit of the BigUInt.
         If the index is more than the number of digits, it returns 0.
 
@@ -3005,7 +3010,7 @@ struct BigUInt(
         rounding_mode: RoundingMode,
         remove_extra_digit_due_to_rounding: Bool,
         sign: Bool = False,
-    ) raises -> Self:
+    ) raises BaseError -> Self:
         """Removes trailing digits from the BigUInt with rounding.
 
         Args:
@@ -3091,7 +3096,7 @@ struct BigUInt(
         remove_extra_digit_due_to_rounding: Bool,
         sign: Bool = False,
         ndigits_before_removal: Int = -1,
-    ) raises:
+    ) raises BaseError:
         """In-place sibling of `remove_trailing_digits_with_rounding`.
 
         Drops the lowest `ndigits_to_remove` decimal digits of `self`, applying the

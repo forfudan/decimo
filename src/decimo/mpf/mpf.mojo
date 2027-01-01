@@ -39,7 +39,7 @@ from std.memory import Pointer
 
 from decimo.bigdecimal.bigdecimal import BigDecimal
 from decimo.biguint.biguint import BigUInt
-from decimo.errors import RuntimeError, ValueError
+from decimo.errors import BaseError, RuntimeError, ValueError
 from decimo.mpf.mpfr_wrapper import (
     decimo_mpfrw_abs,
     decimo_mpfrw_add,
@@ -125,6 +125,9 @@ struct MPF(Comparable, Movable, Rootable, Writable):
         var b = a^  # moves a into b; a is consumed
     """
 
+    comptime Failure = BaseError
+    """What an operation raises."""
+
     var handle: Int32
     """The MPFR context handle (index into the C wrapper's handle pool)."""
     var precision: Int
@@ -134,7 +137,9 @@ struct MPF(Comparable, Movable, Rootable, Writable):
     # Constructors
     # ===------------------------------------------------------------------=== #
 
-    def __init__(out self, value: String, precision: Int = PRECISION) raises:
+    def __init__(
+        out self, value: String, precision: Int = PRECISION
+    ) raises BaseError:
         """Creates a MPF from a decimal string.
 
         Args:
@@ -180,7 +185,9 @@ struct MPF(Comparable, Movable, Rootable, Writable):
                 function="MPF.__init__()",
             )
 
-    def __init__(out self, value: Int, precision: Int = PRECISION) raises:
+    def __init__(
+        out self, value: Int, precision: Int = PRECISION
+    ) raises BaseError:
         """Creates a MPF from an integer.
 
         Args:
@@ -194,7 +201,7 @@ struct MPF(Comparable, Movable, Rootable, Writable):
 
     def __init__(
         out self, decimal: BigDecimal, precision: Int = PRECISION
-    ) raises:
+    ) raises BaseError:
         """Creates a MPF from a BigDecimal.
 
         Args:
@@ -238,7 +245,7 @@ struct MPF(Comparable, Movable, Rootable, Writable):
     # String conversion
     # ===------------------------------------------------------------------=== #
 
-    def to_string(self, digits: Int = -1) raises -> String:
+    def to_string(self, digits: Int = -1) raises BaseError -> String:
         """Exports the value as a decimal string.
 
         Args:
@@ -306,7 +313,7 @@ struct MPF(Comparable, Movable, Rootable, Writable):
     # Conversion
     # ===------------------------------------------------------------------=== #
 
-    def to_bigdecimal(self, precision: Int = -1) raises -> BigDecimal:
+    def to_bigdecimal(self, precision: Int = -1) raises BaseError -> BigDecimal:
         """Converts this MPF to a BigDecimal.
 
         Uses MPFR's raw digit export to build a BigDecimal directly,
@@ -471,7 +478,7 @@ struct MPF(Comparable, Movable, Rootable, Writable):
     # Unary operators
     # ===------------------------------------------------------------------=== #
 
-    def __neg__(self) raises -> Self:
+    def __neg__(self) raises BaseError -> Self:
         """Negates this value.
 
         Returns:
@@ -489,7 +496,7 @@ struct MPF(Comparable, Movable, Rootable, Writable):
         decimo_mpfrw_neg(h, self.handle)
         return Self(_handle=h, _precision=self.precision)
 
-    def __abs__(self) raises -> Self:
+    def __abs__(self) raises BaseError -> Self:
         """Computes the absolute value.
 
         Returns:
@@ -511,7 +518,7 @@ struct MPF(Comparable, Movable, Rootable, Writable):
     # Binary arithmetic operators
     # ===------------------------------------------------------------------=== #
 
-    def __add__(self, other: Self) raises -> Self:
+    def __add__(self, other: Self) raises BaseError -> Self:
         """Adds two MPF values.
 
         Args:
@@ -533,7 +540,7 @@ struct MPF(Comparable, Movable, Rootable, Writable):
         decimo_mpfrw_add(h, self.handle, other.handle)
         return Self(_handle=h, _precision=prec)
 
-    def __sub__(self, other: Self) raises -> Self:
+    def __sub__(self, other: Self) raises BaseError -> Self:
         """Subtracts two MPF values.
 
         Args:
@@ -555,7 +562,7 @@ struct MPF(Comparable, Movable, Rootable, Writable):
         decimo_mpfrw_sub(h, self.handle, other.handle)
         return Self(_handle=h, _precision=prec)
 
-    def __mul__(self, other: Self) raises -> Self:
+    def __mul__(self, other: Self) raises BaseError -> Self:
         """Multiplies two MPF values.
 
         Args:
@@ -577,7 +584,7 @@ struct MPF(Comparable, Movable, Rootable, Writable):
         decimo_mpfrw_mul(h, self.handle, other.handle)
         return Self(_handle=h, _precision=prec)
 
-    def __truediv__(self, other: Self) raises -> Self:
+    def __truediv__(self, other: Self) raises BaseError -> Self:
         """Divides two MPF values.
 
         Args:
@@ -599,7 +606,7 @@ struct MPF(Comparable, Movable, Rootable, Writable):
         decimo_mpfrw_div(h, self.handle, other.handle)
         return Self(_handle=h, _precision=prec)
 
-    def __pow__(self, exponent: Self) raises -> Self:
+    def __pow__(self, exponent: Self) raises BaseError -> Self:
         """Raises this value to the given power.
 
         Args:
@@ -609,7 +616,7 @@ struct MPF(Comparable, Movable, Rootable, Writable):
             The result of `self` raised to `exponent`.
 
         Raises:
-            Error: Propagated from `power()`.
+            BaseError: Propagated from `power()`.
         """
         return self.power(exponent)
 
@@ -617,7 +624,7 @@ struct MPF(Comparable, Movable, Rootable, Writable):
     # Transcendental and math methods
     # ===------------------------------------------------------------------=== #
 
-    def sqrt(self) raises -> Self:
+    def sqrt(self) raises BaseError -> Self:
         """Computes the square root.
 
         Returns:
@@ -635,7 +642,7 @@ struct MPF(Comparable, Movable, Rootable, Writable):
         decimo_mpfrw_sqrt(h, self.handle)
         return Self(_handle=h, _precision=self.precision)
 
-    def exp(self) raises -> Self:
+    def exp(self) raises BaseError -> Self:
         """Computes the exponential function e^self.
 
         Returns:
@@ -653,7 +660,7 @@ struct MPF(Comparable, Movable, Rootable, Writable):
         decimo_mpfrw_exp(h, self.handle)
         return Self(_handle=h, _precision=self.precision)
 
-    def ln(self) raises -> Self:
+    def ln(self) raises BaseError -> Self:
         """Computes the natural logarithm.
 
         Returns:
@@ -671,7 +678,7 @@ struct MPF(Comparable, Movable, Rootable, Writable):
         decimo_mpfrw_log(h, self.handle)
         return Self(_handle=h, _precision=self.precision)
 
-    def sin(self) raises -> Self:
+    def sin(self) raises BaseError -> Self:
         """Computes the sine.
 
         Returns:
@@ -689,7 +696,7 @@ struct MPF(Comparable, Movable, Rootable, Writable):
         decimo_mpfrw_sin(h, self.handle)
         return Self(_handle=h, _precision=self.precision)
 
-    def cos(self) raises -> Self:
+    def cos(self) raises BaseError -> Self:
         """Computes the cosine.
 
         Returns:
@@ -707,7 +714,7 @@ struct MPF(Comparable, Movable, Rootable, Writable):
         decimo_mpfrw_cos(h, self.handle)
         return Self(_handle=h, _precision=self.precision)
 
-    def tan(self) raises -> Self:
+    def tan(self) raises BaseError -> Self:
         """Computes the tangent.
 
         Returns:
@@ -725,7 +732,7 @@ struct MPF(Comparable, Movable, Rootable, Writable):
         decimo_mpfrw_tan(h, self.handle)
         return Self(_handle=h, _precision=self.precision)
 
-    def power(self, exponent: Self) raises -> Self:
+    def power(self, exponent: Self) raises BaseError -> Self:
         """Computes self raised to the given exponent.
 
         Args:
@@ -747,7 +754,7 @@ struct MPF(Comparable, Movable, Rootable, Writable):
         decimo_mpfrw_pow(h, self.handle, exponent.handle)
         return Self(_handle=h, _precision=prec)
 
-    def root(self, n: Int) raises -> Self:
+    def root(self, n: Int) raises BaseError -> Self:
         """Computes the n-th root.
 
         This is the spelling `BigDecimal.root` and `Decimal128.root` share.
@@ -776,7 +783,7 @@ struct MPF(Comparable, Movable, Rootable, Writable):
             )
         return self.root(UInt32(n))
 
-    def root(self, n: UInt32) raises -> Self:
+    def root(self, n: UInt32) raises BaseError -> Self:
         """Computes the n-th root.
 
         Args:
@@ -798,7 +805,7 @@ struct MPF(Comparable, Movable, Rootable, Writable):
         return Self(_handle=h, _precision=self.precision)
 
     @staticmethod
-    def pi(precision: Int = PRECISION) raises -> MPF:
+    def pi(precision: Int = PRECISION) raises BaseError -> MPF:
         """Returns π to the specified number of decimal digits.
 
         Args:

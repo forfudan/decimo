@@ -10,7 +10,7 @@ Decimo.
 from std.sys import size_of
 from std.testing import TestSuite, assert_equal, assert_false, assert_true
 
-from decimo import BaseError, BInt, Decimal, Decimal128, ErrorKind
+from decimo import BaseError, BInt, Decimal, Decimal128, ErrorKind, Numeric
 from decimo.errors import (
     IndexError,
     KeyError,
@@ -150,6 +150,116 @@ def test_an_error_is_as_small_as_a_plain_one() raises:
 
 def _raise_through_a_plain_function() raises:
     _ = Decimal(1) / Decimal(0)
+
+
+def _square_root(x: Decimal) raises BaseError -> Decimal:
+    return x.sqrt()
+
+
+def _reciprocal[T: Numeric](x: T) raises T.Failure -> T:
+    return T.one() / x
+
+
+def _price(prices: Dict[String, String]) raises BaseError -> Decimal:
+    return Decimal(prices["coffee"])
+
+
+def _contents(path: String) raises BaseError -> String:
+    var file = open(path, "r")
+    return file.read()
+
+
+def _call(f: def(Decimal) thin raises -> Decimal, x: Decimal) raises -> Decimal:
+    return f(x)
+
+
+def _kinds_without_a_conversion() -> List[ErrorKind]:
+    """The clauses have no type, so this compiles only with typed errors."""
+    var kinds = List[ErrorKind]()
+    try:
+        _ = _square_root(Decimal(-1))
+    except e:
+        kinds.append(e.kind)
+    try:
+        _ = _reciprocal(Decimal(0))
+    except e:
+        kinds.append(e.kind)
+    return kinds^
+
+
+def test_a_typed_function_keeps_the_kind() raises:
+    var kinds = _kinds_without_a_conversion()
+    assert_equal(len(kinds), 2)
+    assert_true(kinds[0] == .value)
+    assert_true(kinds[1] == .zero_division)
+
+
+def test_errors_of_the_standard_library() raises:
+    var prices: Dict[String, String] = {"tea": "2.50"}
+    try:
+        _ = _price(prices)
+        assert_true(False, "Dict")
+    except BaseError as e:
+        assert_true(e.kind == .key, e.message)
+        assert_true(e.file().endswith("test_errors.mojo"), e.file())
+    try:
+        _ = prices["coffee"]
+        assert_true(False, "Dict")
+    except BaseError as e:
+        assert_true(e.kind == .key, e.message)
+    try:
+        _ = _contents("no/such/file")
+        assert_true(False, "open")
+    except BaseError as e:
+        assert_true(e.kind == .other, e.message)
+        assert_true("no/such/file" in e.message, e.message)
+
+
+def _wrapped_lookup(prices: Dict[String, String]) raises BaseError:
+    try:
+        _ = prices["coffee"]
+    except e:
+        raise ValueError("no price", previous_error=e)
+
+
+def _wrapped_open() raises BaseError:
+    try:
+        _ = open("no/such/file", "r")
+    except e:
+        raise ValueError("no file", previous_error=e)
+
+
+def _from_scalar() -> Optional[ErrorKind]:
+    try:
+        _ = Decimal128(UInt128(2) ** 100)
+    except e:
+        return e.kind
+    return None
+
+
+def test_errors_of_the_standard_library_as_a_cause() raises:
+    try:
+        _wrapped_lookup(Dict[String, String]())
+        assert_true(False, "Dict")
+    except e:
+        var known = BaseError(e)
+        assert_equal(known.message, "no price")
+        assert_true("KeyError" in known.previous_error().value())
+    try:
+        _wrapped_open()
+        assert_true(False, "open")
+    except e:
+        assert_true("no/such/file" in BaseError(e).previous_error().value())
+    assert_true(_from_scalar().value() == .overflow)
+
+
+def test_a_function_as_an_argument() raises:
+    assert_equal(String(_call(lambda x: x.sqrt(), Decimal(16))), "4")
+    try:
+        _ = _call(lambda x: x.sqrt(), Decimal(-1))
+        assert_true(False, "sqrt")
+    except BaseError as e:
+        assert_true(e.kind == .value, e.message)
 
 
 def test_the_kinds_of_the_library() raises:

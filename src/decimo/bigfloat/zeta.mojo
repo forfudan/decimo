@@ -66,7 +66,7 @@ from decimo.bigfloat.rounding import (
 )
 from decimo.bigfloat.trigonometric import _sin_kernel
 from decimo.bigint.bigint import BigInt
-from decimo.errors import OverflowError, RuntimeError
+from decimo.errors import BaseError, OverflowError, RuntimeError
 from decimo.rounding_mode import RoundingMode
 
 
@@ -85,7 +85,7 @@ and rounds once at the end.
 
 def _powers_of_integers(
     s: BigFloat, count: Int, scale: Int
-) raises -> List[BigInt]:
+) raises BaseError -> List[BigInt]:
     """`k^(-s)` for `k` from one to `count`.
 
     Args:
@@ -98,7 +98,7 @@ def _powers_of_integers(
         units for each prime factor of `k`.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
 
     Notes:
 
@@ -155,7 +155,7 @@ def _shifted(value: BigInt, shift: Int) -> BigInt:
 
 def _zeta_of_positive(
     s: BigFloat, distance: BigFloat, width: Int
-) raises -> BigFloat:
+) raises BaseError -> BigFloat:
     """`zeta(s)` for a positive `s`.
 
     Args:
@@ -167,7 +167,7 @@ def _zeta_of_positive(
         The value, within a unit or two of `width` bits.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
 
     Notes:
 
@@ -194,7 +194,7 @@ def _zeta_of_positive(
 
 def _euler_maclaurin(
     s: BigFloat, distance: BigFloat, count: Int, terms: Int, scale: Int
-) raises -> BigFloat:
+) raises BaseError -> BigFloat:
     """The formula, with `count` as its `N`.
 
     Args:
@@ -208,7 +208,7 @@ def _euler_maclaurin(
         The value.
 
     Raises:
-        Error: Propagated from the arithmetic, or if the terms start to grow
+        BaseError: Propagated from the arithmetic, or if the terms start to grow
             before they are small enough, which means that `count` is too low.
     """
     var powers = _powers_of_integers(s, count, scale)
@@ -317,7 +317,7 @@ struct ZetaArgument(Copyable, Movable):
         self.is_odd = is_odd
 
 
-def bits_of_growth(s: BigFloat) raises -> Int:
+def bits_of_growth(s: BigFloat) raises BaseError -> Int:
     """The bits by which rounding a negative argument moves the value.
 
     Args:
@@ -328,7 +328,7 @@ def bits_of_growth(s: BigFloat) raises -> Int:
         bits for any other one.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
     """
     var leading = leading_bit_position(s)
     if not s.sign or leading < BigInt.zero():
@@ -336,7 +336,9 @@ def bits_of_growth(s: BigFloat) raises -> Int:
     return min(leading, BigInt(64)).to_int() + 10
 
 
-def zeta_at_width(argument: ZetaArgument, width: Int) raises -> BigFloat:
+def zeta_at_width(
+    argument: ZetaArgument, width: Int
+) raises BaseError -> BigFloat:
     """`zeta(s)` to `width` bits.
 
     Args:
@@ -351,7 +353,7 @@ def zeta_at_width(argument: ZetaArgument, width: Int) raises -> BigFloat:
 
     Raises:
         OverflowError: If the value is too large to represent.
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
     """
     ref s = argument.s
     var working = width + 16
@@ -402,7 +404,7 @@ def zeta_at_width(argument: ZetaArgument, width: Int) raises -> BigFloat:
     )
 
 
-def _zeta_kernel(s: BigFloat, width: Int) raises -> BigFloat:
+def _zeta_kernel(s: BigFloat, width: Int) raises BaseError -> BigFloat:
     """`zeta(s)` to `width` bits, as the deciding loop calls it.
 
     Args:
@@ -414,7 +416,7 @@ def _zeta_kernel(s: BigFloat, width: Int) raises -> BigFloat:
 
     Raises:
         OverflowError: If the value is too large to represent.
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
     """
     var bits = width + bits_of_growth(s) + 16
     var rest = BigFloat.zero(1)
@@ -443,7 +445,7 @@ def zeta(
     s: BigFloat,
     precision: Int,
     rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
-) raises -> BigFloat:
+) raises BaseError -> BigFloat:
     """The Riemann zeta function of a value, correctly rounded.
 
     Args:
@@ -457,7 +459,7 @@ def zeta(
     Raises:
         ValueError: If `precision` is not positive.
         OverflowError: If the result is too large to represent.
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
 
     Notes:
 

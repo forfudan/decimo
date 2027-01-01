@@ -49,7 +49,7 @@ from decimo.decimal128.wide import (
     fixed_multiply,
     wide_from_fixed,
 )
-from decimo.errors import OverflowError, ZeroDivisionError
+from decimo.errors import BaseError, OverflowError, ZeroDivisionError
 
 
 # ===----------------------------------------------------------------------=== #
@@ -77,7 +77,9 @@ comptime _HALF_PI_PART_EXPONENT: Array[Int, 4] = [
 ]
 
 
-def half_pi_part_at[WIDTH: Int](index: Int) raises -> WideValue[WIDTH]:
+def half_pi_part_at[
+    WIDTH: Int
+](index: Int) raises BaseError -> WideValue[WIDTH]:
     """Returns one piece of the quarter turn.
 
     Parameters:
@@ -90,14 +92,14 @@ def half_pi_part_at[WIDTH: Int](index: Int) raises -> WideValue[WIDTH]:
         The piece, exactly.
 
     Raises:
-        Error: Propagated from the construction.
+        BaseError: Propagated from the construction.
     """
     ref mantissas = global_constant[_HALF_PI_PART_MANTISSA]()
     ref exponents = global_constant[_HALF_PI_PART_EXPONENT]()
     return WideValue[WIDTH](mantissas[index], exponents[index], False)
 
 
-def two_over_pi_at[WIDTH: Int]() raises -> WideValue[WIDTH]:
+def two_over_pi_at[WIDTH: Int]() raises BaseError -> WideValue[WIDTH]:
     """Returns `2/pi`, the number of quarter turns in one radian.
 
     Parameters:
@@ -107,7 +109,7 @@ def two_over_pi_at[WIDTH: Int]() raises -> WideValue[WIDTH]:
         The constant.
 
     Raises:
-        Error: Propagated from the construction.
+        BaseError: Propagated from the construction.
     """
     comptime if WIDTH <= 38:
         return WideValue[WIDTH](
@@ -155,7 +157,7 @@ tangent."""
 # ===----------------------------------------------------------------------=== #
 
 
-def reduce(x: Decimal128) raises -> Tuple[Extended, Int, UInt256]:
+def reduce(x: Decimal128) raises BaseError -> Tuple[Extended, Int, UInt256]:
     """Writes `x` as `k * (pi/2) + r` and returns what is left.
 
     Args:
@@ -167,7 +169,7 @@ def reduce(x: Decimal128) raises -> Tuple[Extended, Int, UInt256]:
         the reduction is trusted within.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
 
     Notes:
         `k` is the nearest whole number of quarter turns, and it need not be
@@ -219,7 +221,9 @@ def reduce(x: Decimal128) raises -> Tuple[Extended, Int, UInt256]:
 # ===----------------------------------------------------------------------=== #
 
 
-def sine_series_at[WIDTH: Int](r: WideValue[WIDTH]) raises -> WideValue[WIDTH]:
+def sine_series_at[
+    WIDTH: Int
+](r: WideValue[WIDTH]) raises BaseError -> WideValue[WIDTH]:
     """Returns `sin(r)` for `|r| <= pi/4`, at the given width.
 
     Parameters:
@@ -232,7 +236,7 @@ def sine_series_at[WIDTH: Int](r: WideValue[WIDTH]) raises -> WideValue[WIDTH]:
         Its sine.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
 
     Notes:
         `r - r^3/3! + r^5/5! - ...`, which at `|r| <= 0.79` crosses 38 digits
@@ -266,7 +270,7 @@ def sine_series_at[WIDTH: Int](r: WideValue[WIDTH]) raises -> WideValue[WIDTH]:
 
 def _sine_series_floating[
     WIDTH: Int
-](r: WideValue[WIDTH]) raises -> WideValue[WIDTH]:
+](r: WideValue[WIDTH]) raises BaseError -> WideValue[WIDTH]:
     """Returns `sin(r)` in the floating form, which keeps its digits wherever
     the value sits.
 
@@ -280,7 +284,7 @@ def _sine_series_floating[
         Its sine.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
     """
     var minus_r_squared = -(r * r)
     var term = r.copy()
@@ -300,7 +304,7 @@ def _sine_series_floating[
 
 def cosine_series_at[
     WIDTH: Int
-](r: WideValue[WIDTH]) raises -> WideValue[WIDTH]:
+](r: WideValue[WIDTH]) raises BaseError -> WideValue[WIDTH]:
     """Returns `cos(r)` for `|r| <= pi/4`, at the given width.
 
     Parameters:
@@ -313,7 +317,7 @@ def cosine_series_at[
         Its cosine.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
 
     Notes:
         `1 - r^2/2! + r^4/4! - ...`. The answer is about one whatever `r` is,
@@ -357,7 +361,7 @@ def cosine_series_at[
 # ===----------------------------------------------------------------------=== #
 
 
-def sin(x: Decimal128) raises -> Decimal128:
+def sin(x: Decimal128) raises BaseError -> Decimal128:
     """Calculates the sine of an angle in radians.
 
     Args:
@@ -367,7 +371,7 @@ def sin(x: Decimal128) raises -> Decimal128:
         Its sine, correctly rounded.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
 
     Notes:
         The argument is reduced to a quarter turn, the quadrant picks the
@@ -380,7 +384,7 @@ def sin(x: Decimal128) raises -> Decimal128:
     return _circular(x, is_sine=True)
 
 
-def cos(x: Decimal128) raises -> Decimal128:
+def cos(x: Decimal128) raises BaseError -> Decimal128:
     """Calculates the cosine of an angle in radians.
 
     Args:
@@ -390,14 +394,14 @@ def cos(x: Decimal128) raises -> Decimal128:
         Its cosine, correctly rounded.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
     """
     if x.is_zero():
         return Decimal128.ONE()
     return _circular(x, is_sine=False)
 
 
-def _circular(x: Decimal128, is_sine: Bool) raises -> Decimal128:
+def _circular(x: Decimal128, is_sine: Bool) raises BaseError -> Decimal128:
     """Returns the sine or the cosine, whichever was asked for.
 
     Args:
@@ -408,7 +412,7 @@ def _circular(x: Decimal128, is_sine: Bool) raises -> Decimal128:
         The value, correctly rounded.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
     """
     var reduced = reduce(x)
     var narrow = _circular_at[38](reduced, is_sine)
@@ -425,9 +429,9 @@ def _circular(x: Decimal128, is_sine: Bool) raises -> Decimal128:
 
 def _circular_at[
     WIDTH: Int
-](reduced: Tuple[Extended, Int, UInt256], is_sine: Bool) raises -> Tuple[
-    WideValue[WIDTH], UInt256
-]:
+](
+    reduced: Tuple[Extended, Int, UInt256], is_sine: Bool
+) raises BaseError -> Tuple[WideValue[WIDTH], UInt256]:
     """Returns the sine or cosine of a reduced angle, with how far it may be
     off.
 
@@ -444,7 +448,7 @@ def _circular_at[
         computation is trusted within.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
 
     Notes:
         The quadrant decides which series answers and with what sign:
@@ -492,7 +496,7 @@ def _circular_at[
     return (value^, carried + UInt256(SERIES_SLACK))
 
 
-def tan(x: Decimal128) raises -> Decimal128:
+def tan(x: Decimal128) raises BaseError -> Decimal128:
     """Calculates the tangent of an angle in radians.
 
     Args:
@@ -504,7 +508,7 @@ def tan(x: Decimal128) raises -> Decimal128:
     Raises:
         OverflowError: If the angle is so close to a pole that the tangent
             leaves what `Decimal128` holds.
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
 
     Notes:
         `sin(r) / cos(r)` at the working width, one rounding at the end. The
@@ -529,7 +533,7 @@ def tan(x: Decimal128) raises -> Decimal128:
 
 def _tangent_at[
     WIDTH: Int
-](reduced: Tuple[Extended, Int, UInt256]) raises -> Tuple[
+](reduced: Tuple[Extended, Int, UInt256]) raises BaseError -> Tuple[
     WideValue[WIDTH], UInt256
 ]:
     """Returns the tangent of a reduced angle, with how far it may be off.
@@ -548,7 +552,7 @@ def _tangent_at[
     Raises:
         OverflowError: If the cosine is small enough that the quotient leaves
             `Decimal128`.
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
     """
     var r = reduced[0].to_width[WIDTH]()
     var sine = sine_series_at[WIDTH](r)
@@ -589,7 +593,7 @@ def _tangent_at[
     )
 
 
-def cot(x: Decimal128) raises -> Decimal128:
+def cot(x: Decimal128) raises BaseError -> Decimal128:
     """Calculates the cotangent of an angle in radians.
 
     Args:
@@ -603,7 +607,7 @@ def cot(x: Decimal128) raises -> Decimal128:
             where the cotangent has no value.
         OverflowError: If the angle is so close to one that the cotangent
             leaves what `Decimal128` holds.
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
     """
     if x.is_zero():
         raise ZeroDivisionError(
@@ -613,7 +617,7 @@ def cot(x: Decimal128) raises -> Decimal128:
     return _ratio(x, wants_cotangent=True)
 
 
-def sec(x: Decimal128) raises -> Decimal128:
+def sec(x: Decimal128) raises BaseError -> Decimal128:
     """Calculates the secant of an angle in radians.
 
     Args:
@@ -625,14 +629,14 @@ def sec(x: Decimal128) raises -> Decimal128:
     Raises:
         OverflowError: If the angle is close enough to a quarter turn that
             the secant leaves what `Decimal128` holds.
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
     """
     if x.is_zero():
         return Decimal128.ONE()
     return _inverse_circular(x, is_sine=False)
 
 
-def csc(x: Decimal128) raises -> Decimal128:
+def csc(x: Decimal128) raises BaseError -> Decimal128:
     """Calculates the cosecant of an angle in radians.
 
     Args:
@@ -646,7 +650,7 @@ def csc(x: Decimal128) raises -> Decimal128:
             value.
         OverflowError: If the angle is close enough to a half turn that the
             cosecant leaves what `Decimal128` holds.
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
     """
     if x.is_zero():
         raise ZeroDivisionError(
@@ -656,7 +660,7 @@ def csc(x: Decimal128) raises -> Decimal128:
     return _inverse_circular(x, is_sine=True)
 
 
-def _ratio(x: Decimal128, wants_cotangent: Bool) raises -> Decimal128:
+def _ratio(x: Decimal128, wants_cotangent: Bool) raises BaseError -> Decimal128:
     """Returns the tangent or the cotangent.
 
     Args:
@@ -668,7 +672,7 @@ def _ratio(x: Decimal128, wants_cotangent: Bool) raises -> Decimal128:
 
     Raises:
         OverflowError: If the value leaves what `Decimal128` holds.
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
     """
     var reduced = reduce(x)
     var narrow = _ratio_at[38](reduced, wants_cotangent)
@@ -687,7 +691,7 @@ def _ratio_at[
     WIDTH: Int
 ](
     reduced: Tuple[Extended, Int, UInt256], wants_cotangent: Bool
-) raises -> Tuple[WideValue[WIDTH], UInt256]:
+) raises BaseError -> Tuple[WideValue[WIDTH], UInt256]:
     """Returns the tangent or cotangent of a reduced angle, with how far it
     may be off.
 
@@ -706,7 +710,7 @@ def _ratio_at[
     Raises:
         OverflowError: If the divisor is zero, which means the value has no
             place on the line.
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
     """
     var r = reduced[0].to_width[WIDTH]()
     var sine = sine_series_at[WIDTH](r)
@@ -748,7 +752,9 @@ def _ratio_at[
     )
 
 
-def _inverse_circular(x: Decimal128, is_sine: Bool) raises -> Decimal128:
+def _inverse_circular(
+    x: Decimal128, is_sine: Bool
+) raises BaseError -> Decimal128:
     """Returns the cosecant or the secant.
 
     Args:
@@ -760,7 +766,7 @@ def _inverse_circular(x: Decimal128, is_sine: Bool) raises -> Decimal128:
 
     Raises:
         OverflowError: If the value leaves what `Decimal128` holds.
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
     """
     var reduced = reduce(x)
     var narrow = _inverse_circular_at[38](reduced, is_sine)
@@ -777,9 +783,9 @@ def _inverse_circular(x: Decimal128, is_sine: Bool) raises -> Decimal128:
 
 def _inverse_circular_at[
     WIDTH: Int
-](reduced: Tuple[Extended, Int, UInt256], is_sine: Bool) raises -> Tuple[
-    WideValue[WIDTH], UInt256
-]:
+](
+    reduced: Tuple[Extended, Int, UInt256], is_sine: Bool
+) raises BaseError -> Tuple[WideValue[WIDTH], UInt256]:
     """Returns one over the sine or the cosine of a reduced angle, with how
     far it may be off.
 
@@ -797,7 +803,7 @@ def _inverse_circular_at[
 
     Raises:
         OverflowError: If the sine or cosine is zero at this angle.
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
     """
     var circular = _circular_at[WIDTH](reduced, is_sine)
     if circular[0].is_zero():

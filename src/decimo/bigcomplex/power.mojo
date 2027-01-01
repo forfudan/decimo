@@ -56,7 +56,12 @@ from decimo.bigdecimal.exponential import (
     power_rounded,
 )
 from decimo.bigdecimal.trigonometric import _cosine_in_binary, _sine_in_binary
-from decimo.errors import OverflowError, ValueError, ZeroDivisionError
+from decimo.errors import (
+    BaseError,
+    OverflowError,
+    ValueError,
+    ZeroDivisionError,
+)
 from decimo.rounding_mode import RoundingMode
 
 
@@ -80,7 +85,7 @@ comptime _STEP = 8
 
 def power(
     z: BigComplex, w: BigComplex, precision: Int, rounding_mode: RoundingMode
-) raises -> BigComplex:
+) raises BaseError -> BigComplex:
     """Returns the principal value of `z^w`, each part correctly rounded.
 
     That is `e^(w ln(z))`, with the logarithm `ln()` gives, so the sign of a
@@ -105,7 +110,7 @@ def power(
         OverflowError: If a part, or a square on the way to it, is too large
             or too small to hold, or if the angle of the power is too large
             to reduce.
-        Error: If the rounding of a part could not be decided.
+        BaseError: If the rounding of a part could not be decided.
     """
     _check_precision(precision, "BigComplex.power()")
     if z.is_zero():
@@ -174,7 +179,7 @@ def power(
 # ===----------------------------------------------------------------------=== #
 
 
-def _eighths_of_a_turn(z: BigComplex) raises -> Optional[Int]:
+def _eighths_of_a_turn(z: BigComplex) raises BaseError -> Optional[Int]:
     """Returns the angle of `z` in units of 45 degrees, if it is a whole one.
 
     Args:
@@ -185,7 +190,7 @@ def _eighths_of_a_turn(z: BigComplex) raises -> Optional[Int]:
         negative real axis is `-4` for an imaginary part of `-0`.
 
     Raises:
-        Error: Propagated from the comparison.
+        BaseError: Propagated from the comparison.
     """
     var angle: Int
     if z.imag.is_zero():
@@ -199,7 +204,7 @@ def _eighths_of_a_turn(z: BigComplex) raises -> Optional[Int]:
     return -angle if z.imag.sign else angle
 
 
-def _turn(c: BigDecimal, eighths: Int) raises -> Optional[Int]:
+def _turn(c: BigDecimal, eighths: Int) raises BaseError -> Optional[Int]:
     """Returns `c * eighths` modulo 8, if the product is whole.
 
     Args:
@@ -210,7 +215,7 @@ def _turn(c: BigDecimal, eighths: Int) raises -> Optional[Int]:
         The angle of the power, from `0` to `7`, or `None`.
 
     Raises:
-        Error: Propagated from the `BigDecimal` arithmetic.
+        BaseError: Propagated from the `BigDecimal` arithmetic.
     """
     if eighths == 0:
         return 0
@@ -234,7 +239,7 @@ def _power_on_a_ray(
     eighths: Int,
     precision: Int,
     rounding_mode: RoundingMode,
-) raises -> Optional[BigComplex]:
+) raises BaseError -> Optional[BigComplex]:
     """Returns `z^c` for a `z` on an axis or a diagonal, when `z^c` is too.
 
     Its size is then a real power. On a diagonal each part is that over
@@ -254,7 +259,7 @@ def _power_on_a_ray(
 
     Raises:
         OverflowError: If a part is too large or too small to hold.
-        Error: Propagated from the `BigDecimal` functions.
+        BaseError: Propagated from the `BigDecimal` functions.
     """
     var maybe_turn = _turn(c, eighths)
     if not maybe_turn:
@@ -304,7 +309,7 @@ def _signed_root(
     negative: Bool,
     precision: Int,
     rounding_mode: RoundingMode,
-) raises -> BigDecimal:
+) raises BaseError -> BigDecimal:
     """Returns `sqrt(square)` or its negative, correctly rounded.
 
     Args:
@@ -317,7 +322,7 @@ def _signed_root(
         The root, without zeros at the end of its fraction if it is exact.
 
     Raises:
-        Error: Propagated from the `BigDecimal` arithmetic.
+        BaseError: Propagated from the `BigDecimal` arithmetic.
     """
     var mode = _mirrored(rounding_mode) if negative else rounding_mode
     var root = square.sqrt(precision, mode)
@@ -332,7 +337,7 @@ def _short_real_power(
     exponent: BigDecimal,
     precision: Int,
     rounding_mode: RoundingMode,
-) raises -> BigDecimal:
+) raises BaseError -> BigDecimal:
     """Returns `base^exponent`, without zeros at the end when it is exact.
 
     `BigDecimal.power()` pads a fractional power to the precision. Here
@@ -349,7 +354,7 @@ def _short_real_power(
 
     Raises:
         OverflowError: If the power is too large or too small to hold.
-        Error: Propagated from the `BigDecimal` power.
+        BaseError: Propagated from the `BigDecimal` power.
     """
     if base == BigDecimal.one():
         return BigDecimal.one()
@@ -367,7 +372,7 @@ def _short_real_power(
     return answer^
 
 
-def _is_on_the_unit_circle(z: BigComplex) raises -> Bool:
+def _is_on_the_unit_circle(z: BigComplex) raises BaseError -> Bool:
     """Returns whether `|z|` is exactly one, as for `0.6+0.8j`.
 
     Args:
@@ -377,7 +382,7 @@ def _is_on_the_unit_circle(z: BigComplex) raises -> Bool:
         Whether it is on the unit circle.
 
     Raises:
-        Error: Propagated from the `BigDecimal` arithmetic.
+        BaseError: Propagated from the `BigDecimal` arithmetic.
     """
     var one = BigDecimal.one()
     if z.imag.is_zero() or z.real.is_zero():
@@ -427,7 +432,7 @@ def _span(z: BigComplex) -> Int:
 
 def _short_whole_power(
     z: BigComplex, c: BigDecimal, precision: Int, rounding_mode: RoundingMode
-) raises -> Optional[BigComplex]:
+) raises BaseError -> Optional[BigComplex]:
     """Returns `z^c` for a whole `c`, from the exact power if that is short.
 
     Off the axes and diagonals the exact power grows by at least `sqrt(5)`
@@ -447,7 +452,7 @@ def _short_whole_power(
 
     Raises:
         OverflowError: If a part is too large or too small to hold.
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
     """
     var whole = _whole_exponent(c)
     if not whole:
@@ -473,7 +478,7 @@ def _short_whole_power(
     )
 
 
-def _exact_power(z: BigComplex, count: Int) raises -> BigComplex:
+def _exact_power(z: BigComplex, count: Int) raises BaseError -> BigComplex:
     """Returns `z^count` exactly, by squaring.
 
     Args:
@@ -484,7 +489,7 @@ def _exact_power(z: BigComplex, count: Int) raises -> BigComplex:
         The power.
 
     Raises:
-        Error: Propagated from the `BigDecimal` arithmetic.
+        BaseError: Propagated from the `BigDecimal` arithmetic.
     """
     var result = BigComplex.one()
     var square = z.copy()
@@ -500,7 +505,7 @@ def _exact_power(z: BigComplex, count: Int) raises -> BigComplex:
 
 def _exact_root(
     z: BigComplex, c: BigDecimal
-) raises -> Optional[Tuple[BigComplex, BigDecimal]]:
+) raises BaseError -> Optional[Tuple[BigComplex, BigDecimal]]:
     """Returns `r` and a whole `p` with `z^c = r^p`, if there is such an `r`.
 
     `c` is `p / q` in lowest terms. The only way for a part of `z^c` to be
@@ -517,7 +522,7 @@ def _exact_root(
         The root and the whole exponent, or `None`.
 
     Raises:
-        Error: Propagated from the arithmetic.
+        BaseError: Propagated from the arithmetic.
     """
     # A `q`-th power is at least `sqrt(5)^q` in size, zeros at its end left
     # out, so it has at least `q / 3` digits. Its two parts overlap.
@@ -573,7 +578,7 @@ def _wide_power(
     most: Int,
     want_real: Bool,
     want_imag: Bool,
-) raises -> Optional[BigComplex]:
+) raises BaseError -> Optional[BigComplex]:
     """Returns `z^w` with each part within `_POWER_SLACK` units at `width`.
 
     With `z = r e^(it)` and `w = c + di`, the size of the power is `e^x` for
@@ -599,7 +604,7 @@ def _wide_power(
     Raises:
         OverflowError: If a part is too large or too small to hold, or if the
             angle has more than `_LARGEST_ANGLE` digits.
-        Error: Propagated from the `BigDecimal` functions.
+        BaseError: Propagated from the `BigDecimal` functions.
     """
     comptime EVEN = RoundingMode.ROUND_HALF_EVEN
     var inner = width + 3
@@ -690,7 +695,7 @@ def _decided_power(
     real_is_zero: Bool,
     imag_is_zero: Bool,
     widest: Int,
-) raises -> BigComplex:
+) raises BaseError -> BigComplex:
     """Returns `z^w`, worked out wider until both parts are settled.
 
     Args:
@@ -707,7 +712,7 @@ def _decided_power(
 
     Raises:
         OverflowError: If a part is too large or too small to hold.
-        Error: If the rounding of a part could not be decided.
+        BaseError: If the rounding of a part could not be decided.
     """
     var real: Optional[BigDecimal] = None
     var imag: Optional[BigDecimal] = None
@@ -747,7 +752,7 @@ def _power_in_the_limit(
     rounding_mode: RoundingMode,
     real_is_zero: Bool,
     imag_is_zero: Bool,
-) raises -> BigComplex:
+) raises BaseError -> BigComplex:
     """Returns `z^w`, also when a part of `z` or `w` is too small to show.
 
     `(1+1E-1000000000j)^3` is `1 - 3E-2000000000` and `3E-1000000000` less a
@@ -772,7 +777,7 @@ def _power_in_the_limit(
 
     Raises:
         OverflowError: If a part is too large or too small to hold.
-        Error: If the rounding of a part could not be decided.
+        BaseError: If the rounding of a part could not be decided.
     """
     var digits = precision + _digits(z) + _digits(w)
     var room = 16 * digits + 200
@@ -949,7 +954,7 @@ def _with_smaller_part_raised(z: BigComplex, places: Int) -> BigComplex:
 
 def _lowered(
     z: BigComplex, near: BigComplex, far: BigComplex, places: Int
-) raises -> BigComplex:
+) raises BaseError -> BigComplex:
     """Returns `z` with each part as small as the tiny part makes it.
 
     Args:
@@ -963,7 +968,7 @@ def _lowered(
 
     Raises:
         OverflowError: If a part is too small to hold.
-        Error: If a part of `near` and `far` differs in more than the
+        BaseError: If a part of `near` and `far` differs in more than the
             exponent.
     """
     return BigComplex(
@@ -974,7 +979,7 @@ def _lowered(
 
 def _lowered_part(
     x: BigDecimal, near: BigDecimal, far: BigDecimal, places: Int
-) raises -> BigDecimal:
+) raises BaseError -> BigDecimal:
     """Returns `x * 10^(-k places)`, for a part that goes with `t^k`.
 
     Args:
@@ -988,7 +993,7 @@ def _lowered_part(
 
     Raises:
         OverflowError: If the result is too small to hold.
-        Error: If `near` and `far` differ in more than the exponent.
+        BaseError: If `near` and `far` differ in more than the exponent.
     """
     if near.is_zero():
         return x.copy()

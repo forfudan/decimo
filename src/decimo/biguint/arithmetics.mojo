@@ -25,7 +25,12 @@ from std.memory import unsafe_memcpy, unsafe_memset_zero
 from decimo.biguint.biguint import WORD_DTYPE, BigUInt, Coefficient
 import decimo.biguint.comparison as biguint_comparison
 import decimo.biguint.ntt as biguint_ntt
-from decimo.errors import OverflowError, ValueError, ZeroDivisionError
+from decimo.errors import (
+    BaseError,
+    OverflowError,
+    ValueError,
+    ZeroDivisionError,
+)
 from decimo.rounding_mode import RoundingMode
 from decimo.utility import alias_as_immutable_source
 from decimo.word_list import WordList
@@ -732,7 +737,7 @@ def _borrow_into_tail[
     return borrow
 
 
-def negative(x: BigUInt) raises -> BigUInt:
+def negative(x: BigUInt) raises BaseError -> BigUInt:
     """Returns the negative of a BigUInt number if it is zero.
 
     Args:
@@ -1082,7 +1087,7 @@ def add_by_word_inplace(mut x: BigUInt, y: BigUInt.Word) -> None:
 # ===----------------------------------------------------------------------=== #
 
 
-def subtract(x: BigUInt, y: BigUInt) raises -> BigUInt:
+def subtract(x: BigUInt, y: BigUInt) raises BaseError -> BigUInt:
     """Returns the difference of two unsigned integers.
 
     Args:
@@ -1100,7 +1105,7 @@ def subtract(x: BigUInt, y: BigUInt) raises -> BigUInt:
     return subtract_carry_select(x, y)
 
 
-def subtract_schoolbook(x: BigUInt, y: BigUInt) raises -> BigUInt:
+def subtract_schoolbook(x: BigUInt, y: BigUInt) raises BaseError -> BigUInt:
     """Returns the difference of two unsigned integers using the school method.
 
     Args:
@@ -1188,7 +1193,7 @@ def subtract_schoolbook(x: BigUInt, y: BigUInt) raises -> BigUInt:
     return result^
 
 
-def subtract_carry_select(x: BigUInt, y: BigUInt) raises -> BigUInt:
+def subtract_carry_select(x: BigUInt, y: BigUInt) raises BaseError -> BigUInt:
     """Returns the difference of two unsigned integers, borrow-select.
 
     Args:
@@ -1291,7 +1296,7 @@ def subtract_greater(x: BigUInt, y: BigUInt) -> BigUInt:
     return result^
 
 
-def subtract_inplace(mut x: BigUInt, y: BigUInt) raises -> None:
+def subtract_inplace(mut x: BigUInt, y: BigUInt) raises BaseError -> None:
     """Subtracts y from x in place.
 
     Args:
@@ -2616,7 +2621,7 @@ def exact_divide_by_3_inplace(mut x: BigUInt):
 # ===----------------------------------------------------------------------=== #
 
 
-def floor_divide(x: BigUInt, y: BigUInt) raises -> BigUInt:
+def floor_divide(x: BigUInt, y: BigUInt) raises BaseError -> BigUInt:
     """Returns the quotient of two BigUInt numbers, truncating toward zero.
 
     Args:
@@ -2768,7 +2773,7 @@ def floor_divide(x: BigUInt, y: BigUInt) raises -> BigUInt:
 
 # TODO: Implement a `floor_divide_slices_schoolbook()` function that
 # can be used for slices of BigUInt numbers.
-def floor_divide_schoolbook(x: BigUInt, y: BigUInt) raises -> BigUInt:
+def floor_divide_schoolbook(x: BigUInt, y: BigUInt) raises BaseError -> BigUInt:
     """**[PRIVATE]** General schoolbook division algorithm for `BigUInt` numbers.
 
     Args:
@@ -2787,7 +2792,7 @@ def floor_divide_schoolbook(x: BigUInt, y: BigUInt) raises -> BigUInt:
 
 def floor_divide_modulo_schoolbook(
     x: BigUInt, y: BigUInt, mut remainder: BigUInt
-) raises -> BigUInt:
+) raises BaseError -> BigUInt:
     """**[PRIVATE]** General schoolbook division algorithm for `BigUInt` numbers,
     keeping the remainder.
 
@@ -3578,7 +3583,7 @@ def floor_divide_by_power_of_base_inplace(mut x: BigUInt, n: Int):
 
 def floor_divide_burnikel_ziegler(
     a: BigUInt, b: BigUInt, cut_off: Int
-) raises -> BigUInt:
+) raises BaseError -> BigUInt:
     """Divides BigUInt using the Burnikel-Ziegler algorithm.
 
     Args:
@@ -3592,7 +3597,7 @@ def floor_divide_burnikel_ziegler(
         The quotient of `a` divided by `b`.
 
     Raises:
-        Error: If an arithmetic error occurs during computation.
+        BaseError: If an arithmetic error occurs during computation.
     """
     var remainder = BigUInt.zero_with_capacity(4)
     return floor_divide_modulo_burnikel_ziegler(a, b, cut_off, remainder)
@@ -3600,7 +3605,7 @@ def floor_divide_burnikel_ziegler(
 
 def floor_divide_modulo_burnikel_ziegler(
     a: BigUInt, b: BigUInt, cut_off: Int, mut remainder: BigUInt
-) raises -> BigUInt:
+) raises BaseError -> BigUInt:
     """Divides BigUInt using the Burnikel-Ziegler algorithm, keeping the
     remainder.
 
@@ -3616,7 +3621,7 @@ def floor_divide_modulo_burnikel_ziegler(
         The quotient of `a` divided by `b`.
 
     Raises:
-        Error: If an arithmetic error occurs during computation.
+        BaseError: If an arithmetic error occurs during computation.
 
     Notes:
 
@@ -3799,7 +3804,7 @@ def floor_divide_modulo_burnikel_ziegler(
 
 def floor_divide_two_by_one(
     a: BigUInt, b: BigUInt, n: Int, cut_off: Int
-) raises -> Tuple[BigUInt, BigUInt]:
+) raises BaseError -> Tuple[BigUInt, BigUInt]:
     """Divides a BigUInt by another BigUInt using a recursive approach.
     The divisor has n words and the dividend has 2n words.
 
@@ -3819,7 +3824,7 @@ def floor_divide_two_by_one(
     Otherwise, it will use the schoolbook division algorithm.
 
     Raises:
-        Error: If an arithmetic error occurs during computation.
+        BaseError: If an arithmetic error occurs during computation.
     """
     debug_assert[assert_mode="none"](
         b.words[len(b.words) - 1] >= BigUInt.BASE_HALF,
@@ -3871,7 +3876,7 @@ def floor_divide_three_by_two(
     b0: BigUInt,
     n: Int,
     cut_off: Int,
-) raises -> Tuple[BigUInt, BigUInt]:
+) raises BaseError -> Tuple[BigUInt, BigUInt]:
     """Divides a 3-part number by a 2-part number.
 
     Args:
@@ -3891,7 +3896,7 @@ def floor_divide_three_by_two(
     a is a BigUInt with 3n words and b is a BigUInt with 2n words.
 
     Raises:
-        Error: If an arithmetic error occurs during computation.
+        BaseError: If an arithmetic error occurs during computation.
     """
 
     var a2a1: BigUInt
@@ -3940,7 +3945,7 @@ def floor_divide_slices_two_by_one(
     n: Int,
     cut_off: Int,
     mut remainder: BigUInt,
-) raises -> BigUInt:
+) raises BaseError -> BigUInt:
     """Divides a BigUInt by another BigUInt using a recursive approach.
     The divisor has n words and the dividend has 2n words.
 
@@ -3977,7 +3982,7 @@ def floor_divide_slices_two_by_one(
     bounds_b0 = (bounds_b[0], bounds_b[0] + n // 2).
 
     Raises:
-        Error: If an arithmetic error occurs during computation.
+        BaseError: If an arithmetic error occurs during computation.
     """
 
     debug_assert[assert_mode="none"](
@@ -4067,7 +4072,7 @@ def floor_divide_slices_three_by_two(
     n: Int,
     cut_off: Int,
     mut remainder: BigUInt,
-) raises -> BigUInt:
+) raises BaseError -> BigUInt:
     """Divides a 3n-word BigUInt slice by a 2n-word BigUInt slice.
 
     Args:
@@ -4093,7 +4098,7 @@ def floor_divide_slices_three_by_two(
     bounds_b0 = (bounds_b[0], bounds_b[0] + n).
 
     Raises:
-        Error: If an arithmetic error occurs during computation.
+        BaseError: If an arithmetic error occurs during computation.
     """
 
     # SPECIAL CASE:
@@ -4160,7 +4165,7 @@ def floor_divide_three_by_two_words(
     a0: BigUInt.Word,
     b1: BigUInt.Word,
     b0: BigUInt.Word,
-) raises -> Tuple[BigUInt.Word, BigUInt.Word, BigUInt.Word]:
+) raises BaseError -> Tuple[BigUInt.Word, BigUInt.Word, BigUInt.Word]:
     """Divides a 3-word number by a 2-word number.
     b1 must be at least `BASE_HALF`.
 
@@ -4225,7 +4230,9 @@ def floor_divide_four_by_two_words(
     a0: BigUInt.Word,
     b1: BigUInt.Word,
     b0: BigUInt.Word,
-) raises -> Tuple[BigUInt.Word, BigUInt.Word, BigUInt.Word, BigUInt.Word]:
+) raises BaseError -> Tuple[
+    BigUInt.Word, BigUInt.Word, BigUInt.Word, BigUInt.Word
+]:
     """Divides a 4-word number by a 2-word number.
 
     Args:
@@ -4282,7 +4289,7 @@ def floor_divide_four_by_two_words(
 
 
 @always_inline
-def truncate_divide(x1: BigUInt, x2: BigUInt) raises -> BigUInt:
+def truncate_divide(x1: BigUInt, x2: BigUInt) raises BaseError -> BigUInt:
     """Returns the quotient of two BigUInt numbers, truncating toward zero.
     It is equal to floored division for unsigned numbers.
     See `floor_divide` for more details.
@@ -4300,7 +4307,7 @@ def truncate_divide(x1: BigUInt, x2: BigUInt) raises -> BigUInt:
     return floor_divide(x1, x2)
 
 
-def ceil_divide(x1: BigUInt, x2: BigUInt) raises -> BigUInt:
+def ceil_divide(x1: BigUInt, x2: BigUInt) raises BaseError -> BigUInt:
     """Returns the quotient of two BigUInt numbers, rounding up.
 
     Args:
@@ -4331,7 +4338,7 @@ def ceil_divide(x1: BigUInt, x2: BigUInt) raises -> BigUInt:
     return quotient^
 
 
-def floor_modulo(x1: BigUInt, x2: BigUInt) raises -> BigUInt:
+def floor_modulo(x1: BigUInt, x2: BigUInt) raises BaseError -> BigUInt:
     """Returns the remainder of two BigUInt numbers, truncating toward zero.
     The remainder has the same sign as the dividend and satisfies:
     x1 = floor_divide(x1, x2) * x2 + floor_modulo(x1, x2).
@@ -4361,7 +4368,7 @@ def floor_modulo(x1: BigUInt, x2: BigUInt) raises -> BigUInt:
 
 
 @always_inline
-def truncate_modulo(x1: BigUInt, x2: BigUInt) raises -> BigUInt:
+def truncate_modulo(x1: BigUInt, x2: BigUInt) raises BaseError -> BigUInt:
     """Returns the remainder of two BigUInt numbers, truncating toward zero.
     It is equal to floored modulo for unsigned numbers.
     See `floor_modulo` for more details.
@@ -4382,7 +4389,7 @@ def truncate_modulo(x1: BigUInt, x2: BigUInt) raises -> BigUInt:
         raise e^
 
 
-def ceil_modulo(x1: BigUInt, x2: BigUInt) raises -> BigUInt:
+def ceil_modulo(x1: BigUInt, x2: BigUInt) raises BaseError -> BigUInt:
     """Returns the remainder of two BigUInt numbers, rounding up.
     The remainder has the same sign as the dividend and satisfies:
     x1 = ceil_divide(x1, x2) * x2 + ceil_modulo(x1, x2).
@@ -4412,7 +4419,7 @@ def ceil_modulo(x1: BigUInt, x2: BigUInt) raises -> BigUInt:
 
 def floor_divide_modulo(
     x: BigUInt, y: BigUInt, mut remainder: BigUInt
-) raises -> BigUInt:
+) raises BaseError -> BigUInt:
     """Returns the quotient of two numbers, and sets the remainder.
 
     Args:
@@ -4530,7 +4537,7 @@ def floor_divide_modulo(
 
 def floor_divide_modulo(
     x1: BigUInt, x2: BigUInt
-) raises -> Tuple[BigUInt, BigUInt]:
+) raises BaseError -> Tuple[BigUInt, BigUInt]:
     """Returns the quotient and remainder of two numbers, truncating toward zero.
 
     Args:
@@ -4613,7 +4620,7 @@ def normalize_carries_lt_2_bases(mut x: BigUInt):
     return
 
 
-def power_of_10(n: Int) raises -> BigUInt:
+def power_of_10(n: Int) raises BaseError -> BigUInt:
     """Calculates 10^n efficiently for non-negative n.
 
     Args:

@@ -23,7 +23,7 @@ numbers give away all that follow.
 """
 
 from decimo.bigint.bigint import BigInt, Magnitude
-from decimo.errors import RuntimeError, ValueError
+from decimo.errors import BaseError, RuntimeError, ValueError
 
 
 struct RandomState(Copyable, Movable):
@@ -46,11 +46,11 @@ struct RandomState(Copyable, Movable):
     var _state: Array[UInt64, 4]
     """The four words of the state, not all zero."""
 
-    def __init__(out self) raises:
+    def __init__(out self) raises BaseError:
         """Starts from the random source of the system.
 
         Raises:
-            Error: If the system's random source cannot be read.
+            BaseError: If the system's random source cannot be read.
         """
         var bytes: List[UInt8]
         with open("/dev/urandom", "r") as source:
@@ -97,7 +97,7 @@ struct RandomState(Copyable, Movable):
         self._state[3] = (self._state[3] << 45) | (self._state[3] >> 19)
         return result
 
-    def random_bits(mut self, bits: Int) raises -> BigInt:
+    def random_bits(mut self, bits: Int) raises BaseError -> BigInt:
         """Returns a random number of at most this many bits, as Python's
         `random.getrandbits()` does.
 
@@ -127,7 +127,7 @@ struct RandomState(Copyable, Movable):
         result._normalize()
         return result^
 
-    def random_below(mut self, bound: BigInt) raises -> BigInt:
+    def random_below(mut self, bound: BigInt) raises BaseError -> BigInt:
         """Returns a random number below a bound, as Python's
         `random.randrange()` does.
 
