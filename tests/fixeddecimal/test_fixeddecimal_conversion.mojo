@@ -1,5 +1,5 @@
 """
-Tests how a FixedPointDecimal is made, read and written:
+Tests how a FixedDecimal is made, read and written:
 1. literals, integers and unscaled values
 2. text, with and without a rounding mode
 3. Decimal128, BigDecimal, Int and Float64
@@ -8,12 +8,12 @@ Tests how a FixedPointDecimal is made, read and written:
 
 from std import testing
 
-from decimo import BigDecimal, Dec128, FixedDec, FixedPointDecimal
+from decimo import BigDecimal, Dec128, FixedDec, FixedDecimal
 
-comptime Price = FixedPointDecimal[12, 2]
-comptime Rate = FixedPointDecimal[5, 4]
-comptime Whole = FixedPointDecimal[38, 0]
-comptime Fraction = FixedPointDecimal[38, 38]
+comptime Price = FixedDecimal[12, 2]
+comptime Rate = FixedDecimal[5, 4]
+comptime Whole = FixedDecimal[38, 0]
+comptime Fraction = FixedDecimal[38, 38]
 
 
 def assert_text[T: Writable](value: T, expected: String) raises:
@@ -29,7 +29,7 @@ def test_literals() raises:
     var d: Whole = 99999999999999999999999999999999999999
     var e: Whole = -99999999999999999999999999999999999999
     var f: Fraction = 0.00000000000000000000000000000000000001
-    var g: FixedPointDecimal[5, 5] = 0.1
+    var g: FixedDecimal[5, 5] = 0.1
     assert_text(a, "5.00")
     assert_text(b, "1.25")
     testing.assert_true(c == Price.MIN())
@@ -55,8 +55,8 @@ def test_integers() raises:
     with testing.assert_raises(contains="does not fit"):
         _ = Whole(Int256.min)
     with testing.assert_raises(contains="does not fit"):
-        _ = FixedPointDecimal[5, 5](Int(1))
-    assert_text(FixedPointDecimal[5, 5](Int(0)), "0.00000")
+        _ = FixedDecimal[5, 5](Int(1))
+    assert_text(FixedDecimal[5, 5](Int(0)), "0.00000")
 
 
 def test_unscaled() raises:
@@ -161,7 +161,7 @@ def test_separators() raises:
         x.to_string(separator=".", decimal_point=","), "1.234.567,80"
     )
     testing.assert_equal(x.to_string(), "1234567.80")
-    testing.assert_equal(repr(x), 'FixedPointDecimal[12, 2]("1234567.80")')
+    testing.assert_equal(repr(x), 'FixedDecimal[12, 2]("1234567.80")')
     assert_text(Whole(5), "5")
     assert_text(Fraction(-0.5), "-0.5" + "0" * 37)
 
@@ -177,7 +177,7 @@ def test_between_fixed_point_types() raises:
     assert_text(Price("1.5").rescale[38, 20](), "1.50000000000000000000")
     with testing.assert_raises(contains="10.00 does not fit"):
         _ = Price("10.00").rescale[5, 4]()
-    with testing.assert_raises(contains="FixedPointDecimal.from_fixed()"):
+    with testing.assert_raises(contains="FixedDecimal.from_fixed()"):
         _ = Rate.from_fixed(Price("10.00"))
     with testing.assert_raises(contains="does not fit"):
         _ = Price("9.99").rescale[2, 1](.half_even)
@@ -201,7 +201,7 @@ def test_decimal128() raises:
     with testing.assert_raises(contains="is too large for a Decimal128"):
         _ = Whole("79228162514264337593543950336").to_decimal128()
     with testing.assert_raises(contains="is too large for a Decimal128"):
-        _ = FixedPointDecimal[38, 2]("9" * 36).to_decimal128()
+        _ = FixedDecimal[38, 2]("9" * 36).to_decimal128()
     with testing.assert_raises(contains="has more digits than a Decimal128"):
         _ = Fraction("1E-38").to_decimal128()
     assert_text(Fraction.zero().to_decimal128(), "0." + "0" * 28)
@@ -230,8 +230,8 @@ def test_one_kind_of_error() raises:
     with testing.assert_raises(contains="OverflowError"):
         _ = Price.from_decimal128(Dec128(text))
     with testing.assert_raises(contains="OverflowError"):
-        _ = Price.from_fixed(FixedPointDecimal[20, 3](text))
-    with testing.assert_raises(contains="FixedPointDecimal.from_bigdecimal()"):
+        _ = Price.from_fixed(FixedDecimal[20, 3](text))
+    with testing.assert_raises(contains="FixedDecimal.from_bigdecimal()"):
         _ = Price.from_bigdecimal(BigDecimal(text))
 
 
@@ -245,10 +245,10 @@ def test_int_and_float() raises:
     testing.assert_true(Float64(Price("0.1")) == 0.1)
     testing.assert_true(Float64(Price("-123.45")) == -123.45)
     # 10^19 does not fit in an `Int`.
-    testing.assert_true(Float64(FixedPointDecimal[19, 19](0.1)) == 0.1)
+    testing.assert_true(Float64(FixedDecimal[19, 19](0.1)) == 0.1)
     testing.assert_true(Float64(Fraction(0.1)) == 0.1)
     testing.assert_true(
-        Float64(FixedPointDecimal[20, 2]("123456789012345678.91"))
+        Float64(FixedDecimal[20, 2]("123456789012345678.91"))
         == 123456789012345678.91
     )
 
@@ -275,23 +275,23 @@ def test_text_with_as_many_digits_as_fit() raises:
     for count in [1, 18, 19, 20, 21, 37, 38]:
         var nines = "9" * count
         testing.assert_equal(
-            String(FixedPointDecimal[38, 0].from_string(nines)), nines
+            String(FixedDecimal[38, 0].from_string(nines)), nines
         )
         testing.assert_equal(
-            String(FixedPointDecimal[38, 38].from_string("-0." + nines)),
+            String(FixedDecimal[38, 38].from_string("-0." + nines)),
             "-0." + nines + "0" * (38 - count),
         )
         # A part of zeros keeps all its zeros.
         var power = "1" + "0" * (count - 1)
         testing.assert_equal(
-            String(FixedPointDecimal[38, 0].from_string(power)), power
+            String(FixedDecimal[38, 0].from_string(power)), power
         )
     # Zeros in front do not count as digits of the value.
     testing.assert_equal(
-        String(FixedPointDecimal[12, 2].from_string("0" * 40 + "7.5")), "7.50"
+        String(FixedDecimal[12, 2].from_string("0" * 40 + "7.5")), "7.50"
     )
     with testing.assert_raises(contains="does not fit"):
-        _ = FixedPointDecimal[38, 0].from_string("9" * 39)
+        _ = FixedDecimal[38, 0].from_string("9" * 39)
 
 
 def tenfold[p: Int, s: Int](x: FixedDec[p, s]) raises -> FixedDec[p, s]:
@@ -300,9 +300,9 @@ def tenfold[p: Int, s: Int](x: FixedDec[p, s]) raises -> FixedDec[p, s]:
 
 
 def test_short_name() raises:
-    """`FixedDec` is the same type as `FixedPointDecimal`."""
+    """`FixedDec` is the same type as `FixedDecimal`."""
     var short: FixedDec[12, 2] = 1.25
-    var full: FixedPointDecimal[12, 2] = short
+    var full: FixedDecimal[12, 2] = short
     testing.assert_equal(String(short + full), "2.50")
     testing.assert_equal(String(tenfold(full)), "12.50")
 

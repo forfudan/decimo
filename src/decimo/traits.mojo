@@ -18,7 +18,7 @@
 Traits describing what Decimo's number types can do.
 
 These exist so that code outside Decimo can be written once and run over
-`BigInt`, `BigDecimal`, `BigFloat`, `Decimal128`, `FixedPointDecimal`,
+`BigInt`, `BigDecimal`, `BigFloat`, `Decimal128`, `FixedDecimal`,
 `BigComplex` and `Rational` alike - a matrix library being the motivating case.
 Mojo's trait conformance is nominal and has to be declared where the struct is
 defined, so the traits live here rather than in the consumer.

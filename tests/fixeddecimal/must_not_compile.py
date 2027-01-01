@@ -1,9 +1,9 @@
-"""Checks that the compiler refuses wrong uses of FixedPointDecimal.
+"""Checks that the compiler refuses wrong uses of FixedDecimal.
 
 Each case is a small program of its own. The first ones must compile, so that a
 broken setup does not look like a success.
 
-Usage: python3 tests/fixedpoint/must_not_compile.py [directory of decimo.mojoc]
+Usage: python3 tests/fixeddecimal/must_not_compile.py [directory of decimo.mojoc]
 """
 
 import os
@@ -14,8 +14,8 @@ from concurrent.futures import ThreadPoolExecutor
 
 HEAD = """from decimo.prelude import *
 
-comptime Price = FixedPointDecimal[12, 2]
-comptime Rate = FixedPointDecimal[5, 4]
+comptime Price = FixedDecimal[12, 2]
+comptime Rate = FixedDecimal[5, 4]
 
 
 """
@@ -25,7 +25,7 @@ LINE = "def main() raises:\n    var a = Price(1)\n    "
 
 # What the compiler says about a value of another fixed-point type. Each text
 # names the type, so that an unrelated error does not count.
-OTHER_TYPE = "' to 'FixedPointDecimal["
+OTHER_TYPE = "' to 'FixedDecimal["
 
 # name, program, a part of the message (None if the program must compile)
 CASES = [
@@ -33,12 +33,12 @@ CASES = [
     ("literals", LINE + "print(a * 2 + 1.25)\n", None),
     (
         "types that are the same for these numbers only",
-        "def merge[s: Int, t: Int](a: FixedPointDecimal[9, s], "
-        "b: FixedPointDecimal[9, t]):\n"
+        "def merge[s: Int, t: Int](a: FixedDecimal[9, s], "
+        "b: FixedDecimal[9, t]):\n"
         "    var x = a.add_exact(b)\n    var y = b.add_exact(a)\n"
         "    print(x == y)\n\n\n"
-        "def main():\n    merge(FixedPointDecimal[9, 2](1), "
-        "FixedPointDecimal[9, 3](1))\n",
+        "def main():\n    merge(FixedDecimal[9, 2](1), "
+        "FixedDecimal[9, 3](1))\n",
         OTHER_TYPE,
     ),
     ("add two types", MIXED + "a + b\n", OTHER_TYPE),
@@ -52,8 +52,8 @@ CASES = [
     ("add in place", MIXED + "a\n    a += b\n", OTHER_TYPE),
     (
         "two types in generic code",
-        "def f[p: Int, s: Int, t: Int](a: FixedPointDecimal[p, s], "
-        "b: FixedPointDecimal[p, t]) raises:\n    _ = a + b\n\n\n"
+        "def f[p: Int, s: Int, t: Int](a: FixedDecimal[p, s], "
+        "b: FixedDecimal[p, t]) raises:\n    _ = a + b\n\n\n"
         "def main():\n    pass\n",
         OTHER_TYPE,
     ),
@@ -86,23 +86,23 @@ CASES = [
     (
         "integer literal too large",
         LINE + "a = 10000000000\n    print(a)\n",
-        "does not fit in this FixedPointDecimal",
+        "does not fit in this FixedDecimal",
     ),
     (
         "decimal literal too large",
         LINE + "a = 10000000000.5\n    print(a)\n",
-        "does not fit in this FixedPointDecimal",
+        "does not fit in this FixedDecimal",
     ),
     # These three would be small numbers if their high bits were dropped.
     (
         "literal above 256 bits",
         LINE + f"a = {2**256 + 5}\n    print(a)\n",
-        "does not fit in this FixedPointDecimal",
+        "does not fit in this FixedDecimal",
     ),
     (
         "literal whose scaled value wraps",
         LINE + f"a = {2**254}\n    print(a)\n",
-        "does not fit in this FixedPointDecimal",
+        "does not fit in this FixedDecimal",
     ),
     (
         "unscaled literal too large",
@@ -131,38 +131,38 @@ CASES = [
     ),
     (
         "one() without a digit before the point",
-        "def main() raises:\n    print(FixedPointDecimal[5, 5].one())\n",
+        "def main() raises:\n    print(FixedDecimal[5, 5].one())\n",
         "1 does not fit",
     ),
     (
         "39 digits",
-        "def main() raises:\n    print(FixedPointDecimal[39, 2].zero())\n",
+        "def main() raises:\n    print(FixedDecimal[39, 2].zero())\n",
         "must be 1 to 38, and the scale",
     ),
     (
         "scale above precision",
-        "def main() raises:\n    print(FixedPointDecimal[5, 6].zero())\n",
+        "def main() raises:\n    print(FixedDecimal[5, 6].zero())\n",
         "must be 1 to 38, and the scale",
     ),
     (
         "scale above precision, with a run-time integer",
-        "def main() raises:\n    var n = 5\n    print(FixedPointDecimal[5, 6](n))\n",
+        "def main() raises:\n    var n = 5\n    print(FixedDecimal[5, 6](n))\n",
         "must be 1 to 38, and the scale",
     ),
     (
         "negative scale",
-        "def main() raises:\n    print(FixedPointDecimal[12, -1](5))\n",
+        "def main() raises:\n    print(FixedDecimal[12, -1](5))\n",
         "must be 1 to 38, and the scale",
     ),
     (
         "exact product above 38 digits",
-        "def main() raises:\n    var a = FixedPointDecimal[20, 2](1)\n"
+        "def main() raises:\n    var a = FixedDecimal[20, 2](1)\n"
         "    print(a.multiply_exact(a))\n",
         "needs more than 38 digits",
     ),
     (
         "exact sum above 38 digits",
-        "def main() raises:\n    var a = FixedPointDecimal[38, 2](1)\n"
+        "def main() raises:\n    var a = FixedDecimal[38, 2](1)\n"
         "    print(a.add_exact(a))\n",
         "needs more than 38 digits",
     ),

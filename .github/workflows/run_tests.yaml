@@ -338,9 +338,9 @@ jobs:
             sleep 5
           done
 
-  # ── Test: FixedPointDecimal ─────────────────────────────────────────────────
-  test-fixedpoint:
-    name: Test FixedPointDecimal (${{ matrix.os }})
+  # ── Test: FixedDecimal ─────────────────────────────────────────────────
+  test-fixeddecimal:
+    name: Test FixedDecimal (${{ matrix.os }})
     needs: [build, build-linux]
     strategy:
       fail-fast: false
@@ -355,7 +355,7 @@ jobs:
         run: |
           for attempt in 1 2 3; do
             echo "=== test attempt $attempt ==="
-            if bash tests/test.sh fixedpoint; then
+            if bash tests/test.sh fixeddecimal; then
               echo "=== tests passed on attempt $attempt ==="
               break
             fi

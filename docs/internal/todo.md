@@ -8,8 +8,8 @@ Last updated 2027-01-01.
 
 Work goes down this list. A release follows Mojo's release, not this list: when Mojo releases, decimo releases what is done.
 
-1. `FixedPointDecimal`: `to_bytes()` and `from_bytes()` in both byte orders, which Parquet and network formats need.
-2. `FixedPointDecimal` with 39 to 76 digits in 32 bytes, the widest decimal of Apache Arrow.
+1. `FixedDecimal`: `to_bytes()` and `from_bytes()` in both byte orders, which Parquet and network formats need.
+2. `FixedDecimal` with 39 to 76 digits in 32 bytes, the widest decimal of Apache Arrow.
 3. `Decimal128.__float__()` returns the nearest `Float64`. It divides two rounded numbers, so the last bit can be wrong.
 
 ## Before a release
@@ -19,7 +19,7 @@ Work goes down this list. A release follows Mojo's release, not this list: when 
 ## Performance
 
 - **`Decimal128` division depends on the layout of the code.** In some programs it is about 15% slower since errors have a kind, with the same number of instructions; in others it is not slower. The cause in the processor is not known.
-- **Compile time of long expressions.** In `Decimal128` and `FixedPointDecimal` it grows faster than the length of a function with many products and quotients. Fewer inlined methods may help.
+- **Compile time of long expressions.** In `Decimal128` and `FixedDecimal` it grows faster than the length of a function with many products and quotients. Fewer inlined methods may help.
 - **Large multiplication: Schönhage-Strassen.** At 10^6 digits we are about 2.3x GMP (3.8x measured, before lazy reduction gave 1.65x), and division and `sqrt` inherit it. The transform has no cheap idea left; Schönhage-Strassen multiplies by a root of unity with a shift, which is what would close the gap.
 - **Audit 128-bit and 256-bit divisions by a runtime value** in `decimal128/`, `rational/` and `bigint/exponential.mojo`. Each one is a software helper costing 20-40 ns. A constant divisor is fine.
 - **`BigInt.from_string(text)` spends most of its time normalizing the text.** At a million digits it is 6-7x slower than `from_string(text, base=10)`, which converts the same digits with the same code. The underscores, point and exponent need not cost a pass this slow.

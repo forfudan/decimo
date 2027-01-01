@@ -28,16 +28,16 @@ def main() raises:
 
 ## Which type to use <!-- omit from toc -->
 
-| Type         | Short name           | Use it for                                                                | Covered in                           |
-| ------------ | -------------------- | ------------------------------------------------------------------------- | ------------------------------------ |
-| `BigInt`     | `BInt`               | Integers of any size, like Python's `int`                                 | [Part I](#part-i--bigint-bint)       |
-| `Decimal`    | `BigDecimal`, `BDec` | Decimals of any precision, like Python's `decimal.Decimal`                | [Part II](#part-ii--decimal-bdec)    |
-| `BigFloat`   | `BFlt`               | Binary floats of any precision, correctly rounded, like MPFR              | [Part III](#part-iii--bigfloat-bflt) |
-| `Rational`   | `Frac`               | Exact fractions, like Python's `fractions.Fraction`                       | [Part IV](#part-iv--rational-frac)   |
-| `BigComplex` | `BComplex`           | Complex numbers with `Decimal` parts, like Python's `complex`             | [Part V](#part-v--bigcomplex-bcomplex) |
-| `Decimal128` | `Dec128`             | A fixed 128-bit decimal: up to 29 digits, 0 to 28 of them after the point | [Part VI](#part-vi--decimal128-dec128) |
-| `FixedPointDecimal` | `FixedDec`    | Decimals with a fixed number of places, like SQL `DECIMAL(12, 2)`: money, tables | [Part VII](#part-vii--fixedpointdecimal) |
-| `BigUInt`    | `BUInt`              | Non-negative integers in base 10^18; it holds the digits of a `Decimal`   | —                                    |
+| Type           | Short name           | Use it for                                                                | Covered in                           |
+| -------------- | -------------------- | ------------------------------------------------------------------------- | ------------------------------------ |
+| `BigInt`       | `BInt`               | Integers of any size, like Python's `int`                                 | [Part I](#part-i--bigint-bint)       |
+| `Decimal`      | `BigDecimal`, `BDec` | Decimals of any precision, like Python's `decimal.Decimal`                | [Part II](#part-ii--decimal-bdec)    |
+| `BigFloat`     | `BFlt`               | Binary floats of any precision, correctly rounded, like MPFR              | [Part III](#part-iii--bigfloat-bflt) |
+| `Rational`     | `Frac`               | Exact fractions, like Python's `fractions.Fraction`                       | [Part IV](#part-iv--rational-frac)   |
+| `BigComplex`   | `BComplex`           | Complex numbers with `Decimal` parts, like Python's `complex`             | [Part V](#part-v--bigcomplex-bcomplex) |
+| `Decimal128`   | `Dec128`             | A fixed 128-bit decimal: up to 29 digits, 0 to 28 of them after the point | [Part VI](#part-vi--decimal128-dec128) |
+| `FixedDecimal` | `FixedDec`           | Decimals with a fixed number of places, like SQL `DECIMAL(12, 2)`: money, tables | [Part VII](#part-vii--fixeddecimal) |
+| `BigUInt`      | `BUInt`              | Non-negative integers in base 10^18; it holds the digits of a `Decimal`   | —                                    |
 
 Every type except `Rational`, `BigComplex` and `BigUInt` comes with the prelude. All examples
 in this manual assume it at the top of the file:
@@ -111,11 +111,11 @@ The source is on [GitHub](https://github.com/forfudan/decimo), and the
   - [Arithmetic and Rounding (Decimal128)](#arithmetic-and-rounding-decimal128)
   - [Mathematical Functions (Decimal128)](#mathematical-functions-decimal128)
   - [Conversion and Queries (Decimal128)](#conversion-and-queries-decimal128)
-- [Part VII — FixedPointDecimal](#part-vii--fixedpointdecimal)
-  - [Construction (FixedPointDecimal)](#construction-fixedpointdecimal)
-  - [Arithmetic (FixedPointDecimal)](#arithmetic-fixedpointdecimal)
-  - [Recipes (FixedPointDecimal)](#recipes-fixedpointdecimal)
-  - [Conversion and Queries (FixedPointDecimal)](#conversion-and-queries-fixedpointdecimal)
+- [Part VII — FixedDecimal](#part-vii--fixeddecimal)
+  - [Construction (FixedDecimal)](#construction-fixeddecimal)
+  - [Arithmetic (FixedDecimal)](#arithmetic-fixeddecimal)
+  - [Recipes (FixedDecimal)](#recipes-fixeddecimal)
+  - [Conversion and Queries (FixedDecimal)](#conversion-and-queries-fixeddecimal)
 - [Tools](#tools)
   - [Chinese Numerals](#chinese-numerals)
   - [Expression Engine](#expression-engine)
@@ -2764,7 +2764,7 @@ decimal places, when speed and a fixed size matter. It also matches .NET
 `System.Decimal`, and it reads and writes the IEEE 754 decimal128 bytes that
 BSON stores.
 
-Choose [`FixedPointDecimal`](#part-vii--fixedpointdecimal) for prices, amounts
+Choose [`FixedDecimal`](#part-vii--fixeddecimal) for prices, amounts
 and rates, whose decimal places you know when you write the program.
 
 Choose `Decimal` when a value can have more than 29 digits, when you need a
@@ -3178,8 +3178,8 @@ print(x.adjusted(), x.is_integer())     # 2 False
 print(Dec128("2.00").is_integer(), Dec128("1.000").is_one())   # True True
 ```
 
-<!-- mdbook: page file="fixedpoint/index.md" -->
-## Part VII — FixedPointDecimal
+<!-- mdbook: page file="fixeddecimal/index.md" -->
+## Part VII — FixedDecimal
 
 A decimal whose number of decimal places belongs to its type, like `DECIMAL(12, 2)`
 in SQL and the decimal columns of Apache Arrow, Parquet and Spark. It is made
@@ -3189,7 +3189,7 @@ decimal places.
 ```mojo
 from decimo.prelude import *
 
-comptime Price = FixedPointDecimal[12, 2]
+comptime Price = FixedDecimal[12, 2]
 
 
 def main() raises:
@@ -3198,12 +3198,12 @@ def main() raises:
     print(price * 3 + shipping)         # 64.47
 ```
 
-`FixedPointDecimal[12, 2]` has 12 digits **in all**, 2 of them after the
+`FixedDecimal[12, 2]` has 12 digits **in all**, 2 of them after the
 decimal point. So its largest value is `9999999999.99`, with 10 digits before the
 point. Give the type a short name with `comptime`, as above.
 
 `FixedDec` is a shorter name of the same type: `FixedDec[12, 2]` and
-`FixedPointDecimal[12, 2]` can be mixed freely. Error messages show the full name.
+`FixedDecimal[12, 2]` can be mixed freely. Error messages show the full name.
 
 | Property           | Value                                                    |
 | ------------------ | -------------------------------------------------------- |
@@ -3217,7 +3217,7 @@ point. Give the type a short name with `comptime`, as above.
 
 #### Which decimal to use <!-- omit from toc -->
 
-- **`FixedPointDecimal`**: you know the decimal places when you write the
+- **`FixedDecimal`**: you know the decimal places when you write the
   program. Prices, amounts, tax rates, a `DECIMAL` column.
 - **`Dec128`**: the decimal places differ from value to value, and 29 digits
   are enough.
@@ -3239,8 +3239,8 @@ Types with a different precision or scale are different types. The compiler
 refuses `price + rate` if their types differ, because a hidden conversion could
 round. The next pages show what to write instead.
 
-<!-- mdbook: page file="fixedpoint/construction.md" -->
-### Construction (FixedPointDecimal)
+<!-- mdbook: page file="fixeddecimal/construction.md" -->
+### Construction (FixedDecimal)
 
 | Form                                     | If a digit would be lost     |
 | ---------------------------------------- | ---------------------------- |
@@ -3260,20 +3260,20 @@ A decimal literal is exact here: the compiler keeps `0.1` as one tenth and not
 as a binary fraction.
 
 ```mojo
-comptime Price = FixedPointDecimal[12, 2]
+comptime Price = FixedDecimal[12, 2]
 var a: Price = 0.1
 print(a)                                # 0.10
 print(Price("1.2300"))                  # 1.23
 print(Price("1.239", rounding_mode=.half_even))   # 1.24
 print(Price("1.234,56", separator=".", decimal_point=","))  # 1234.56
-comptime VAT: FixedPointDecimal[5, 4] = 0.19
+comptime VAT: FixedDecimal[5, 4] = 0.19
 print(VAT)                              # 0.1900
 ```
 
 `Price("1.239")` raises, and the error says what to do:
 
 ```text
-"1.239" has more decimal places than FixedPointDecimal[12, 2] keeps, which is 2.
+"1.239" has more decimal places than FixedDecimal[12, 2] keeps, which is 2.
 Name a rounding mode, such as `.half_even`, to round it.
 ```
 
@@ -3287,20 +3287,20 @@ these arguments only for text that is written that way.
 `0.1` is not exactly one tenth. Go through a `Decimal` and round:
 
 ```mojo
-comptime Price = FixedPointDecimal[12, 2]
+comptime Price = FixedDecimal[12, 2]
 var f = Float64(0.1) * 3
 var d = Decimal.from_float_scalar(f)
 print(d.round(20))                                          # 0.30000000000000004441
 print(Price.from_bigdecimal(d, rounding_mode=.half_even))   # 0.30
 ```
 
-<!-- mdbook: page file="fixedpoint/arithmetic.md" -->
-### Arithmetic (FixedPointDecimal)
+<!-- mdbook: page file="fixeddecimal/arithmetic.md" -->
+### Arithmetic (FixedDecimal)
 
 #### One type <!-- omit from toc -->
 
 ```mojo
-comptime Price = FixedPointDecimal[12, 2]
+comptime Price = FixedDecimal[12, 2]
 var a = Price("10.00")
 var b = Price("3.00")
 print(a + b, a - b)                     # 13.00 7.00
@@ -3338,8 +3338,8 @@ does not take the decimal types. An integer variable works in `a * n` and
 | To compare                     | `a.rescale[12, 2]() < b`                  |
 
 ```mojo
-comptime Price = FixedPointDecimal[12, 2]
-comptime Rate = FixedPointDecimal[5, 4]
+comptime Price = FixedDecimal[12, 2]
+comptime Rate = FixedDecimal[5, 4]
 var net = Price("1.50")
 var tax = Rate("0.1900")
 print(net.multiply_to[12, 2](tax, .half_up))      # 0.29
@@ -3356,10 +3356,10 @@ Spark declare a product with one digit more, so `rescale` it to write such a
 column. The type is part of the program, and you can write it out:
 
 ```mojo
-var net = FixedPointDecimal[12, 2]("1.50")
-var tax = FixedPointDecimal[5, 4]("0.1900")
-var sum: FixedPointDecimal[15, 4] = net.add_exact(tax)
-var product: FixedPointDecimal[17, 6] = net.multiply_exact(tax)
+var net = FixedDecimal[12, 2]("1.50")
+var tax = FixedDecimal[5, 4]("0.1900")
+var sum: FixedDecimal[15, 4] = net.add_exact(tax)
+var product: FixedDecimal[17, 6] = net.multiply_exact(tax)
 print(sum, product)                     # 1.6900 0.285000
 ```
 
@@ -3371,8 +3371,8 @@ An exact result with more than 38 digits does not compile. Use `multiply_to`, or
 `price + rate` gives
 
 ```text
-value passed to 'other' cannot be converted from 'FixedPointDecimal[Int(5), Int(4)]'
-to 'FixedPointDecimal[Int(12), Int(2)]'
+value passed to 'other' cannot be converted from 'FixedDecimal[Int(5), Int(4)]'
+to 'FixedDecimal[Int(12), Int(2)]'
 ```
 
 and `price * rate` says that there is no matching method, as `*` takes numbers
@@ -3382,8 +3382,8 @@ too. Both mean the same: the two types differ. Use a line of the table above.
 literal has no precision or scale there. Give it a type first:
 
 ```mojo
-var price = FixedPointDecimal[12, 2]("19.99")
-var rate: FixedPointDecimal[5, 4] = 0.0825
+var price = FixedDecimal[12, 2]("19.99")
+var rate: FixedDecimal[5, 4] = 0.0825
 print(price.multiply_to[12, 2](rate, .half_up))    # 1.65
 ```
 
@@ -3394,8 +3394,8 @@ The interest of one day is a product and a quotient. Keep the product exact, and
 let the division round:
 
 ```mojo
-var balance = FixedPointDecimal[14, 2]("9989.03")
-var rate = FixedPointDecimal[6, 6]("0.043300")
+var balance = FixedDecimal[14, 2]("9989.03")
+var rate = FixedDecimal[6, 6]("0.043300")
 var exact = balance.multiply_exact(rate)
 print(exact.true_divide_to[14, 2](365, .half_up))           # 1.18
 # The same in two steps, rounded twice:
@@ -3409,21 +3409,21 @@ print((exact * 30).true_divide_to[14, 2](365, .half_up))    # 35.55
 does not fit.
 
 ```mojo
-var x = FixedPointDecimal[12, 2]("123.45")
+var x = FixedDecimal[12, 2]("123.45")
 print(x.round(1), x.round(1, .half_up))    # 123.40 123.50
 print(x.round(0, .floor), x.round(-2))     # 123.00 100.00
 ```
 
-<!-- mdbook: page file="fixedpoint/recipes.md" -->
-### Recipes (FixedPointDecimal)
+<!-- mdbook: page file="fixeddecimal/recipes.md" -->
+### Recipes (FixedDecimal)
 
 #### An invoice <!-- omit from toc -->
 
 ```mojo
 from decimo.prelude import *
 
-comptime Price = FixedPointDecimal[12, 2]
-comptime Rate = FixedPointDecimal[5, 4]
+comptime Price = FixedDecimal[12, 2]
+comptime Rate = FixedDecimal[5, 4]
 
 
 def main() raises:
@@ -3444,8 +3444,8 @@ than the tax of the total. The law or the contract says which one to use.
 To find the tax inside a price that includes it, divide the exact product once:
 
 ```mojo
-var gross = FixedPointDecimal[12, 2]("119.99")
-var rate: FixedPointDecimal[5, 4] = 0.19
+var gross = FixedDecimal[12, 2]("119.99")
+var rate: FixedDecimal[5, 4] = 0.19
 var inside = gross.multiply_exact(rate).true_divide_to[12, 2](rate + 1, .half_up)
 print(inside)                                   # 19.16
 ```
@@ -3456,7 +3456,7 @@ A third of `100.00` is `33.33`, and three of them are one cent short. Divide the
 cents, and give the cents that are left to the first ones:
 
 ```mojo
-comptime Price = FixedPointDecimal[12, 2]
+comptime Price = FixedDecimal[12, 2]
 var bill = Price("100.00")
 var people = 3
 var parts = List[Price]()
@@ -3477,10 +3477,10 @@ on the way although the total would fit. Products of two values are rounded one
 by one. So add in a wider type:
 
 ```mojo
-comptime Price = FixedPointDecimal[5, 2]
+comptime Price = FixedDecimal[5, 2]
 var column = List[Price](length=100, fill=0.05)
-var total = FixedPointDecimal[38, 2].zero()
-var squares = FixedPointDecimal[38, 4].zero()
+var total = FixedDecimal[38, 2].zero()
+var squares = FixedDecimal[38, 4].zero()
 for x in column:
     total += x.rescale[38, 2]()
     squares += x.multiply_exact(x).rescale[38, 4]()
@@ -3502,23 +3502,23 @@ from decimo.prelude import *
 
 def with_tax[
     p: Int, s: Int
-](net: FixedPointDecimal[p, s], tax: FixedPointDecimal[5, 4]) raises -> (
-    FixedPointDecimal[p, s]
+](net: FixedDecimal[p, s], tax: FixedDecimal[5, 4]) raises -> (
+    FixedDecimal[p, s]
 ):
     return net + net.multiply_to[p, s](tax, .half_up)
 
 
 def main() raises:
-    print(with_tax(FixedPointDecimal[12, 2]("10.00"), 0.0825))   # 10.83
-    print(with_tax(FixedPointDecimal[18, 4]("10.00"), 0.0825))   # 10.8250
+    print(with_tax(FixedDecimal[12, 2]("10.00"), 0.0825))   # 10.83
+    print(with_tax(FixedDecimal[18, 4]("10.00"), 0.0825))   # 10.8250
 ```
 
-A type without digits before the point, such as `FixedPointDecimal[5, 5]`, has no
+A type without digits before the point, such as `FixedDecimal[5, 5]`, has no
 1. Generic code works with it until it calls `T.one()`, which does not compile.
 
 #### Columns from Arrow, Parquet and databases <!-- omit from toc -->
 
-A `List[FixedPointDecimal[12, 2]]` has the layout of an Arrow `decimal128(12, 2)`
+A `List[FixedDecimal[12, 2]]` has the layout of an Arrow `decimal128(12, 2)`
 column on a little-endian machine, which is every machine Mojo runs on today.
 Arrow uses 16 bytes by default, and Spark exports every decimal that way.
 
@@ -3531,7 +3531,7 @@ Arrow uses 16 bytes by default, and Spark exports every decimal that way.
   one with `from_unscaled`, which accepts any integer type:
 
 ```mojo
-comptime Price = FixedPointDecimal[9, 2]
+comptime Price = FixedDecimal[9, 2]
 var stored: List[Int32] = [1999, 450, -25]
 var prices = List[Price]()
 for value in stored:
@@ -3546,7 +3546,7 @@ This copies the bytes of a column into a list:
 ```mojo
 from std.memory import unsafe_memcpy
 
-comptime Price = FixedPointDecimal[12, 2]
+comptime Price = FixedDecimal[12, 2]
 # 19.99 and -0.25 as an Arrow buffer, 16 bytes each
 var bytes = List[UInt8](length=32, fill=0)
 bytes[0] = 0xCF
@@ -3572,7 +3572,7 @@ from the schema of a file, a type cannot hold them. Go through a `Decimal`, whic
 is slow for a whole column:
 
 ```mojo
-comptime Price = FixedPointDecimal[12, 2]
+comptime Price = FixedDecimal[12, 2]
 var stored = 1999000
 var scale = 5
 print(Price.from_bigdecimal(Decimal(stored).scaleb(-scale)))    # 19.99
@@ -3598,26 +3598,26 @@ from decimo.prelude import *
 
 def same[
     s: Int, t: Int
-](a: FixedPointDecimal[9, s], b: FixedPointDecimal[9, t]) raises -> Bool:
+](a: FixedDecimal[9, s], b: FixedDecimal[9, t]) raises -> Bool:
     var x = a.add_exact(b)
     var y = b.add_exact(a)
     return x == type_of(x).from_fixed(y)
 
 
 def main() raises:
-    print(same(FixedPointDecimal[9, 2](1.25), FixedPointDecimal[9, 3](0.125)))  # True
+    print(same(FixedDecimal[9, 2](1.25), FixedDecimal[9, 3](0.125)))  # True
 ```
 
 Do not use `rebind` for this. It looks at the storage only, which is the same for
 all these types, so a wrong scale gives a wrong number without an error.
 
-<!-- mdbook: page file="fixedpoint/conversion.md" -->
-### Conversion and Queries (FixedPointDecimal)
+<!-- mdbook: page file="fixeddecimal/conversion.md" -->
+### Conversion and Queries (FixedDecimal)
 
 | Method                              | Returns                                          |
 | ----------------------------------- | ------------------------------------------------ |
 | `String(x)`                         | All decimal places, never an exponent: `5.00`    |
-| `repr(x)`                           | `FixedPointDecimal[12, 2]("5.00")`               |
+| `repr(x)`                           | `FixedDecimal[12, 2]("5.00")`               |
 | `x.to_string(separator=",")`        | `1,234.50`; `decimal_point` can be set too       |
 | `x.unscaled()`                      | The stored integer, `123450` for `1234.50`       |
 | `x.to_bigdecimal()`                 | A `Decimal` with the same decimal places         |
@@ -3637,7 +3637,7 @@ the built-in `min(x, y)` and `max(x, y)`, also instead of `clamp()`. There is no
 For a root or a logarithm, go through `Decimal` and round once:
 
 ```mojo
-comptime Price = FixedPointDecimal[12, 2]
+comptime Price = FixedDecimal[12, 2]
 var x = Price("2.00").to_bigdecimal().sqrt(precision=50)
 print(Price.from_bigdecimal(x, rounding_mode=.half_even))   # 1.41
 print(Price("1234.5").to_string(separator=","))             # 1,234.50
@@ -3960,7 +3960,7 @@ def main() raises:
 # Recommended: import everything commonly needed
 from decimo.prelude import *
 # Brings in: BigInt, BInt, Decimal, BigDecimal, BDec, Decimal128, Dec128,
-#   FixedPointDecimal, FixedDec, BigFloat, BFlt, BaseError, RoundingMode, ROUND_DOWN, ROUND_HALF_UP,
+#   FixedDecimal, FixedDec, BigFloat, BFlt, BaseError, RoundingMode, ROUND_DOWN, ROUND_HALF_UP,
 #   ROUND_HALF_DOWN, ROUND_HALF_EVEN, ROUND_UP, ROUND_CEILING, ROUND_FLOOR
 
 # Or import specific types
@@ -4018,7 +4018,7 @@ from decimo.expression import tokenize, parse_to_rpn, evaluate_rpn
 Most of these traits come from the Mojo standard library. Four are defined
 by Decimo, in `decimo.traits`: **`Numeric`**, **`Parsable`**, **`Rootable`**
 and **`Fallible`**, which the others build on. `BigInt`, `BigDecimal`, `BigFloat` and `Decimal128` conform to
-all of them, and `Rational`, `BigComplex` and `FixedPointDecimal` to all but `Rootable`. Mojo checks conformance
+all of them, and `Rational`, `BigComplex` and `FixedDecimal` to all but `Rootable`. Mojo checks conformance
 by name, so these traits have to be defined in Decimo, not in the code that
 uses them.
 
@@ -4058,7 +4058,7 @@ value, the four exact types raise, while `BigFloat` and `MPF` return NaN.
 
 `Hashable` gives `hash(x)`, so a value can be a `Dict` key. `BigUInt`,
 `BigInt`, `BigDecimal`, `BigFloat`, `Rational`, `BigComplex`, `Decimal128` and
-`FixedPointDecimal` all conform. Equal values have equal hashes, even when they are stored differently: `1.0`
+`FixedDecimal` all conform. Equal values have equal hashes, even when they are stored differently: `1.0`
 and `1.00` hash alike, a half at 53 bits and a half at 500 bits hash alike,
 and `0` and `-0` hash alike. Different values may still share a hash, as with
 any hash; the dictionary then tells them apart with `==`.
@@ -4118,7 +4118,7 @@ code that prints a value should ask for `Writable`.
 | `TrivialRegisterPassable` | Passed in registers, copied bitwise   |
 | `Writable`                | `print(x)`, `String(x)`               |
 
-#### FixedPointDecimal <!-- omit from toc -->
+#### FixedDecimal <!-- omit from toc -->
 
 | Trait                     | What it enables                       |
 | ------------------------- | ------------------------------------- |
@@ -4407,13 +4407,13 @@ digits it has. The other is the size of its exponent, which bounds how large
 or how close to zero it is. The exponent is a 64-bit `Int`, so it has a
 largest value, and a result past it overflows.
 
-| Type                    | Digits limited by | Size limited to                 | Result too large | Result too small |
-| ----------------------- | ----------------- | ------------------------------- | ---------------- | ---------------- |
-| `BigInt`, `Rational`    | Memory            | No limit but memory             | —                | —                |
-| `Decimal`, `BigComplex` | Memory            | About `10^±2305843009213693951` | `OverflowError`  | `OverflowError`  |
-| `BigFloat`              | Memory            | About `10^±2776511644261678566` | `OverflowError`  | `OverflowError`  |
-| `Decimal128`            | 29 digits         | `1E-28` to about `7.9E+28`      | `OverflowError`  | Rounds to zero   |
-| `FixedPointDecimal`     | The type, 38 at most | Chosen with the type         | `OverflowError`  | Rounds to zero   |
+| Type                    | Digits limited by    | Size limited to                 | Result too large | Result too small |
+| ----------------------- | -------------------- | ------------------------------- | ---------------- | ---------------- |
+| `BigInt`, `Rational`    | Memory               | No limit but memory             | —                | —                |
+| `Decimal`, `BigComplex` | Memory               | About `10^±2305843009213693951` | `OverflowError`  | `OverflowError`  |
+| `BigFloat`              | Memory               | About `10^±2776511644261678566` | `OverflowError`  | `OverflowError`  |
+| `Decimal128`            | 29 digits            | `1E-28` to about `7.9E+28`      | `OverflowError`  | Rounds to zero   |
+| `FixedDecimal`          | The type, 38 at most | Chosen with the type            | `OverflowError`  | Rounds to zero   |
 
 For `BigComplex`, the limits apply to each part.
 

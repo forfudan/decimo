@@ -1,5 +1,5 @@
 """
-Tests the arithmetic of FixedPointDecimal:
+Tests the arithmetic of FixedDecimal:
 1. the operators within one type, with integers and with literals
 2. exact results, and the types they have
 3. multiply_to() and true_divide_to(), against exact BigDecimal arithmetic
@@ -13,15 +13,15 @@ from decimo import (
     BaseError,
     BigDecimal,
     ErrorKind,
-    FixedPointDecimal,
+    FixedDecimal,
     RoundingMode,
 )
 from decimo.traits import Numeric
 
-comptime Price = FixedPointDecimal[12, 2]
-comptime Rate = FixedPointDecimal[5, 4]
-comptime Whole = FixedPointDecimal[38, 0]
-comptime Fraction = FixedPointDecimal[38, 38]
+comptime Price = FixedDecimal[12, 2]
+comptime Rate = FixedDecimal[5, 4]
+comptime Whole = FixedDecimal[38, 0]
+comptime Fraction = FixedDecimal[38, 38]
 
 
 def assert_text[T: Writable](value: T, expected: String) raises:
@@ -91,7 +91,7 @@ def test_operators_with_numbers() raises:
     a %= 2
     assert_text(a, "1.00")
     # The factor does not have to fit in the type.
-    var tiny = FixedPointDecimal[5, 5]("0.00300")
+    var tiny = FixedDecimal[5, 5]("0.00300")
     tiny *= 2
     assert_text(tiny, "0.00600")
     tiny /= 4
@@ -100,7 +100,7 @@ def test_operators_with_numbers() raises:
 
 def test_integers_at_the_limits() raises:
     """An `Int` is never cut to the width of the value."""
-    var four = FixedPointDecimal[9, 2].from_unscaled(4)
+    var four = FixedDecimal[9, 2].from_unscaled(4)
     with testing.assert_raises(contains="does not fit"):
         _ = four * (1 << 62)
     assert_text(Whole(1) * Int.min, "-9223372036854775808")
@@ -138,16 +138,16 @@ def test_errors() raises:
     with testing.assert_raises(contains="Its largest value is 9999999999.99."):
         _ = Price.MAX() * 2
     # An error names the function that was called.
-    with testing.assert_raises(contains="FixedPointDecimal.__mul__()"):
+    with testing.assert_raises(contains="FixedDecimal.__mul__()"):
         _ = Price.MAX() * 2
-    with testing.assert_raises(contains="FixedPointDecimal.__truediv__()"):
+    with testing.assert_raises(contains="FixedDecimal.__truediv__()"):
         _ = Price.MAX() / 0
-    with testing.assert_raises(contains="FixedPointDecimal.multiply()"):
+    with testing.assert_raises(contains="FixedDecimal.multiply()"):
         _ = Price.MAX().multiply(Price.MAX())
-    with testing.assert_raises(contains="FixedPointDecimal.multiply_to()"):
+    with testing.assert_raises(contains="FixedDecimal.multiply_to()"):
         _ = Price.MAX().multiply_to[5, 2](1, .down)
     # The quotient does not fit, the remainder does.
-    var big = FixedPointDecimal[4, 2]("99.99")
+    var big = FixedDecimal[4, 2]("99.99")
     with testing.assert_raises(contains="does not fit"):
         _ = big // 0.01
     with testing.assert_raises(contains="does not fit"):
@@ -173,18 +173,18 @@ def test_exact_results() raises:
     """The exact results can be assigned to a type that is written out."""
     var price = Price("123.45")
     var rate = Rate("1.0825")
-    var total: FixedPointDecimal[15, 4] = price.add_exact(rate)
+    var total: FixedDecimal[15, 4] = price.add_exact(rate)
     assert_text(total, "124.5325")
-    var other_order: FixedPointDecimal[15, 4] = rate.add_exact(price)
+    var other_order: FixedDecimal[15, 4] = rate.add_exact(price)
     testing.assert_true(total == other_order)
-    var difference: FixedPointDecimal[15, 4] = price.subtract_exact(rate)
+    var difference: FixedDecimal[15, 4] = price.subtract_exact(rate)
     assert_text(difference, "122.3675")
-    var product: FixedPointDecimal[17, 6] = price.multiply_exact(rate)
+    var product: FixedDecimal[17, 6] = price.multiply_exact(rate)
     assert_text(product, "133.634625")
     # At the limits.
-    var sum: FixedPointDecimal[13, 2] = Price.MAX().add_exact(Price.MAX())
+    var sum: FixedDecimal[13, 2] = Price.MAX().add_exact(Price.MAX())
     assert_text(sum, "19999999999.98")
-    var nineteen = FixedPointDecimal[19, 19].MIN()
+    var nineteen = FixedDecimal[19, 19].MIN()
     assert_text(
         nineteen.multiply_exact(nineteen),
         "0.99999999999999999980000000000000000001",
@@ -194,17 +194,15 @@ def test_exact_results() raises:
 def add_in_any_type[
     p: Int, s: Int, q: Int, t: Int
 ](
-    a: FixedPointDecimal[p, s], b: FixedPointDecimal[q, t]
-) raises BaseError -> FixedPointDecimal[p, s]:
+    a: FixedDecimal[p, s], b: FixedDecimal[q, t]
+) raises BaseError -> FixedDecimal[p, s]:
     """Adds two numbers in a function that does not know their types."""
     return a + b.rescale[p, s]()
 
 
 def product_in_any_type[
     p: Int, s: Int, q: Int, t: Int
-](a: FixedPointDecimal[p, s], b: FixedPointDecimal[q, t]) -> FixedPointDecimal[
-    p + q, s + t
-]:
+](a: FixedDecimal[p, s], b: FixedDecimal[q, t]) -> FixedDecimal[p + q, s + t]:
     """Multiplies in a function that does not know the types."""
     return a.multiply_exact(b)
 
@@ -227,7 +225,7 @@ def squares_of[T: Numeric](values: List[T]) raises T.Failure -> T:
 
 def merge[
     s: Int, t: Int
-](a: FixedPointDecimal[9, s], b: FixedPointDecimal[9, t]) raises -> Bool:
+](a: FixedDecimal[9, s], b: FixedDecimal[9, t]) raises -> Bool:
     """Compares two sums whose types are written in another order."""
     var x = a.add_exact(b)
     var y = b.add_exact(a)
@@ -238,31 +236,29 @@ def test_generic_code() raises:
     """Functions over any precision, and over any numeric type."""
     assert_text(add_in_any_type(Price(5), Rate(1.5)), "6.50")
     assert_text(add_in_any_type(Price(5), Price(5)), "10.00")
-    var product: FixedPointDecimal[17, 6] = product_in_any_type(
-        Price(5), Rate(1.5)
-    )
+    var product: FixedDecimal[17, 6] = product_in_any_type(Price(5), Rate(1.5))
     assert_text(product, "7.500000")
     testing.assert_true(
-        merge(FixedPointDecimal[9, 2](1.25), FixedPointDecimal[9, 3](0.125))
+        merge(FixedDecimal[9, 2](1.25), FixedDecimal[9, 3](0.125))
     )
     # Types that are not the same convert only if no digit is lost.
-    var two_places = FixedPointDecimal[9, 2](1.25)
+    var two_places = FixedDecimal[9, 2](1.25)
     with testing.assert_raises(contains="ValueError"):
         _ = two_places + type_of(two_places).from_fixed(
-            FixedPointDecimal[9, 3](0.125)
+            FixedDecimal[9, 3](0.125)
         )
 
     # A type without digits before the point has no 1, but it is numeric.
-    var parts = List[FixedPointDecimal[5, 5]](length=3, fill=0.25)
+    var parts = List[FixedDecimal[5, 5]](length=3, fill=0.25)
     assert_text(total_of(parts), "0.75000")
     testing.assert_true(Price.one() == 1)
 
     # Every product is rounded, so a wider type has to add them up.
-    var column = List[FixedPointDecimal[5, 2]](length=100, fill=0.05)
+    var column = List[FixedDecimal[5, 2]](length=100, fill=0.05)
     assert_text(squares_of(column), "0.00")
-    var exact = FixedPointDecimal[38, 4].zero()
-    var same = FixedPointDecimal[38, 4].zero()
-    var total = FixedPointDecimal[38, 2].zero()
+    var exact = FixedDecimal[38, 4].zero()
+    var same = FixedDecimal[38, 4].zero()
+    var total = FixedDecimal[38, 2].zero()
     for x in column:
         exact += x.multiply_exact(x).rescale[38, 4]()
         same += x.multiply_to[38, 4](x, .half_even)
@@ -275,15 +271,15 @@ def test_generic_code() raises:
 def test_one_rounding() raises:
     """Results that differ if they are rounded twice."""
     # The interest of a day.
-    var balance = FixedPointDecimal[14, 2]("9989.03")
-    var rate = FixedPointDecimal[6, 6]("0.043300")
+    var balance = FixedDecimal[14, 2]("9989.03")
+    var rate = FixedDecimal[6, 6]("0.043300")
     assert_text(
         balance.multiply_exact(rate).true_divide_to[14, 2](365, .half_up),
         "1.18",
     )
     # 1.01 / 2 is 0.505, above a half.
     assert_text(
-        FixedPointDecimal[3, 2]("1.01").true_divide_to[3, 0](2, .half_even),
+        FixedDecimal[3, 2]("1.01").true_divide_to[3, 0](2, .half_even),
         "1",
     )
     # A tax of 19%.
@@ -297,8 +293,8 @@ def test_one_rounding() raises:
 def test_wide_intermediates() raises:
     """Products and quotients whose exact numbers pass 128 or 256 bits."""
     # 39 digits are dropped from a product of two 64-bit numbers.
-    var a = FixedPointDecimal[38, 20]("0.18446744073709551615")
-    var b = FixedPointDecimal[38, 19]("1.8446744073709551615")
+    var a = FixedDecimal[38, 20]("0.18446744073709551615")
+    var b = FixedDecimal[38, 19]("1.8446744073709551615")
     assert_text(a.multiply_to[38, 0](b, .half_even), "0")
     assert_text(a.multiply_to[38, 0](b, .up), "1")
     # 76 digits are dropped.
@@ -331,8 +327,8 @@ def test_wide_intermediates() raises:
 
 def test_quotients_at_the_limit() raises:
     """Quotients next to the first number that does not fit, and to a half."""
-    comptime Small = FixedPointDecimal[3, 1]
-    comptime Wide = FixedPointDecimal[6, 3]
+    comptime Small = FixedDecimal[3, 1]
+    comptime Wide = FixedDecimal[6, 3]
     # 99.949, 99.950 and 99.951 to one place.
     assert_text(Wide("99.949").true_divide_to[3, 1](1, .half_up), "99.9")
     for text in ["99.950", "99.951"]:
@@ -342,7 +338,7 @@ def test_quotients_at_the_limit() raises:
     assert_text(Wide("99.850").true_divide_to[3, 1](1, .half_even), "99.8")
     testing.assert_true(Small.MAX() == 99.9)
     # A shift above 38, where the dividend is checked first.
-    comptime Tiny = FixedPointDecimal[38, 38]
+    comptime Tiny = FixedDecimal[38, 38]
     assert_text(
         Tiny("1E-38").true_divide_to[38, 38](Tiny(0.1), .down),
         "0." + "0" * 36 + "10",
@@ -371,15 +367,15 @@ def test_round() raises:
     with testing.assert_raises(contains="does not fit"):
         _ = x.round(Int.min, .up)
     with testing.assert_raises(contains="does not fit"):
-        _ = FixedPointDecimal[3, 2]("9.99").round(1)
+        _ = FixedDecimal[3, 2]("9.99").round(1)
     with testing.assert_raises(contains="does not fit"):
-        _ = FixedPointDecimal[4, 2]("99.99").round(0, .ceiling)
+        _ = FixedDecimal[4, 2]("99.99").round(0, .ceiling)
     with testing.assert_raises(contains="does not fit"):
         _ = Whole.MAX().round(-38)
     assert_text(Price.zero().round(-20, .up), "0.00")
 
 
-def random_value[p: Int, s: Int]() raises -> FixedPointDecimal[p, s]:
+def random_value[p: Int, s: Int]() raises -> FixedDecimal[p, s]:
     """A value of any length, often next to a limit or a half."""
     var limit = Int128(10) ** p
     var length = Int(random_ui64(1, UInt64(p)))
@@ -399,7 +395,7 @@ def random_value[p: Int, s: Int]() raises -> FixedPointDecimal[p, s]:
     value %= limit
     if random_ui64(0, 1) == 1:
         value = -value
-    return FixedPointDecimal[p, s].from_unscaled(value)
+    return FixedDecimal[p, s].from_unscaled(value)
 
 
 def check_against_bigdecimal[

@@ -14,7 +14,7 @@
 # limitations under the License.
 # ===----------------------------------------------------------------------=== #
 """
-The digit work of `FixedPointDecimal`, on unsigned magnitudes.
+The digit work of `FixedDecimal`, on unsigned magnitudes.
 
 A fixed-point value is an integer, the unscaled value, and a scale known at
 compile time. The functions here take the magnitudes of such integers and the
@@ -65,7 +65,7 @@ def does_not_fit(
     return OverflowError(
         message=String(
             shortened(value) if value else "The result",
-            " does not fit in FixedPointDecimal[",
+            " does not fit in FixedDecimal[",
             precision,
             ", ",
             scale,
@@ -95,7 +95,7 @@ def loses_digits(
     return ValueError(
         message=String(
             shortened(value),
-            " has more decimal places than FixedPointDecimal[",
+            " has more decimal places than FixedDecimal[",
             precision,
             ", ",
             scale,

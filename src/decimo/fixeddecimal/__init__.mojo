@@ -17,8 +17,8 @@
 Sub-package for decimals with a fixed number of decimal places.
 
 Modules:
-- fixed_point_decimal: The `FixedPointDecimal` type.
+- fixeddecimal: The `FixedDecimal` type.
 - arithmetics: The digit work behind it, on unsigned magnitudes.
 """
 
-from decimo.fixedpoint.fixed_point_decimal import FixedDec, FixedPointDecimal
+from decimo.fixeddecimal.fixeddecimal import FixedDec, FixedDecimal
