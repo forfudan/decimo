@@ -767,8 +767,8 @@ def multiply(x1: Decimal128, x2: Decimal128) raises BaseError -> Decimal128:
     return Decimal128(low, mid, high, UInt32(final_scale), is_negative)
 
 
-# The errors of `divide()` are built out of line. Built in place, they made some
-# programs run the successful path slower.
+# The errors of `divide()` are built out of line, to keep the code of the
+# successful path short.
 
 
 @no_inline
