@@ -109,7 +109,7 @@ struct BigInt10(
             sign: The sign of the BigInt10.
 
         Raises:
-            ValueError: If any word exceeds `BigUInt.BASE_MAX`.
+            OverflowError: If any word exceeds `BigUInt.BASE_MAX`.
 
         Notes:
             This is equal to `BigInt10.from_list()`.
@@ -196,7 +196,7 @@ struct BigInt10(
             sign: The sign of the BigInt10.
 
         Raises:
-            ValueError: If any word exceeds `BigUInt.BASE_MAX`.
+            OverflowError: If any word exceeds `BigUInt.BASE_MAX`.
 
         Returns:
             The BigInt10 representation of the list of words.
@@ -222,7 +222,7 @@ struct BigInt10(
             A new `BigInt10` from the given words.
 
         Raises:
-            ValueError: If any word exceeds `BigUInt.BASE_MAX`.
+            OverflowError: If any word exceeds `BigUInt.BASE_MAX`.
         """
 
         var list_of_words = List[BigUInt.Word](capacity=len(words))
@@ -230,7 +230,7 @@ struct BigInt10(
         # Check if the words are valid
         for word in words:
             if word > BigUInt.Word(BigUInt.BASE_MAX):
-                raise ValueError(
+                raise OverflowError(
                     message=(
                         "Word value exceeds maximum value of "
                         + String(BigUInt.BASE_MAX)

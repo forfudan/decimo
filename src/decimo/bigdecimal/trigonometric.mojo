@@ -667,10 +667,7 @@ def cot(x: BigDecimal, precision: Int) raises -> BigDecimal:
         The cotangent of x with the specified precision.
 
     Raises:
-        ValueError: If x is zero (cot(0) is treated as undefined in
-            `tan_cot()`).
-        ZeroDivisionError: At other singularities x = nπ (n != 0) where
-            sin(x) is zero, propagated from the underlying division.
+        ZeroDivisionError: If x is zero.
 
     Notes:
 
@@ -816,7 +813,7 @@ def csc(x: BigDecimal, precision: Int) raises -> BigDecimal:
         The cosecant of x with the specified precision.
 
     Raises:
-        ValueError: If x is zero (csc(nπ) is undefined).
+        ZeroDivisionError: If x is zero.
 
     Notes:
 

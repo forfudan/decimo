@@ -35,6 +35,29 @@ def _check(error: BaseError, kind: ErrorKind, name: String) raises:
     assert_equal(String(back), String(error))
 
 
+def _check_parts(error: BaseError) raises:
+    """Every function that builds an error passes on all it is given."""
+    assert_equal(error.message, "m")
+    assert_equal(error.function(), "f()")
+    assert_equal(error.previous_error().value(), "cause")
+
+
+def test_every_function_keeps_its_arguments() raises:
+    var cause = Error("cause")
+    _check_parts(ValueError("m", function="f()", previous_error=cause))
+    _check_parts(OverflowError("m", function="f()", previous_error=cause))
+    _check_parts(ZeroDivisionError("m", function="f()", previous_error=cause))
+    _check_parts(IndexError("m", function="f()", previous_error=cause))
+    _check_parts(KeyError("m", function="f()", previous_error=cause))
+    _check_parts(TypeError("m", function="f()", previous_error=cause))
+    _check_parts(RuntimeError("m", function="f()", previous_error=cause))
+
+
+def test_an_error_built_by_hand_keeps_its_kind() raises:
+    _check(BaseError(.value, "m"), .value, "ValueError")
+    _check(BaseError(.index, "m", function="f()"), .index, "IndexError")
+
+
 def test_every_kind_survives_a_plain_raises() raises:
     _check(ValueError("m", function="f()"), .value, "ValueError")
     _check(OverflowError("m", function="f()"), .overflow, "OverflowError")
@@ -49,7 +72,7 @@ def test_the_place_is_the_line_of_the_raise() raises:
     var first = ValueError("m")
     var second = ValueError("m")
     assert_equal(second.line(), first.line() + 1)
-    assert_true(first.file().endswith("test_errors.mojo"))
+    assert_true(first.file().startswith("./tests/"))
     assert_equal(first.function(), "")
     assert_equal(ValueError("m", function="f()").function(), "f()")
 
@@ -74,6 +97,7 @@ def test_awkward_messages_are_read_back() raises:
         _check(ValueError(message, function="f()"), .value, "ValueError")
         _check(ValueError(message), .value, "ValueError")
     _check(ValueError("m", function="f\nKeyError: x"), .value, "ValueError")
+    _check(ValueError("m", function="f\x1b[0m\n"), .value, "ValueError")
 
 
 def test_a_cause_is_kept() raises:
@@ -103,6 +127,7 @@ def test_other_text_is_not_an_error_of_decimo() raises:
         ),
         "while loading: " + error,
         error + "more",
+        error.replace("ValueError", "OtherError"),
     ]
     for text in texts:
         var read = BaseError(Error(text))
@@ -148,6 +173,18 @@ def test_the_kinds_of_the_library() raises:
         _ = Int(Decimal("1E+30"))
     except BaseError as e:
         kinds.append(e.kind)
+    for text in ["9223372036854775808", "-9223372036854775809"]:
+        try:
+            _ = Int(Decimal(text))
+            assert_true(False, text)
+        except BaseError as e:
+            assert_true(e.kind == .overflow, text)
+    assert_equal(Int(Decimal("9223372036854775807.9")), Int.max)
+    assert_equal(Int(Decimal("-9223372036854775808.9")), Int.min)
+    try:
+        _ = BInt("12x4")
+    except BaseError as e:
+        assert_true('"12x4"' in e.message, e.message)
     try:
         _ = Decimal128("1E+100")
     except BaseError as e:

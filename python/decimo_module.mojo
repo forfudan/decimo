@@ -67,7 +67,7 @@ from decimo.bigint.bigint import BigInt
 from decimo.biguint.biguint import BigUInt
 from decimo.decimal128.decimal128 import Decimal128
 import decimo.decimal128.trigonometric as decimal128_trigonometric
-from decimo.errors import BaseError, OverflowError, TypeError
+from decimo.errors import BaseError, OverflowError, TypeError, ValueError
 import decimo.ieee754 as ieee754
 from decimo.str import MAX_SCALE
 
@@ -948,7 +948,7 @@ def decimal128_quantize(
     if cpython.Py_TYPE(exponent._obj_ptr) == decimal128_type_ptr(cell):
         target = _value128_of(exponent._obj_ptr)[]
     else:
-        target = _coerce128(exponent._obj_ptr)
+        target = _operand128(exponent)
     var value = py_self.unchecked_downcast_value_ptr[Decimal128]()[]
     var result: Decimal128
     try:
@@ -971,7 +971,7 @@ def decimal128_round(
     """
     ref cell = state()[]
     var value = py_self.unchecked_downcast_value_ptr[Decimal128]()[]
-    return new_decimal128(cell, value.round(Int(py=places), cell.rounding))
+    return new_decimal128(cell, value.round(_index(places), cell.rounding))
 
 
 def decimal128_floordiv(
@@ -1083,7 +1083,7 @@ def decimal128_from_ieee754_hex(
     py_self: PythonObject, text: PythonObject
 ) raises -> PythonObject:
     """Reads 32 hexadecimal characters back into a value."""
-    var characters = String(text)
+    var characters = text_of(text)
     if characters.byte_length() != 32:
         raise Error("a decimal128 is sixteen bytes")
     var bits = UInt128(0)
@@ -1424,8 +1424,10 @@ def PyInit__decimo() abi("C") -> PythonObject:
             .def_method[reported[bigdecimal_next_toward]](
                 "next_toward", docs.DECIMAL_NEXT_TOWARD
             )
-            .def_method[bigdecimal_shift]("shift", docs.DECIMAL_SHIFT)
-            .def_method[bigdecimal_rotate]("rotate", docs.DECIMAL_ROTATE)
+            .def_method[reported[bigdecimal_shift]]("shift", docs.DECIMAL_SHIFT)
+            .def_method[reported[bigdecimal_rotate]](
+                "rotate", docs.DECIMAL_ROTATE
+            )
             .def_method[reported[bigdecimal_logical_and]](
                 "logical_and", docs.DECIMAL_LOGICAL_AND
             )
@@ -1645,6 +1647,8 @@ def set_library_error(
         exception = ExceptionType("PyExc_KeyError")
     elif known.kind == .runtime:
         exception = ExceptionType("PyExc_RuntimeError")
+    if "\n" in message:
+        message = message.replace("\n", " ")
     return raise_python_exception(Error(message), exception)
 
 
@@ -1877,8 +1881,24 @@ def _wrong_type(
 def _whole_number(value: PythonObject) raises -> Int:
     """`int(value)`, for an argument that counts digits."""
     try:
-        return Int(py=Python.import_module("builtins").int(value))
+        return Int(py=value)
     except:
+        pass
+    var number: PythonObject
+    try:
+        number = Python.import_module("builtins").int(value)
+    except:
+        raise TypeError("an integer is required")
+    return _index(number)
+
+
+def _index(value: PythonObject) raises -> Int:
+    """An argument that has to be an integer already."""
+    try:
+        return Int(py=value)
+    except:
+        if Python().cpython().PyLong_Check(value._obj_ptr):
+            raise ValueError("the integer is too large")
         raise TypeError("an integer is required")
 
 
@@ -1913,7 +1933,11 @@ def rounding_from(py_mode: PythonObject) raises -> RoundingMode:
     """
     if py_mode is PythonObject(None):
         return state()[].rounding
-    var name = String(py_mode)
+    var name: String
+    try:
+        name = text_of(py_mode)
+    except:
+        raise TypeError("the rounding mode must be a str")
     if name == "ROUND_HALF_EVEN":
         return RoundingMode.ROUND_HALF_EVEN
     if name == "ROUND_HALF_UP":
@@ -3792,7 +3816,9 @@ def _needs_more_digits(value: BigDecimal, scale: Int, digits: Int) -> Bool:
 
 def _raise_type_error(error: Error) raises -> PyObjectPtr:
     """Fail with a `TypeError`, which is what a bad argument list is."""
-    return raise_python_exception(error, ExceptionType("PyExc_TypeError"))
+    return raise_python_exception(
+        Error(BaseError(error).message), ExceptionType("PyExc_TypeError")
+    )
 
 
 def _raise_value_error(message: StaticString) raises -> PyObjectPtr:
@@ -4253,7 +4279,7 @@ def _method_pair_to_precision[
             else:
                 other = _converted(PythonObject(from_borrowed=given))
         except e:
-            return _raise_type_error(e)
+            return set_library_error(e, ExceptionType("PyExc_TypeError"))
 
         var mode = RoundingMode.ROUND_HALF_EVEN
         if rounding:
@@ -4410,7 +4436,7 @@ def fastcall_round(
             )
             return integer_of(value).steal_data()
         ref cell = state()[]
-        var scale = Int(py=places)
+        var scale = _index(places)
         if _needs_more_digits(_value_of(py_self)[], scale, cell.precision):
             return _raise_value_error(
                 "quantize result has too many digits for current context"
@@ -4500,12 +4526,12 @@ def bigdecimal_shift(
     py_self: PythonObject, other: PythonObject
 ) raises -> PythonObject:
     """Return self with its coefficient shifted, zeros filling in."""
+    var places = _whole_number(other)
     try:
         ref cell = state()[]
-        var builtins = Python.import_module("builtins")
         var result = bigdecimal_spec.shift(
             py_self.unchecked_downcast_value_ptr[BigDecimal]()[],
-            Int(py=builtins.int(other)),
+            places,
             cell.precision,
         )
         return new_decimal(cell, result^)
@@ -4519,12 +4545,12 @@ def bigdecimal_rotate(
     py_self: PythonObject, other: PythonObject
 ) raises -> PythonObject:
     """Return self with its coefficient rotated."""
+    var places = _whole_number(other)
     try:
         ref cell = state()[]
-        var builtins = Python.import_module("builtins")
         var result = bigdecimal_spec.rotate(
             py_self.unchecked_downcast_value_ptr[BigDecimal]()[],
-            Int(py=builtins.int(other)),
+            places,
             cell.precision,
         )
         return new_decimal(cell, result^)
@@ -4544,11 +4570,12 @@ def bigdecimal_logical_and(
     py_self: PythonObject, other: PythonObject
 ) raises -> PythonObject:
     """Return the digit-wise `and` of self and other."""
+    var operand = as_decimal(py_self, other)
     try:
         ref cell = state()[]
         var result = bigdecimal_spec.logical_and(
             py_self.unchecked_downcast_value_ptr[BigDecimal]()[],
-            as_decimal(py_self, other),
+            operand,
             cell.precision,
         )
         return new_decimal(cell, result^)
@@ -4560,11 +4587,12 @@ def bigdecimal_logical_or(
     py_self: PythonObject, other: PythonObject
 ) raises -> PythonObject:
     """Return the digit-wise `or` of self and other."""
+    var operand = as_decimal(py_self, other)
     try:
         ref cell = state()[]
         var result = bigdecimal_spec.logical_or(
             py_self.unchecked_downcast_value_ptr[BigDecimal]()[],
-            as_decimal(py_self, other),
+            operand,
             cell.precision,
         )
         return new_decimal(cell, result^)
@@ -4576,11 +4604,12 @@ def bigdecimal_logical_xor(
     py_self: PythonObject, other: PythonObject
 ) raises -> PythonObject:
     """Return the digit-wise `xor` of self and other."""
+    var operand = as_decimal(py_self, other)
     try:
         ref cell = state()[]
         var result = bigdecimal_spec.logical_xor(
             py_self.unchecked_downcast_value_ptr[BigDecimal]()[],
-            as_decimal(py_self, other),
+            operand,
             cell.precision,
         )
         return new_decimal(cell, result^)

@@ -101,8 +101,8 @@ def encode_decimal128(
         The sixteen bytes, as one integer.
 
     Raises:
-        ValueError: If the coefficient has more than 34 digits or the
-            exponent is outside what the format holds.
+        ValueError: If the coefficient has more than 34 digits.
+        OverflowError: If the exponent is outside what the format holds.
 
     Notes:
         Nothing is rounded here. The caller says which member of the cohort

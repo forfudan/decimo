@@ -70,6 +70,7 @@ This is a list of changes for the Decimo package (formerly DeciMojo).
 1. In Python, an error in `Decimal` or `Decimal128` is one line, without a Mojo traceback. See the breaking changes for their types (PR #445).
 1. In Python, `int()` and `round()` of a `Decimal128` give an `int` of any size. They raised above 64 bits (PR #445).
 1. `Decimal128` zero to a negative whole power raises `ZeroDivisionError`, as for other negative exponents. It raised `ValueError` (PR #445).
+1. In Python, a `rounding` argument that cannot be read as text, such as `"\ud800"`, ended the process. It raises now (PR #446).
 
 ### 💥 Breaking in v0.18.0
 
@@ -77,9 +78,9 @@ This is a list of changes for the Decimo package (formerly DeciMojo).
 1. `BigDecimal.scaleb()` can raise, so a function that calls it needs `raises` or a `try` (PR #424).
 1. `RoundingMode` and `TOMLValueType` have no `value` field and no constructor from an `Int`. A `RoundingMode` no longer compares with text; write `String(mode) == "ROUND_UP"`. `TOMLValueType.string()` is `TOMLValueType.string`, and `TokenType.KEY` is `TokenType.key` (PR #444).
 1. In Python, an operation whose result is out of range raises `OverflowError`. `/` raised `ZeroDivisionError`, and `**` and functions such as `exp()` raised `ValueError`. `Decimal(0) ** -1` raises `ZeroDivisionError` instead of `ValueError`. `Decimal((sign, digits, exponent))` refuses an exponent that the text form refuses too (PR #445).
-1. `ConversionError` is deprecated, and Decimo no longer raises it. Text that is not a number raises `ValueError`, and a value that does not fit raises `OverflowError`. `DecimoError` and the parameter of `BaseError` are gone (PR #446).
-1. Some errors have another kind. `cot()` and `csc()` of zero raise `ZeroDivisionError`, and `Int(x)` of a `BigDecimal` out of range and `BigInt.power()` with an exponent of 10^9 or more raise `OverflowError`. All raised `ValueError` (PR #446).
-1. In Python, an argument of the wrong type raises `TypeError`, as in `decimal`. It raised a plain `Exception`. `Decimal128(0).cot()` and `csc()` raise `ZeroDivisionError` (PR #446).
+1. `ConversionError` is deprecated, and Decimo no longer raises it. Text that is not a number raises `ValueError`, and a value that does not fit raises `OverflowError`. `DecimoError` and the parameter of `BaseError` are gone. The text of an error of `evaluate()` starts with a traceback now, and its `message` with `Error at position` (PR #446).
+1. Some errors have another kind. `cot()` and `csc()` of zero raise `ZeroDivisionError`, and `Int(x)` of a `BigDecimal` out of range, `to_ieee754_decimal128()` with an exponent out of range and `power()` of an integer with an exponent of 10^9 or more raise `OverflowError`. All raised `ValueError` (PR #446).
+1. In Python, a method of `Decimal` or `Decimal128` raises `TypeError` for an operand of the wrong type, as in `decimal`. Most raised a plain `Exception`. `Decimal128(0).cot()` and `csc()` raise `ZeroDivisionError` (PR #446).
 
 ## 20261218 (v0.17.0)
 

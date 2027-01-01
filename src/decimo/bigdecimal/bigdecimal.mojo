@@ -403,8 +403,7 @@ struct BigDecimal(
             The BigDecimal representation of the Scalar value.
 
         Raises:
-            ValueError: If the value is NaN.
-            ValueError: If the conversion from scalar to BigDecimal fails.
+            ValueError: If the value is NaN or infinite.
 
         Parameters:
             dtype: The data type of the scalar.
@@ -832,13 +831,16 @@ struct BigDecimal(
         """
         if self.coefficient.is_zero() or self.adjusted() < 0:
             return 0
-        if self.adjusted() > 18:
-            # Past `Int.max`, and possibly too long to write out.
-            raise OverflowError(
-                message="The value is out of the range of Int.",
-                function="BigDecimal.__int__()",
-            )
-        return Int(self.truncate().to_string(force_plain=True))
+        if self.adjusted() <= 18:
+            var whole = self.truncate()
+            if self.adjusted() < 18 or (
+                Self(Int.min) <= whole and whole <= Self(Int.max)
+            ):
+                return Int(whole.to_string(force_plain=True))
+        raise OverflowError(
+            message="The value is out of the range of Int.",
+            function="BigDecimal.__int__()",
+        )
 
     def __float__(self) raises -> Float64:
         """Converts the BigDecimal to a floating-point number.
@@ -2855,9 +2857,9 @@ struct BigDecimal(
             encoding.
 
         Raises:
-            ValueError: If the coefficient has more than 34 digits or the
-                exponent is outside the range the format holds, which is
-                -6176 to 6111. A `BigDecimal` has neither limit, so this is
+            ValueError: If the coefficient has more than 34 digits.
+            OverflowError: If the exponent is outside the range the format
+                holds, which is -6176 to 6111. A `BigDecimal` has neither limit, so this is
                 the direction that can fail; round it first if the extra
                 digits are not wanted.
 
@@ -3069,9 +3071,7 @@ struct BigDecimal(
             The cotangent of this value.
 
         Raises:
-            ValueError: If this value is zero (cot(0) is treated as undefined).
-            ZeroDivisionError: At other singularities x = nπ (n != 0) where
-                sin(x) is zero.
+            ZeroDivisionError: If this value is zero.
         """
         return bigdecimal_trigonometric.cot_rounded(
             self, precision, rounding_mode
@@ -3094,9 +3094,7 @@ struct BigDecimal(
             The cosecant of this value.
 
         Raises:
-            ValueError: If this value is zero (csc(0) is undefined).
-            ZeroDivisionError: At other singularities x = nπ (n != 0) where
-                sin(x) is zero.
+            ZeroDivisionError: If this value is zero.
         """
         return bigdecimal_trigonometric.csc_rounded(
             self, precision, rounding_mode

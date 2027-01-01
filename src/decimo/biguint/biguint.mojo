@@ -559,7 +559,7 @@ struct BigUInt(
                 The words are stored in little-endian order.
 
         Raises:
-            ValueError: If any word exceeds `Self.BASE_MAX`.
+            OverflowError: If any word exceeds `Self.BASE_MAX`.
 
         Notes:
 
@@ -2007,7 +2007,7 @@ struct BigUInt(
             The power `self` raised to `exponent`.
 
         Raises:
-            ValueError: If the exponent is too large.
+            OverflowError: If the exponent is 1_000_000_000 or more.
         """
         return self.power(exponent)
 
@@ -2022,7 +2022,8 @@ struct BigUInt(
             The power `self` raised to `exponent`.
 
         Raises:
-            ValueError: If the exponent is negative or too large.
+            ValueError: If the exponent is negative.
+            OverflowError: If the exponent is 1_000_000_000 or more.
         """
         return self.power(exponent)
 
@@ -2133,7 +2134,7 @@ struct BigUInt(
             The power `base` raised to `self`.
 
         Raises:
-            ValueError: If the exponent is too large.
+            OverflowError: If the exponent is 1_000_000_000 or more.
         """
         return base.power(self)
 
@@ -2503,7 +2504,7 @@ struct BigUInt(
 
         Raises:
             ValueError: If the exponent is negative.
-            ValueError: If the exponent is too large, e.g., larger than 1_000_000_000.
+            OverflowError: If the exponent is 1_000_000_000 or more.
         """
         if exponent < 0:
             raise ValueError(
@@ -2520,7 +2521,7 @@ struct BigUInt(
             return Self.from_word_unsafe(1)
 
         if exponent >= 1_000_000_000:
-            raise ValueError(
+            raise OverflowError(
                 function="BigUInt.power(exponent: Int)",
                 message=(
                     "The exponent "
@@ -2548,13 +2549,13 @@ struct BigUInt(
             exponent: The exponent to raise the number to.
 
         Raises:
-            ValueError: If the exponent is too large.
+            OverflowError: If the exponent is 1_000_000_000 or more.
 
         Returns:
             The result of raising this number to the power of `exponent`.
         """
         if len(exponent.words) > 1:
-            raise ValueError(
+            raise OverflowError(
                 function="BigUInt.power(exponent: BigUInt)",
                 message=(
                     "The exponent "

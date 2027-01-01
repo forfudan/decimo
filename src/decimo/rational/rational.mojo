@@ -320,8 +320,6 @@ struct Rational(
         var found = value.find("/")
 
         if not found:
-            # The whole string is the literal, and passing the same slice
-            # twice is an alias the compiler will not allow, so say so once.
             return Self._from_decimal_literal(value)
 
         var separator = found.value()
@@ -337,10 +335,10 @@ struct Rational(
             )
 
         var numerator = Self._from_decimal_literal(
-            String(value[byte=:separator]), literal=value
+            String(value[byte=:separator])
         )
         var denominator = Self._from_decimal_literal(
-            String(value[byte = separator + 1 :]), literal=value
+            String(value[byte = separator + 1 :])
         )
 
         if denominator.is_zero():
@@ -354,17 +352,12 @@ struct Rational(
         return numerator / denominator
 
     @staticmethod
-    def _from_decimal_literal(
-        value: StringSpan, *, literal: StringSpan = ""
-    ) raises -> Self:
+    def _from_decimal_literal(value: StringSpan) raises -> Self:
         """Reads one decimal literal exactly, as a Rational.
 
         Args:
             value: The decimal literal, i.e. one side of a "p/q" string, or
                 the whole string when there is no "/".
-            literal: The full string the caller was given, quoted in the
-                error message so that it names what the user wrote. Empty
-                when `value` is that whole string, which is the same thing.
 
         Returns:
             The exact value of the literal.

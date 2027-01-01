@@ -413,6 +413,7 @@ struct Decimal128(
 
         Raises:
             ValueError: If the string cannot be parsed.
+            OverflowError: If the value is too large.
         """
         self = Decimal128.from_string(value)
 
@@ -424,7 +425,8 @@ struct Decimal128(
             value: The floating-point value to convert.
 
         Raises:
-            ValueError: If the float cannot be converted.
+            ValueError: If the value is infinite or NaN.
+            OverflowError: If the value is too large.
         """
 
         self = Decimal128.from_float_scalar(value)
@@ -1299,7 +1301,7 @@ struct Decimal128(
             The `Int` representation.
 
         Raises:
-            ValueError: If the conversion fails.
+            OverflowError: If the value is out of the range of `Int`.
         """
         return self.to_int()
 
@@ -1488,7 +1490,7 @@ struct Decimal128(
             The signed integral part of the Decimal128.
 
         Raises:
-            ValueError: If the conversion fails.
+            OverflowError: If the value is out of the range of `Int`.
         """
         return Int(self.to_int64())
 
@@ -1969,7 +1971,7 @@ struct Decimal128(
             The value raised to the given power.
 
         Raises:
-            ValueError: If the base is zero and the exponent is negative.
+            ZeroDivisionError: If the base is zero and the exponent is negative.
             OverflowError: If the result overflows Decimal128 capacity.
         """
         return decimal128_exponential.power(self, exponent)
@@ -2516,7 +2518,7 @@ struct Decimal128(
             The value raised to the given power.
 
         Raises:
-            ValueError: If the base is zero and the exponent is negative.
+            ZeroDivisionError: If the base is zero and the exponent is negative.
             OverflowError: If the result overflows Decimal128 capacity.
         """
         return decimal128_exponential.power(self, Self(exponent))

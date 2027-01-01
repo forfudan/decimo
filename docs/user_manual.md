@@ -3315,9 +3315,7 @@ print(evaluate_rpn(rpn^, precision=50))         # 7
 
 `evaluate()` is an alias of `eval()`.
 
-<!-- mdbook: part title="Appendices" -->
-<!-- mdbook: skip -->
-
+<!-- mdbook: page file="tools/errors.md" -->
 ### Errors
 
 Every error of Decimo has a kind, named after the exceptions of Python. Catch a
@@ -3387,6 +3385,9 @@ def main() raises:
 `previous_error=e` the error that caused this one.
 
 A later version may add kinds, so a `match` on a kind needs a `case _`.
+
+<!-- mdbook: part title="Appendices" -->
+<!-- mdbook: skip -->
 
 ## Appendices
 

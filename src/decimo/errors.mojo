@@ -298,7 +298,7 @@ struct BaseError(ImplicitlyCopyable, Movable, Writable):
             _Details(
                 file^,
                 line,
-                _without_escapes(function).replace("\n", "\\n"),
+                _without_escapes(function),
                 previous_error^,
             )
         )
@@ -381,7 +381,7 @@ struct BaseError(ImplicitlyCopyable, Movable, Writable):
         ValueError: outer error message
         ```
 
-        An error without a file is only its message.
+        An error that does not come from Decimo is only its text.
 
         Parameters:
             W: A type conforming to the `Writer` interface.
@@ -390,7 +390,7 @@ struct BaseError(ImplicitlyCopyable, Movable, Writable):
             writer: The writer instance.
         """
         ref details = self._details[]
-        if details.file == "":
+        if self.kind == .other:
             writer.write(self.message)
             return
         if details.previous_error:
