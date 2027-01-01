@@ -17,6 +17,7 @@
 #   biguint     buint uint      → BigUint tests
 #   bigint10    bint10 int10    → BigInt10 tests
 #   decimal128  dec128 d128     → Decimal128 tests
+#   fixedpoint  fixed fpd       → FixedPointDecimal tests
 #   rational    rat   frac      → Rational number tests
 #   bigcomplex  bcomplex cplx   → BigComplex tests
 #   expression  expr  eval      → Expression engine tests
@@ -28,7 +29,7 @@
 #   cli                         → CLI calculator tests
 #   python      py              → Python binding tests
 #   decimo      core            → All core suites (bigdecimal+bigint+biguint+bigint10+
-#                                 bigfloat+decimal128+rational+bigcomplex+
+#                                 bigfloat+decimal128+fixedpoint+rational+bigcomplex+
 #                                 expression+
 #                                 numerals+traits)
 #   all                         → Everything (decimo + toml + cli).
@@ -263,6 +264,16 @@ run_biguint()     { run_mojo_suite biguint; }
 run_bigint10()    { run_mojo_suite bigint10; }
 run_bigfloat()    { run_mojo_suite bigfloat; }
 run_decimal128()  { run_mojo_suite decimal128; }
+run_fixedpoint() {
+    run_mojo_suite fixedpoint || return $?
+    run_fixedpoint_refusals
+}
+# Programs that the compiler has to refuse, such as a sum of two types.
+run_fixedpoint_refusals() {
+    ensure_decimo_package
+    echo "=== tests/fixedpoint/must_not_compile.py ==="
+    pixi run python tests/fixedpoint/must_not_compile.py tests
+}
 run_rational()    { run_mojo_suite rational; }
 run_bigcomplex()  { run_mojo_suite bigcomplex; }
 run_expression()  { run_mojo_suite expression; }
@@ -532,6 +543,7 @@ run_decimo() {
         tests/bigint10/*.mojo \
         tests/bigfloat/*.mojo \
         tests/decimal128/*.mojo \
+        tests/fixedpoint/*.mojo \
         tests/rational/*.mojo \
         tests/bigcomplex/*.mojo \
         tests/expression/*.mojo \
@@ -556,6 +568,7 @@ resolve() {
         biguint|buint|uint)       echo "run_biguint" ;;
         bigint10|bint10|int10)    echo "run_bigint10" ;;
         decimal128|dec128|d128)   echo "run_decimal128" ;;
+        fixedpoint|fixed|fpd)     echo "run_fixedpoint" ;;
         rational|rat|frac)        echo "run_rational" ;;
         bigcomplex|bcomplex|cplx) echo "run_bigcomplex" ;;
         expression|expr|eval)     echo "run_expression" ;;
@@ -582,6 +595,7 @@ list_suites() {
     printf "  %-28s %s\n" "biguint, buint, uint"        "BigUint tests"
     printf "  %-28s %s\n" "bigint10, bint10, int10"     "BigInt10 tests"
     printf "  %-28s %s\n" "decimal128, dec128, d128"    "Decimal128 tests"
+    printf "  %-28s %s\n" "fixedpoint, fixed, fpd"      "FixedPointDecimal tests"
     printf "  %-28s %s\n" "rational, rat, frac"         "Rational number tests"
     printf "  %-28s %s\n" "bigcomplex, bcomplex, cplx" "BigComplex tests"
     printf "  %-28s %s\n" "expression, expr, eval"      "Expression engine tests"
@@ -592,7 +606,7 @@ list_suites() {
     printf "  %-28s %s\n" "toml"                        "TOML parser tests"
     printf "  %-28s %s\n" "cli"                         "CLI calculator tests"
     printf "  %-28s %s\n" "python, py"                  "Python binding tests"
-    printf "  %-28s %s\n" "decimo, core"                "All core suites (bdec+bint+buint+bint10+bfloat+dec128+rational+bigcomplex+expression+numerals+traits)"
+    printf "  %-28s %s\n" "decimo, core"                "All core suites (bdec+bint+buint+bint10+bfloat+dec128+fixedpoint+rational+bigcomplex+expression+numerals+traits)"
     printf "  %-28s %s\n" "all"                         "Everything (decimo + toml + cli); not mpf, not python"
 }
 

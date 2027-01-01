@@ -44,6 +44,7 @@ Decimo 爲 Mojo 提供任意精度的整數、小數、二進制浮點數、有�
   Python `decimal.Decimal` 的 Mojo 原生等價實現。
 - 128 位定長小數實現 (`Dec128`)，支持最多 29 位有效數字，小數點後最多 28
   位數字[^fixed]。
+- 定點小數實現 (`FixedPointDecimal[precision, scale]`)，小數位數屬於類型本身，適用於金額、表格和數據交換。最多 38 位數字，內存佈局與 Apache Arrow 的 `decimal128` 相同。
 - 任意精度二進制浮點數實現 (`BigFloat`，別名 `BFlt`)，七種捨入模式下都正確捨入，是 MPFR `mpfr_t` 的 Mojo 原生等價實現[^mpf]。
 - 精確有理數實現 (`Rational`，別名 `Frac`)，由一對約分到最簡的 `BigInt` 組成，是 Python `fractions.Fraction` 的 Mojo 原生等價實現。
 - 任意精度複數實現 (`BigComplex`，別名 `BComplex`)，實部與虛部都是 `BigDecimal`，文本讀寫採用 Python `complex` 的格式。
@@ -57,6 +58,7 @@ Decimo 爲 Mojo 提供任意精度的整數、小數、二進制浮點數、有�
 | `BigFloat`   | `BFlt`            | 等價於 MPFR 的 `mpfr_t`                                        | Base-2^64         |
 | `Rational`   | `Frac`            | 精確有理數類型，等價於 Python 的 `fractions.Fraction`          | 兩個 `BigInt`     |
 | `Decimal128` | `Dec128`          | 128 位定長小數類型，等價於 C#/.NET 的 `System.Decimal`     | 三個 32 位字      |
+| `FixedPointDecimal` | —          | 小數位數固定在類型中的小數，如 SQL 的 `DECIMAL(p, s)` | 一個 `Int128`     |
 | `BigComplex` | `BComplex`        | 實部與虛部爲 `BigDecimal` 的複數類型，類似 Python 的 `complex` | 兩個 `BigDecimal` |
 
 輔助類型包括基於 10 進制的任意精度有符號整數類型 (`BigInt10`)
@@ -231,6 +233,7 @@ from decimo.prelude import *
 - `Decimal`（也可用 `BigDecimal` 或 `BDec`）：任意精度小數類型，等價於 Python 的
   `decimal.Decimal`。
 - `Dec128`（`Decimal128` 的別名）：128 位定長小數類型。
+- `FixedPointDecimal`：小數位數固定的小數類型，如 SQL 的 `DECIMAL(12, 2)`。
 - `RoundingMode`：捨入模式的枚舉。
 - `ROUND_DOWN`、`ROUND_HALF_UP`、`ROUND_HALF_EVEN`、`ROUND_UP`、`ROUND_CEILING`、`ROUND_FLOOR`：常用捨入模式的常量。
 
@@ -429,6 +432,24 @@ def main() raises:
     print(Dec128("123.400").is_integer())            # 檢查是否爲整數: False
     print(a.number_of_significant_digits())          # 計算有效數字位數: 5
     print(Dec128("12.34").to_scientific_string())    # 科學計數法: 1.234E+1
+```
+
+以下是 `FixedPointDecimal` 類型的例子。總位數和小數位數屬於類型本身。不同的類型之間，不指明捨入模式就不會捨入，直接相加則無法通過編譯。
+
+```mojo
+from decimo.prelude import *
+
+comptime Price = FixedPointDecimal[12, 2]            # 共 12 位，小數點後 2 位
+comptime Rate = FixedPointDecimal[5, 4]
+
+
+def main() raises:
+    var net = Price("19.99") * 3
+    var tax: Rate = 0.0825
+    print(net)                                       # 59.97
+    print(net.multiply_to[12, 2](tax, .half_up))     # 4.95
+    print(net.multiply_exact(tax))                   # 4.947525
+    print(net.unscaled())                            # 5997
 ```
 
 ### 命令行計算器

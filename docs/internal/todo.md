@@ -8,7 +8,9 @@ Last updated 2027-01-01.
 
 Work goes down this list. A release follows Mojo's release, not this list: when Mojo releases, decimo releases what is done.
 
-1. `FixedPointDecimal[precision, scale]`: the scale belongs to the type and each value is one integer, as in SQL `DECIMAL(p, s)`, Apache Arrow and Parquet. For money, tables and data exchange.
+1. `FixedPointDecimal`: `to_bytes()` and `from_bytes()` in both byte orders, which Parquet and network formats need.
+2. `FixedPointDecimal` with 39 to 76 digits in 32 bytes, the widest decimal of Apache Arrow.
+3. `Decimal128.__float__()` returns the nearest `Float64`. It divides two rounded numbers, so the last bit can be wrong.
 
 ## Before a release
 

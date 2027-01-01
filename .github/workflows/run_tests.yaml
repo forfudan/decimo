@@ -338,6 +338,35 @@ jobs:
             sleep 5
           done
 
+  # ── Test: FixedPointDecimal ─────────────────────────────────────────────────
+  test-fixedpoint:
+    name: Test FixedPointDecimal (${{ matrix.os }})
+    needs: [build, build-linux]
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, ubuntu-22.04]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup-decimo
+      - name: Run tests (with retry for Mojo compiler intermittent crashes)
+        run: |
+          for attempt in 1 2 3; do
+            echo "=== test attempt $attempt ==="
+            if bash tests/test.sh fixedpoint; then
+              echo "=== tests passed on attempt $attempt ==="
+              break
+            fi
+            if [ "$attempt" -eq 3 ]; then
+              echo "=== tests failed after 3 attempts ==="
+              exit 1
+            fi
+            echo "=== test run crashed, retrying in 5s... ==="
+            sleep 5
+          done
+
   # ── Test: Rational ──────────────────────────────────────────────────────────
   test-rational:
     name: Test Rational (${{ matrix.os }})

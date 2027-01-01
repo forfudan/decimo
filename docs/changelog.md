@@ -28,6 +28,7 @@ This is a list of changes for the Decimo package (formerly DeciMojo).
 1. The trait `Fallible` says what the operations of a type raise, as `T.Failure`. `Numeric`, `Parsable` and `Rootable` build on it (PR #447).
 1. Numbers in text can have other separators and another decimal point: `Decimal("1.234,56", separator=".", decimal_point=",")` is `1234.56`. `BigInt`, `BigUInt`, `Decimal128`, `BigFloat` and `Rational` take both arguments too. In Python, so do `Decimal` and `Decimal128`, and `BigInt` takes `separator`. `to_string()` of `BigDecimal` and `Decimal128` has `decimal_point` as well (PR #448).
 1. In the Python package, each thread has its own context, and so has each `asyncio` task that uses `localcontext()` or `setcontext()`, as in `decimal`. The whole process shared one precision and one rounding mode (PR #449).
+1. `FixedPointDecimal[precision, scale]`, a decimal whose number of decimal places belongs to its type, like `DECIMAL(12, 2)` in SQL. It has up to 38 digits, takes 16 bytes and has the layout of an Apache Arrow `decimal128`. Two types cannot be mixed by accident: `price + rate` does not compile, and `price.multiply_to[12, 2](rate, .half_up)` says where and how to round (PR #450).
 
 ### 🦋 Changed in v0.18.0
 
