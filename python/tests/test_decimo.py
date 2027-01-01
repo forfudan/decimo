@@ -1646,7 +1646,7 @@ for _call, _expected in (
     (lambda: _one.shift(10**30), ValueError),
     (lambda: _one.scaleb(10**30), ValueError),
     (lambda: D128(2).root(10**30), ValueError),
-    (lambda: _one_128.max("3 \n"), ValueError),
+    (lambda: _one_128.max("3\n4"), ValueError),
     (lambda: _one_128.compare(None), TypeError),
     (lambda: _one_128.copy_sign(object()), TypeError),
     (lambda: D128("a\nb"), ValueError),
@@ -1677,6 +1677,34 @@ print("[PASS] errors are one line and of the right kind")
 # An int of any size comes out of a Decimal128.
 assert int(D128("7e28")) == round(D128("7e28")) == 7 * 10**28
 assert int(D128("-1.9")) == -1 and int(D128("-0.5")) == 0
+
+# Separators and the decimal point are declared.
+for _type in (decimo.Decimal, D128):
+    assert str(_type("1,234.5", separator=",")) == "1234.5"
+    assert str(_type("1.234,5\n", separator=".", decimal_point=",")) == "1234.5"
+    assert str(_type(value="1\xa0234,5", separator="\xa0", decimal_point=",")) == (
+        "1234.5"
+    )
+    assert str(_type("1_000")) == "1000"
+    for _args, _keywords, _part in (
+        (("1,5",), {}, 'separator=","'),
+        (("1 000",), {}, 'separator=" "'),
+        (("1,234.56",), {"separator": ".", "decimal_point": ","}, "after the"),
+        (("1,,0",), {"separator": ","}, "between two digits"),
+        (("1",), {"separator": ","[:0], "decimal_point": ""}, "empty"),
+        (("1",), {"separator": "."}, "are both"),
+        (("1",), {"separator": None}, "has to be text"),
+        ((1,), {"separator": ","}, "only for text"),
+        (("1__0",), {}, "1__0"),
+        (("1,5",), {"separator": "\ud800"}, "cannot be read"),
+    ):
+        try:
+            _type(*_args, **_keywords)
+        except ValueError as _error:
+            assert _part in str(_error), str(_error)
+        else:
+            raise AssertionError((_args, _keywords))
+print("[PASS] separators and decimal points")
 
 # Numbers far apart: the digits between them are never written out.
 assert str(_far % 7) == "4"

@@ -8,9 +8,8 @@ Last updated 2027-01-01.
 
 Work goes down this list. A release follows Mojo's release, not this list: when Mojo releases, decimo releases what is done.
 
-1. Commas in number text only when declared, for every type and in Python. `"1,5"` reads as 15 now, while many countries write one and a half that way. By default a comma raises; `decimal_point` and `separator` arguments say what the text uses, as in pandas. `1_000` stays.
-2. A context for each thread and task in the Python package. The precision and the rounding mode are shared by the whole process now.
-3. A Python user manual, as a book of its own.
+1. A context for each thread and task in the Python package. The precision and the rounding mode are shared by the whole process now.
+2. A Python user manual, as a book of its own.
 
 ## Before a release
 
@@ -21,7 +20,7 @@ Work goes down this list. A release follows Mojo's release, not this list: when 
 - **`Decimal128` division depends on the layout of the code.** In some programs it is about 15% slower since errors have a kind, with the same number of instructions; in others it is not slower. The cause in the processor is not known.
 - **Large multiplication: Schönhage-Strassen.** At 10^6 digits we are about 2.3x GMP (3.8x measured, before lazy reduction gave 1.65x), and division and `sqrt` inherit it. The transform has no cheap idea left; Schönhage-Strassen multiplies by a root of unity with a shift, which is what would close the gap.
 - **Audit 128-bit and 256-bit divisions by a runtime value** in `decimal128/`, `rational/` and `bigint/exponential.mojo`. Each one is a software helper costing 20-40 ns. A constant divisor is fine.
-- **`BigInt.from_string(text)` spends most of its time normalizing the text.** At a million digits it is 6-7x slower than `from_string(text, base=10)`, which converts the same digits with the same code. The commas, point and exponent need not cost a pass this slow.
+- **`BigInt.from_string(text)` spends most of its time normalizing the text.** At a million digits it is 6-7x slower than `from_string(text, base=10)`, which converts the same digits with the same code. The underscores, point and exponent need not cost a pass this slow.
 - **`true_divide` keeps 90 digits to answer 28.** With a long divisor the `+2` guard words keep five base-10^18 words. Argue any cut against the tie-detection fallback.
 - **`gamma()`, `lgamma()` and `beta()` at low precision.** At 28 and 100 digits they are several times slower than mpmath with GMP, for real arguments more than for complex ones. After the functions still missing.
 - **`BigComplex.gamma()` and `lgamma()` at high precision.** Moving the argument multiplies full-width factors even when the argument has only a few digits; an exact product over powers of ten would keep them short. The sine and the cosine of the same angle are two separate series, and one could give both.

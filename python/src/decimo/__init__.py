@@ -115,12 +115,15 @@ Decimal.__repr__ = Decimal.to_repr
 
 Decimal.__doc__ = """A decimal number of any size, as `decimal.Decimal` is.
 
-    Decimal(value=0)
+    Decimal(value=0, *, separator="", decimal_point=".")
 
 Args:
     value: Text such as `"3.14"`, an `int`, a `BigInt`, a `float`, another
         decimal, or a tuple `(sign, digits, exponent)`. It is read exactly, so
         `Decimal(0.1)` is the value the `float` has, not one tenth.
+    separator: The character that groups the digits of a text, such as `","`.
+        `1_000` needs no separator.
+    decimal_point: The character before the fraction in a text.
 
 The operators round to the precision of the context, 28 digits unless
 `getcontext().prec` says otherwise. An `int` or a `BigInt` can be the other
@@ -130,6 +133,8 @@ operand, a `float` cannot. There are no infinities and no NaN.
 Decimal('0.3')
 >>> Decimal(1) / 3
 Decimal('0.3333333333333333333333333333')
+>>> Decimal("1.234,56", separator=".", decimal_point=",")
+Decimal('1234.56')
 """
 
 
@@ -167,11 +172,13 @@ Decimal128.__repr__ = Decimal128.to_repr
 
 Decimal128.__doc__ = """A decimal number of a fixed size, for values such as money.
 
-    Decimal128(value=0)
+    Decimal128(value=0, *, separator="", decimal_point=".")
 
 Args:
     value: Text such as `"3.14"`, an `int`, a `BigInt`, a `float`, a `Decimal`
         or another `Decimal128`.
+    separator: The character that groups the digits of a text, such as `","`.
+    decimal_point: The character before the fraction in a text.
 
 It holds up to 28 decimal places and values up to `Decimal128.MAX`, about
 `7.9E+28`. A result that is too large raises an exception. An expression with

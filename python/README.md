@@ -74,6 +74,8 @@ Everything a `decimal` program normally touches:
   `sqrt(context=...)`
 - `Decimal((sign, digits, exponent))`, so `as_tuple()` round-trips
 - `pow(x, y, modulus)`, by modular exponentiation
+- numbers written in other ways, which `decimal` does not read:
+  `Decimal("1.234,56", separator=".", decimal_point=",")`
 - `quantize`, `normalize`, `as_tuple`, `as_integer_ratio`, `compare`, `fma`,
   `sqrt`, `exp`, `ln`, `log10`, `scaleb`, `adjusted`, `copy_abs`,
   `copy_negate`, `copy_sign`, `same_quantum`, `to_eng_string`, `max`, `min`

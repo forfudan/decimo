@@ -64,6 +64,7 @@ from decimo.bigint.bigint import BigInt
 from decimo.bigint.bitwise import test_bit, trailing_zeros
 from decimo.errors import BaseError, ValueError, ZeroDivisionError
 from decimo.rounding_mode import RoundingMode
+from decimo.str import plain_number, trimmed
 from decimo.traits import Numeric, Parsable, Rootable
 
 comptime PRECISION: Int = 53
@@ -375,6 +376,68 @@ struct BigFloat(
                 positive.
         """
         self = Self.from_string(value, precision, rounding_mode)
+
+    def __init__(
+        out self,
+        value: StringSpan,
+        precision: Int = PRECISION,
+        rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
+        *,
+        separator: String,
+        decimal_point: String = ".",
+    ) raises BaseError:
+        """Reads a number with a declared separator.
+
+        `BigFloat("1,234.5", separator=",")` is `1234.5`.
+
+        Args:
+            value: The text.
+            precision: The number of bits to keep.
+            rounding_mode: How to round the digits.
+            separator: The character that groups the digits, such as `","`. A
+                comma or a point can only group the whole part. Empty if there
+                is none; `1_000` needs no separator.
+            decimal_point: The character before the fraction.
+
+        Raises:
+            ValueError: If the text is not a number written that way, or the two
+                characters cannot be used.
+            OverflowError: If the exponent is too large.
+        """
+        self = Self.from_string(
+            plain_number(value, separator, decimal_point),
+            precision,
+            rounding_mode,
+        )
+
+    def __init__(
+        out self,
+        value: StringSpan,
+        precision: Int = PRECISION,
+        rounding_mode: RoundingMode = RoundingMode.ROUND_HALF_EVEN,
+        *,
+        decimal_point: String,
+    ) raises BaseError:
+        """Reads a number with a declared decimal point and no separator.
+
+        Args:
+            value: The text.
+            precision: The number of bits to keep.
+            rounding_mode: How to round the digits.
+            decimal_point: The character before the fraction, such as `","`.
+
+        Raises:
+            ValueError: If the text is not a number written that way, or the
+                character cannot be used.
+            OverflowError: If the exponent is too large.
+        """
+        self = Self(
+            value,
+            precision,
+            rounding_mode,
+            separator="",
+            decimal_point=decimal_point,
+        )
 
     def __init__(out self, *, copy: Self):
         """Initialize the big float from a copy of another value.
@@ -2998,7 +3061,7 @@ struct BigFloat(
         text can be malformed, and a second parser would be a second set of
         answers to the same questions.
         """
-        var lowered = String(text).lower()
+        var lowered = String(trimmed(text)).lower()
         if lowered == "nan":
             return Self.nan(precision)
         if (

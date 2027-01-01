@@ -7,7 +7,7 @@
 #
 #   - SIMD fast path:   contiguous pure digits (no '.' in extraction range)
 #   - SIMD medium path: two contiguous digit runs around '.'
-#   - Slow path:        separators (commas / underscores / spaces) present
+#   - Slow path:        separators (underscores) present
 #   - Special: leading zeros, trailing zeros, all-zeros, sign-only-with-zero
 #   - Scientific notation: e/E, +/- exponent, exponent absorbs scale
 #   - Sign normalisation: '+', '-', '-0'
@@ -265,27 +265,15 @@ expected = "123.45"
 # ---------------------------------------------------------------------------
 
 [[special_character_tests]]
-a = "1,000,000"
-b = ""
-description = "Comma separators (slow path)"
-expected = "1000000"
-
-[[special_character_tests]]
 a = "1_000_000"
 b = ""
 description = "Underscore separators (slow path)"
 expected = "1000000"
 
 [[special_character_tests]]
-a = "1 000 000"
+a = "1_234_567.890_123"
 b = ""
-description = "Space separators (slow path)"
-expected = "1000000"
-
-[[special_character_tests]]
-a = "1,234,567.890_123"
-b = ""
-description = "Mixed separators across decimal point"
+description = "Separators on both sides of the decimal point"
 expected = "1234567.890123"
 
 [[special_character_tests]]

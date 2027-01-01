@@ -38,6 +38,7 @@ from decimo.bigint.bitwise import test_bit
 from decimo.bigint.number_theory import gcd
 from decimo.errors import BaseError, ValueError, ZeroDivisionError
 from decimo.rounding_mode import RoundingMode
+from decimo.str import plain_number
 from decimo.traits import Numeric, Parsable
 
 
@@ -259,6 +260,50 @@ struct Rational(
         """
         self = Self.from_string(value)
 
+    def __init__(
+        out self,
+        value: String,
+        *,
+        separator: String,
+        decimal_point: String = ".",
+    ) raises BaseError:
+        """Reads a rational number with a declared separator.
+
+        `Rational("1,234/5", separator=",")` is `1234/5`.
+
+        Args:
+            value: The text.
+            separator: The character that groups the digits, such as `","`. A
+                comma or a point can only group the whole part. Empty if there
+                is none; `1_000` needs no separator.
+            decimal_point: The character before the fraction.
+
+        Raises:
+            ValueError: If the text is not a number written that way, or the two
+                characters cannot be used.
+            OverflowError: If the exponent is too large.
+        """
+        self = Self.from_string(plain_number(value, separator, decimal_point))
+
+    def __init__(
+        out self,
+        value: String,
+        *,
+        decimal_point: String,
+    ) raises BaseError:
+        """Reads a rational number with a declared decimal point and no separator.
+
+        Args:
+            value: The text.
+            decimal_point: The character before the fraction, such as `","`.
+
+        Raises:
+            ValueError: If the text is not a number written that way, or the
+                character cannot be used.
+            OverflowError: If the exponent is too large.
+        """
+        self = Self(value, separator="", decimal_point=decimal_point)
+
     def __init__(out self, value: BigDecimal) raises BaseError:
         """Initializes a rational number from a decimal, losslessly.
 
@@ -311,7 +356,7 @@ struct Rational(
           3/7 and "1.5/2.5" is 3/5.
 
         Each side accepts everything `BigDecimal` accepts, including signs,
-        spaces, commas, underscores and scientific notation.
+        underscores, scientific notation and whitespace around it.
 
         Args:
             value: The string to parse, e.g. "3/7", "1.5", "-42", "7e-3".

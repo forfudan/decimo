@@ -69,7 +69,7 @@ from decimo.decimal128.decimal128 import Decimal128
 import decimo.decimal128.trigonometric as decimal128_trigonometric
 from decimo.errors import BaseError, OverflowError, TypeError, ValueError
 import decimo.ieee754 as ieee754
-from decimo.str import MAX_SCALE, shortened
+from decimo.str import MAX_SCALE, plain_number, shortened
 
 
 # ===----------------------------------------------------------------------=== #
@@ -356,8 +356,12 @@ def constructor_argument(
     """The one argument of `Decimal()` or `Decimal128()`, by position or as
     `value=`, or `None` if there is none.
 
-    `context=` is accepted and not used, as everywhere in the package.
+    `context=` is accepted and not used, as everywhere in the package. With
+    `separator=` or `decimal_point=`, the text comes back in the plain form.
     """
+    var separator = String("")
+    var decimal_point = String(".")
+    var is_declared = False
     var given = len(args)
     var value = Optional[PythonObject](None)
     if given:
@@ -368,13 +372,52 @@ def constructor_argument(
             if word == "value":
                 given += 1
                 value = kwargs[key]
+            elif word == "separator":
+                separator = _one_character(kwargs[key], word)
+                is_declared = True
+            elif word == "decimal_point":
+                decimal_point = _one_character(kwargs[key], word)
+                is_declared = True
             elif word != "context":
                 raise Error(name + "() has no argument named '" + word + "'")
     if given > 1:
         raise Error(
             name + "() takes at most 1 argument (" + String(given) + " given)"
         )
+    if is_declared and value:
+        value = plain_text(value.value(), separator, decimal_point)
     return value^
+
+
+def _one_character(value: PythonObject, name: String) raises -> String:
+    """The text given for `separator=` or `decimal_point=`."""
+    var builtins = Python.import_module("builtins")
+    if not builtins.isinstance(value, builtins.str):
+        raise Error("`" + name + "` has to be text")
+    return text_of(value)
+
+
+def plain_text(
+    text: PythonObject, separator: String, decimal_point: String
+) raises -> PythonObject:
+    """A `str` with a number, without separators and with a decimal point."""
+    var builtins = Python.import_module("builtins")
+    if not builtins.isinstance(text, builtins.str):
+        raise Error("`separator` and `decimal_point` are only for text")
+    try:
+        return PythonObject(
+            plain_number(_stripped(text), separator, decimal_point)
+        )
+    except e:
+        raise Error(_one_line(BaseError(e).message))
+
+
+def plain_integer_text(
+    text: PythonObject, separator: PythonObject
+) raises -> PythonObject:
+    """`plain_text()` for `BigInt`, which reads no decimal point."""
+    var mark = _one_character(separator, "separator")
+    return plain_text(text, mark, "," if mark == "." else ".")
 
 
 def bigint_to_decimal128(value: BigInt) raises -> Decimal128:
@@ -1133,6 +1176,7 @@ def PyInit__decimo() abi("C") -> PythonObject:
         m.def_function[set_precision]("set_precision")
         m.def_function[decimal128_maximum]("decimal128_max_value")
         m.def_function[decimal128_minimum]("decimal128_min_value")
+        m.def_function[plain_integer_text]("_plain_integer_text")
         m.def_function[module_pi]("pi")
         m.def_function[module_e]("e")
         m.def_function[get_rounding]("get_rounding")
@@ -2025,6 +2069,7 @@ def bigdecimal_py_init(
 
     Usage from Python:
         Decimal("3.14")
+        Decimal("1.234,56", separator=".", decimal_point=",")
         Decimal(42)
         Decimal(3.14)          # read exactly, like decimal.Decimal
         Decimal((0, (1, 2), -1))  # sign, digits, exponent -- as_tuple()'s form
@@ -2093,7 +2138,11 @@ def bigdecimal_py_init(
         try:
             self = BigDecimal(_stripped(argument))
             return
-        except:
+        except e:
+            var message = BaseError(e).message
+            if "`separator=" in message:
+                # A comma or a space: say what to do about it.
+                raise Error(_one_line(message))
             raise Error(
                 "could not parse as a decimal: " + _shown_text(argument)
             )

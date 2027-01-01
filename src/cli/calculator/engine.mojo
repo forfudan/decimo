@@ -71,13 +71,13 @@ def evaluate_and_print(
         )
 
         if scientific:
-            print(value.to_string(scientific=True, delimiter=delimiter))
+            print(value.to_string(scientific=True, separator=delimiter))
         elif engineering:
             print(
                 value.to_string(
                     engineering=True,
                     force_exponent=True,
-                    delimiter=delimiter,
+                    separator=delimiter,
                 )
             )
         elif pad:
@@ -85,7 +85,7 @@ def evaluate_and_print(
                 pad_to_precision(value.to_string(force_plain=True), precision)
             )
         else:
-            print(value.to_string(delimiter=delimiter))
+            print(value.to_string(separator=delimiter))
     except e:
         if show_expr_on_error:
             display_calc_error(BaseError(e).message, expr)
@@ -211,13 +211,13 @@ def evaluate_and_return(
         )
 
         if scientific:
-            print(value.to_string(scientific=True, delimiter=delimiter))
+            print(value.to_string(scientific=True, separator=delimiter))
         elif engineering:
             print(
                 value.to_string(
                     engineering=True,
                     force_exponent=True,
-                    delimiter=delimiter,
+                    separator=delimiter,
                 )
             )
         elif pad:
@@ -225,7 +225,7 @@ def evaluate_and_return(
                 pad_to_precision(value.to_string(force_plain=True), precision)
             )
         else:
-            print(value.to_string(delimiter=delimiter))
+            print(value.to_string(separator=delimiter))
 
         return value^
     except e:

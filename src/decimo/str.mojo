@@ -55,6 +55,95 @@ def ljust(s: String, width: Int, fillchar: String = " ") -> String:
     return s + fillchar * (width - n)
 
 
+def group_digits(
+    s: String, separator: String, decimal_point: String = "."
+) -> String:
+    """Groups the digits of a number by three and sets its decimal point.
+
+    The digits before and after the point are grouped, those of the exponent
+    are not. A comma or a point only groups the digits before the decimal
+    point, as `3.141,593` would look like another number; `plain_number()`
+    reads it by the same rule.
+
+    Args:
+        s: The number, as `to_string()` writes it.
+        separator: What to put between two groups. Empty for no groups.
+        decimal_point: What to put between the whole part and the fraction.
+
+    Returns:
+        The number with the separators, such as `1_234.567_8`.
+    """
+    if not separator and decimal_point == ".":
+        return s
+
+    var sb = StringSpan(s).as_bytes()
+    var n = len(sb)
+    var ptr = sb.unsafe_ptr()
+
+    # Locate optional leading minus (ASCII 45)
+    var start = 0
+    if n > 0 and ptr[unsafe_offset=0] == 45:
+        start = 1
+
+    # Locate optional exponent suffix 'E' (ASCII 69)
+    var e_pos = n  # points past end if no 'E'
+    for i in range(start, n):
+        if ptr[unsafe_offset=i] == 69:
+            e_pos = i
+            break
+
+    # Locate optional decimal point '.' (ASCII 46) within the mantissa
+    var dot_pos = -1
+    for i in range(start, e_pos):
+        if ptr[unsafe_offset=i] == 46:
+            dot_pos = i
+            break
+
+    # Determine integer-part and fractional-part ranges within `s`
+    var int_end = dot_pos if dot_pos >= 0 else e_pos
+    var int_part = String(s[byte=start:int_end])
+
+    var frac_part = String("")
+    if dot_pos >= 0:
+        frac_part = String(s[byte = dot_pos + 1 : e_pos])
+
+    # --- Group integer part (right-to-left every 3 digits) ---
+    var int_len = int_part.byte_length()
+    if separator and int_len > 3:
+        var blocks = List[String](capacity=int_len // 3 + 1)
+        var end_i = int_len
+        var start_i = end_i - 3
+        while start_i > 0:
+            blocks.append(String(int_part[byte=start_i:end_i]))
+            end_i = start_i
+            start_i = end_i - 3
+        blocks.append(String(int_part[byte=0:end_i]))
+        blocks.reverse()
+        int_part = separator.join(blocks)
+
+    # --- Group fractional part (left-to-right every 3 digits) ---
+    var frac_len = frac_part.byte_length()
+    var groups_fraction = separator and separator != "," and separator != "."
+    if groups_fraction and frac_len > 3:
+        var blocks = List[String](capacity=frac_len // 3 + 1)
+        var i = 0
+        while i + 3 < frac_len:
+            blocks.append(String(frac_part[byte = i : i + 3]))
+            i += 3
+        blocks.append(String(frac_part[byte=i:]))
+        frac_part = separator.join(blocks)
+
+    # --- Rebuild ---
+    var result = String(s[byte=:start])  # sign (if any)
+    result += int_part
+    if dot_pos >= 0:
+        result += decimal_point
+        result += frac_part
+    if e_pos < n:
+        result += String(s[byte=e_pos:])  # exponent suffix
+    return result^
+
+
 def shortened(text: StringSpan) -> String:
     """Returns the text, cut to about 200 bytes for an error message.
 
@@ -124,6 +213,209 @@ def _raise_invalid_char(c: UInt8, value: StringSpan) raises BaseError -> None:
     raise not_a_number(value, "Invalid character: " + chr(Int(c)))
 
 
+@no_inline
+def check_mark(value: StringSpan, index: Int) raises BaseError -> None:
+    """Checks a space, a comma or an underscore inside a number.
+
+    Only an underscore may stand there, one at a time and between two digits.
+
+    Args:
+        value: The text, without the whitespace around it.
+        index: The position of the character, in bytes.
+
+    Raises:
+        ValueError: If the character is not allowed there.
+    """
+    var bytes = value.as_bytes()
+    var mark = bytes[index]
+    if mark == 0x2C:
+        raise not_a_number(
+            value,
+            (
+                'A comma needs `separator=","` if it groups the digits, or'
+                ' `decimal_point=","` if it is the decimal point.'
+            ),
+        )
+    if mark != 0x5F:
+        raise not_a_number(
+            value, 'Spaces between the digits need `separator=" "`.'
+        )
+    if not _is_between_digits(bytes, index, index + 1):
+        raise not_a_number(
+            value, "An underscore can only stand between two digits."
+        )
+
+
+def trimmed(value: StringSpan) -> StringSpan[value.origin]:
+    """The text without the ASCII whitespace around it.
+
+    Args:
+        value: The text.
+
+    Returns:
+        The part of it that is left.
+    """
+    var bytes = value.as_bytes()
+    var start = 0
+    var end = len(bytes)
+    while start < end and _is_whitespace(bytes[start]):
+        start += 1
+    while end > start and _is_whitespace(bytes[end - 1]):
+        end -= 1
+    if end - start == len(bytes):
+        return value
+    return value[byte=start:end]
+
+
+def plain_number(
+    value: StringSpan, separator: String, decimal_point: String
+) raises BaseError -> String:
+    """Rewrites a number in the plain form, such as `1.234,5` as `1234.5`.
+
+    Args:
+        value: The text of the number.
+        separator: The character that groups the digits. It can stand between
+            any two digits, as not every country groups them by three. A comma
+            or a point can only group the digits before the decimal point, so
+            that `1,234.56` is not read as 1.23456 when the two are mixed up.
+            Empty if there is none.
+        decimal_point: The character between the whole part and the fraction.
+
+    Returns:
+        The number without separators and with a point as the decimal point.
+        Everything else is as it was, and may still not be a number.
+
+    Raises:
+        ValueError: If one of the characters cannot be used, both are the same,
+            or the text has one of them in a wrong place.
+    """
+    _check_declared(separator, "separator")
+    _check_declared(decimal_point, "decimal_point")
+    if not decimal_point:
+        raise ValueError(
+            message="`decimal_point` is empty.", function="plain_number()"
+        )
+    if separator == decimal_point:
+        raise ValueError(
+            message=String(
+                "`separator` and `decimal_point` are both '", separator, "'."
+            ),
+            function="plain_number()",
+        )
+
+    var text = trimmed(value)
+    var bytes = text.as_bytes()
+    var length = len(bytes)
+    var result = String()
+    var groups_fraction = separator != "," and separator != "."
+    # Where a separator may stand: not in an exponent, and not always in the
+    # fraction. A `/` starts the second number of a fraction.
+    var in_fraction = False
+    var in_exponent = False
+    var copied = 0
+    var index = 0
+    while index < length:
+        var byte = bytes[index]
+        if _starts_with(bytes, index, separator):
+            var end = index + separator.byte_length()
+            if in_exponent or not _is_between_digits(bytes, index, end):
+                raise not_a_number(
+                    value,
+                    "The separator can only stand between two digits.",
+                    "plain_number()",
+                )
+            if in_fraction and not groups_fraction:
+                raise not_a_number(
+                    value,
+                    String(
+                        "The separator '",
+                        separator,
+                        "' cannot stand after the decimal point.",
+                    ),
+                    "plain_number()",
+                )
+            result += text[byte=copied:index]
+            index = end
+            copied = end
+            continue
+        if _starts_with(bytes, index, decimal_point):
+            result += text[byte=copied:index]
+            result += "."
+            index += decimal_point.byte_length()
+            copied = index
+            in_fraction = True
+            continue
+        if byte == 0x2C or byte == 0x2E:
+            raise not_a_number(
+                value,
+                String(
+                    "'",
+                    chr(Int(byte)),
+                    "' is neither the separator nor the decimal point.",
+                ),
+                "plain_number()",
+            )
+        if byte == 0x65 or byte == 0x45:
+            in_exponent = True
+        elif byte == 0x2F:
+            in_exponent = False
+            in_fraction = False
+        index += 1
+    result += text[byte=copied:length]
+    return result^
+
+
+def _check_declared(mark: String, name: String) raises BaseError -> None:
+    """Checks that a character can be a separator or a decimal point."""
+    if not mark:
+        return
+    var byte = mark.as_bytes()[0]
+    var is_letter_or_digit = (
+        0x30 <= byte <= 0x39 or 0x41 <= byte <= 0x5A or 0x61 <= byte <= 0x7A
+    )
+    var is_part_of_number = byte == 0x2B or byte == 0x2D or byte == 0x2F
+    if mark.count_codepoints() != 1 or is_letter_or_digit or is_part_of_number:
+        raise ValueError(
+            message=String(
+                "`",
+                name,
+                "` is '",
+                shortened(mark),
+                (
+                    "', and has to be one character that is not a letter, a"
+                    " digit, a sign or '/'."
+                ),
+            ),
+            function="plain_number()",
+        )
+
+
+def _is_whitespace(byte: UInt8) -> Bool:
+    """Whether a byte is a space, a tab or the end of a line."""
+    return byte == 0x20 or 0x09 <= byte <= 0x0D
+
+
+def _is_between_digits(bytes: Span[UInt8, _], start: Int, end: Int) -> Bool:
+    """Whether the bytes right before `start` and at `end` are digits."""
+    return (
+        start > 0
+        and end < len(bytes)
+        and 0x30 <= bytes[start - 1] <= 0x39
+        and 0x30 <= bytes[end] <= 0x39
+    )
+
+
+def _starts_with(bytes: Span[UInt8, _], index: Int, mark: String) -> Bool:
+    """Whether the character `mark` is at a position. An empty one never is."""
+    var wanted = mark.as_bytes()
+    if len(wanted) == 0 or index + len(wanted) > len(bytes):
+        return False
+    for offset in range(len(wanted)):
+        if bytes[index + offset] != wanted[offset]:
+            return False
+    return True
+
+
 comptime MAX_SCALE: Int = Int.max // 4
 """The largest scale, in either direction, that a parsed number may have.
 
@@ -135,7 +427,7 @@ can check a result's scale after it is formed.
 
 
 def parse_numeric_string(
-    value: StringSpan,
+    text: StringSpan,
 ) raises BaseError -> Tuple[List[UInt8], Int, Bool]:
     """Parse the string of a number into normalized parts.
 
@@ -149,7 +441,7 @@ def parse_numeric_string(
     faster than byte-by-byte processing for large numbers.
 
     Args:
-        value: The string representation of a number.
+        text: The string representation of a number.
 
     Returns:
         A tuple of:
@@ -169,9 +461,12 @@ def parse_numeric_string(
         exponent "e" or "E".
     - Exponential notation "e" or "E". It can only appear once after the
         digits.
-    - Space " ". It can appear anywhere in the string; it is ignored.
-    - Comma ",". It can appear anywhere between digits; it is ignored.
-    - Underscore "_". It can appear anywhere between digits; it is ignored.
+    - Underscore "_". It can appear between two digits, one at a time; it is
+        ignored.
+    - Whitespace around the number, which is ignored.
+
+    A number with other separators or another decimal point goes through
+    `plain_number()` first.
 
     Examples:
     ```console
@@ -202,11 +497,9 @@ def parse_numeric_string(
     #     exponent ::= ('e' | 'E') (sign | epsilon) digit ((separator | epsilon) digit)*
     #     sign ::= '+' | '-'
     #     digit ::= '0' | '1' | '2' | '3' | '4' | '5' | '6' | '7' | '8' | '9'
-    #     separator ::= ' ' | ',' | '_'
-    #     # Separator characters are ignored by the parser. In particular:
-    #     # - Space ' ' may appear anywhere in the string and is ignored.
-    #     # - Comma ',' and underscore '_' may appear anywhere between digits and are ignored.
+    #     separator ::= '_'
 
+    var value = trimmed(text)
     var value_bytes = value.as_bytes()
     var n = len(value_bytes)
 
@@ -263,13 +556,9 @@ def parse_numeric_string(
                 first_nonzero_byte_pos = i
                 leading_zeros = total_mantissa_digits - 1
 
-        # If the char is " ", skip it (does not affect separator flag)
-        elif c == 32:
-            pass
-
-        # If the char is "," or "_", skip it
-        elif c == 44 or c == 95:
-            last_was_separator = True
+        # If the char is " ", "," or "_": only "_" can be right
+        elif c == 32 or c == 44 or c == 95:
+            check_mark(value, i)
 
         # If the char is "."
         elif c == 46:
@@ -378,7 +667,7 @@ def parse_numeric_string(
                 raw_exponent = raw_exponent * 10 + digit
             elif c == 45:
                 exponent_is_negative = True
-            # '+', ' ', ',', '_' are skipped
+            # '+' and '_' are skipped
 
     # ==================================================================
     # Compute scale
@@ -507,7 +796,7 @@ def parse_numeric_string(
 
     else:
         # ---- Slow path ----
-        # Separators (commas, underscores, spaces) present in the range.
+        # Separators (underscores) present in the range.
         # Extract digit bytes one by one.
         for i in range(extract_start, extract_end):
             var c = ptr[unsafe_offset=i]

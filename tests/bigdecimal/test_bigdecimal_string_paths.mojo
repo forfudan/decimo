@@ -105,7 +105,7 @@ def test_the_other_formats_still_work() raises:
     way it always did."""
     var value = BigDecimal("1234.5678")
     assert_equal(value.to_string(scientific=True), "1.2345678E+3")
-    assert_equal(value.to_string(delimiter="_"), "1_234.567_8")
+    assert_equal(value.to_string(separator="_"), "1_234.567_8")
     assert_equal(BigDecimal("123456").to_eng_string(), "123456")
     assert_equal(BigDecimal("1.23E+5").to_eng_string(), "123E+3")
     assert_equal(

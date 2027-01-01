@@ -451,6 +451,25 @@ def test_random_numbers():
     assert {int(decimo.random_below(3)) for _ in range(200)} == {0, 1, 2}
 
 
+def test_a_declared_separator():
+    assert BigInt("1,234,567", separator=",") == 1234567
+    assert BigInt(" -1.234\n", separator=".") == -1234
+    assert BigInt("1," + "234," * 3000 + "567", separator=",") % 1000 == 567
+    for call, expected in (
+        (lambda: BigInt("1,,2", separator=","), ValueError),
+        (lambda: BigInt("1.5", separator=","), ValueError),
+        (lambda: BigInt("1", separator="12"), ValueError),
+        (lambda: BigInt(1, separator=","), TypeError),
+        (lambda: BigInt("ff", 16, separator=","), TypeError),
+    ):
+        try:
+            call()
+        except expected:
+            pass
+        else:
+            raise AssertionError(expected)
+
+
 def test_what_the_functions_refuse():
     for function, arguments in [
         (decimo.isqrt, (-1,)),

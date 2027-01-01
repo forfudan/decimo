@@ -26,6 +26,9 @@ class Decimal:
         | Decimal
         | tuple[int, tuple[int, ...], int] = ...,
         context: Any = ...,
+        *,
+        separator: str = ...,
+        decimal_point: str = ...,
     ) -> None: ...
 
     # Text.
@@ -169,6 +172,8 @@ class BigInt:
     def __new__(cls, x: Any = ..., /) -> Self: ...
     @overload
     def __new__(cls, x: str | bytes | bytearray, /, base: SupportsIndex) -> Self: ...
+    @overload
+    def __new__(cls, x: str, /, *, separator: str) -> Self: ...
 
     # With a `float` the result is a `float`, with a `Decimal` a `Decimal`.
     @overload

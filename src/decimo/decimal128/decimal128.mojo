@@ -41,7 +41,14 @@ from decimo.decimal128.wide import Wide
 from decimo.errors import BaseError, OverflowError, ValueError
 import decimo.ieee754 as ieee754
 from decimo.rounding_mode import RoundingMode
-from decimo.str import not_a_number, shortened
+from decimo.str import (
+    check_mark,
+    group_digits,
+    not_a_number,
+    plain_number,
+    shortened,
+    trimmed,
+)
 from decimo.traits import Numeric, Parsable, Rootable
 
 comptime Dec128 = Decimal128
@@ -423,6 +430,50 @@ struct Decimal128(
         """
         self = Decimal128.from_string(value)
 
+    def __init__(
+        out self,
+        value: String,
+        *,
+        separator: String,
+        decimal_point: String = ".",
+    ) raises BaseError:
+        """Reads a number with a declared separator.
+
+        `Decimal128("1,234.5", separator=",")` is `1234.5`.
+
+        Args:
+            value: The text.
+            separator: The character that groups the digits, such as `","`. A
+                comma or a point can only group the whole part. Empty if there
+                is none; `1_000` needs no separator.
+            decimal_point: The character before the fraction.
+
+        Raises:
+            ValueError: If the text is not a number written that way, or the two
+                characters cannot be used.
+            OverflowError: If the exponent is too large.
+        """
+        self = Self.from_string(plain_number(value, separator, decimal_point))
+
+    def __init__(
+        out self,
+        value: String,
+        *,
+        decimal_point: String,
+    ) raises BaseError:
+        """Reads a number with a declared decimal point and no separator.
+
+        Args:
+            value: The text.
+            decimal_point: The character before the fraction, such as `","`.
+
+        Raises:
+            ValueError: If the text is not a number written that way, or the
+                character cannot be used.
+            OverflowError: If the exponent is too large.
+        """
+        self = Self(value, separator="", decimal_point=decimal_point)
+
     def __init__(out self, value: Float64) raises BaseError:
         """Initializes a Decimal128 from a floating-point value.
         See `from_float_scalar()` for more information.
@@ -762,13 +813,13 @@ struct Decimal128(
             exponent "e" or "E".
         - Exponential notation "e" or "E". It can only appear once after the
             digits.
-        - Space " ". It can appear anywhere in the string it is ignored.
-        - Comma ",". It can appear anywhere between digits it is ignored.
-        - Underscore "_". It can appear anywhere between digits it is ignored.
+        - Underscore "_". It can appear between two digits, one at a time; it
+            is ignored.
+        - Whitespace around the number, which is ignored.
         """
 
-        var value_string_slice = StringSpan(value)
-        var value_bytes = value_string_slice.as_bytes()
+        var text = trimmed(value)
+        var value_bytes = text.as_bytes()
         var value_bytes_len = len(value_bytes)
 
         if value_bytes_len == 0:
@@ -801,7 +852,9 @@ struct Decimal128(
         var num_skipped_integral_digits: UInt32 = 0
         var skipped_nonzero_digit = False
 
-        for code in value_bytes:
+        var ptr = value_bytes.unsafe_ptr()
+        for index in range(value_bytes_len):
+            var code = ptr[unsafe_offset=index]
             # HOT PATH: digit '0'-'9' (ASCII 48-57). Checked first so the
             # common case takes one branch.
             if code >= 48 and code <= 57:
@@ -852,12 +905,9 @@ struct Decimal128(
 
                 if decimal_point_read:
                     scale += 1
-            # If the char is " ", skip it
-            elif code == 32:
-                pass
-            # If the char is "," or "_", skip it
-            elif code == 44 or code == 95:
-                unexpected_end_char = True
+            # If the char is " ", "," or "_": only "_" can be right
+            elif code == 32 or code == 44 or code == 95:
+                check_mark(text, index)
             # If the char is "."
             elif code == 46:
                 unexpected_end_char = False
@@ -1588,7 +1638,8 @@ struct Decimal128(
         self,
         scientific: Bool = False,
         engineering: Bool = False,
-        delimiter: String = "",
+        separator: String = "",
+        decimal_point: String = ".",
     ) -> String:
         """Returns a string representation of the Decimal128.
 
@@ -1612,18 +1663,26 @@ struct Decimal128(
                 digit before the decimal point.
             engineering: If True, format in engineering notation with the
                 exponent rounded down to the nearest multiple of 3.
-            delimiter: A string inserted every 3 digits in both the
-                integer and fractional parts of the mantissa (e.g. `"_"`
-                gives `"1_234.567_89"`). The optional `E±N` exponent
-                suffix on scientific / engineering notation is preserved
-                verbatim. An empty string (default) disables grouping.
+            separator: A string inserted every 3 digits in both the
+                integer and fractional parts, such as `"_"` for
+                `1_234.567_89`. A comma or a point only groups the integer
+                part, as in `1,234.56789`. Empty (the default) for no groups.
+            decimal_point: What to write between the integer part and the
+                fraction. `separator="."` with `decimal_point=","` gives
+                `1.234,56`, which the constructor reads with the same two
+                arguments.
 
         Returns:
             The string representation of this `Decimal128`.
         """
         # Default plain fixed-point path with no grouping: stream via
         # write_to (fast path; avoids the intermediate buffer rebuild).
-        if not scientific and not engineering and not delimiter:
+        if (
+            not scientific
+            and not engineering
+            and not separator
+            and decimal_point == "."
+        ):
             var out = String()
             self.write_to(out)
             return out^
@@ -1633,7 +1692,7 @@ struct Decimal128(
         if not scientific and not engineering:
             var out = String()
             self.write_to(out)
-            return _insert_digit_separators(out, delimiter)
+            return group_digits(out, separator, decimal_point)
 
         var scale: Int = self.scale()
         var coef = self.coefficient()
@@ -1647,8 +1706,8 @@ struct Decimal128(
             else:
                 var sign = String("-") if self.is_negative() else String("")
                 result = sign + String("0E-") + String(scale)
-            if delimiter:
-                return _insert_digit_separators(result, delimiter)
+            if separator or decimal_point != ".":
+                return group_digits(result, separator, decimal_point)
             return result^
 
         # Strip trailing zeros from the coefficient. Both scientific and
@@ -1722,8 +1781,8 @@ struct Decimal128(
             else:
                 result += "E" + String(adjusted_exp)
 
-        if delimiter:
-            return _insert_digit_separators(result, delimiter)
+        if separator or decimal_point != ".":
+            return group_digits(result, separator, decimal_point)
         return result^
 
     @always_inline
@@ -1766,15 +1825,18 @@ struct Decimal128(
         return self.to_string(engineering=True)
 
     @always_inline
-    def to_string_with_separators(self, separator: String = "_") -> String:
+    def to_string_with_separators(
+        self, separator: String = "_", *, decimal_point: String = "."
+    ) -> String:
         """Returns the plain-notation string with digit-group separators
         inserted every 3 digits.
 
-        Convenience alias for `to_string(delimiter=separator)`. Groups
-        both the integer and fractional parts.
+        Convenience alias for `to_string()` with the same two arguments. A
+        comma or a point only groups the integer part.
 
         Args:
             separator: The separator string (default: `"_"`).
+            decimal_point: What to write before the fraction.
 
         Examples:
 
@@ -1789,7 +1851,7 @@ struct Decimal128(
         Returns:
             The plain-notation string with digit-group separators.
         """
-        return self.to_string(delimiter=separator)
+        return self.to_string(separator=separator, decimal_point=decimal_point)
 
     def as_tuple(self) -> Tuple[Bool, UInt128, Int]:
         """Returns a tuple representation of the number.
@@ -3500,98 +3562,3 @@ struct Decimal128(
             coef = coef // 10
             n += 1
         return n
-
-
-# ===----------------------------------------------------------------------=== #
-# Module-level helpers
-# ===----------------------------------------------------------------------=== #
-
-
-def _insert_digit_separators(s: String, delimiter: String) -> String:
-    """Insert `delimiter` every 3 digits in both the integer and
-    fractional parts of a numeric string.
-
-    The function is aware of an optional leading `-` sign and a trailing
-    exponent suffix (`E+3`, `E-12`, etc.). Only the mantissa digits are
-    grouped; the sign and exponent are preserved verbatim. Mirrors the
-    `_insert_digit_separators` helper in `bigdecimal.mojo`.
-    """
-    if not delimiter:
-        return s
-
-    var sb = StringSpan(s).as_bytes()
-    var n = len(sb)
-    var ptr = sb.unsafe_ptr()
-
-    # Locate optional leading minus (ASCII 45).
-    var start = 0
-    if n > 0 and ptr[unsafe_offset=0] == 45:
-        start = 1
-
-    # Locate optional exponent suffix 'E' (ASCII 69); it bounds the
-    # mantissa so the exponent itself is left untouched.
-    var e_pos = n
-    for i in range(start, n):
-        if ptr[unsafe_offset=i] == 69:
-            e_pos = i
-            break
-
-    # Locate optional decimal point '.' (ASCII 46) within the mantissa.
-    var dot_pos = -1
-    for i in range(start, e_pos):
-        if ptr[unsafe_offset=i] == 46:
-            dot_pos = i
-            break
-
-    var int_end = dot_pos if dot_pos >= 0 else e_pos
-    var int_part = String(s[byte=start:int_end])
-    var frac_part = String("")
-    if dot_pos >= 0:
-        frac_part = String(s[byte = dot_pos + 1 : e_pos])
-    var exp_part = String(
-        s[byte=e_pos:n]
-    )  # includes leading 'E', empty if none
-
-    # --- Group integer part right-to-left every 3 digits ---
-    var int_len = int_part.byte_length()
-    var int_grouped: String
-    if int_len > 3:
-        var blocks = List[String](capacity=int_len // 3 + 1)
-        var end_i = int_len
-        var start_i = end_i - 3
-        while start_i > 0:
-            blocks.append(String(int_part[byte=start_i:end_i]))
-            end_i = start_i
-            start_i -= 3
-        blocks.append(String(int_part[byte=0:end_i]))
-        int_grouped = String("")
-        var i = len(blocks) - 1
-        while i >= 0:
-            int_grouped += blocks[i]
-            if i > 0:
-                int_grouped += delimiter
-            i -= 1
-    else:
-        int_grouped = int_part^
-
-    # --- Group fractional part left-to-right every 3 digits ---
-    var frac_grouped: String
-    var frac_len = frac_part.byte_length()
-    if frac_len > 3:
-        frac_grouped = String("")
-        var i = 0
-        while i < frac_len:
-            var end_j = i + 3
-            if end_j > frac_len:
-                end_j = frac_len
-            frac_grouped += frac_part[byte=i:end_j]
-            if end_j < frac_len:
-                frac_grouped += delimiter
-            i = end_j
-    else:
-        frac_grouped = frac_part^
-
-    var prefix = String("-") if start == 1 else String("")
-    if dot_pos >= 0:
-        return prefix + int_grouped + "." + frac_grouped + exp_part
-    return prefix + int_grouped + exp_part
