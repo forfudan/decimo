@@ -15,7 +15,7 @@ The result is correctly rounded to the context precision. A negative number
 raises `InvalidOperation`.
 
 Args:
-    context: Accepted, as in `decimal`, and not used.
+    context: The `Context` to use in place of the current one.
     rounding: A rounding mode, such as `ROUND_FLOOR`. Without one, the
         result is rounded half to even.
 
@@ -31,7 +31,7 @@ Return `e` to the power of the number.
 The result is correctly rounded to the context precision.
 
 Args:
-    context: Accepted, as in `decimal`, and not used.
+    context: The `Context` to use in place of the current one.
     rounding: A rounding mode, such as `ROUND_FLOOR`. Without one, the
         result is rounded half to even.
 
@@ -48,7 +48,7 @@ The result is correctly rounded to the context precision. A number that is
 not above zero raises `InvalidOperation`.
 
 Args:
-    context: Accepted, as in `decimal`, and not used.
+    context: The `Context` to use in place of the current one.
     rounding: A rounding mode, such as `ROUND_FLOOR`. Without one, the
         result is rounded half to even.
 
@@ -65,7 +65,7 @@ The result is correctly rounded to the context precision. A number that is
 not above zero raises `InvalidOperation`.
 
 Args:
-    context: Accepted, as in `decimal`, and not used.
+    context: The `Context` to use in place of the current one.
     rounding: A rounding mode, such as `ROUND_FLOOR`. Without one, the
         result is rounded half to even.
 
@@ -82,7 +82,7 @@ The result is correctly rounded to the context precision. The number is an
 angle in radians.
 
 Args:
-    context: Accepted, as in `decimal`, and not used.
+    context: The `Context` to use in place of the current one.
     rounding: A rounding mode, such as `ROUND_FLOOR`. Without one, the
         result is rounded half to even.
 
@@ -99,7 +99,7 @@ The result is correctly rounded to the context precision. The number is an
 angle in radians.
 
 Args:
-    context: Accepted, as in `decimal`, and not used.
+    context: The `Context` to use in place of the current one.
     rounding: A rounding mode, such as `ROUND_FLOOR`. Without one, the
         result is rounded half to even.
 
@@ -116,7 +116,7 @@ The result is correctly rounded to the context precision. The number is an
 angle in radians.
 
 Args:
-    context: Accepted, as in `decimal`, and not used.
+    context: The `Context` to use in place of the current one.
     rounding: A rounding mode, such as `ROUND_FLOOR`. Without one, the
         result is rounded half to even.
 
@@ -133,7 +133,7 @@ The result is correctly rounded to the context precision. A number outside
 of -1 to 1 raises `InvalidOperation`.
 
 Args:
-    context: Accepted, as in `decimal`, and not used.
+    context: The `Context` to use in place of the current one.
     rounding: A rounding mode, such as `ROUND_FLOOR`. Without one, the
         result is rounded half to even.
 
@@ -150,7 +150,7 @@ The result is correctly rounded to the context precision. A number outside
 of -1 to 1 raises `InvalidOperation`.
 
 Args:
-    context: Accepted, as in `decimal`, and not used.
+    context: The `Context` to use in place of the current one.
     rounding: A rounding mode, such as `ROUND_FLOOR`. Without one, the
         result is rounded half to even.
 
@@ -166,7 +166,7 @@ Return the inverse tangent, an angle in radians.
 The result is correctly rounded to the context precision.
 
 Args:
-    context: Accepted, as in `decimal`, and not used.
+    context: The `Context` to use in place of the current one.
     rounding: A rounding mode, such as `ROUND_FLOOR`. Without one, the
         result is rounded half to even.
 
@@ -182,7 +182,7 @@ Return the hyperbolic sine.
 The result is correctly rounded to the context precision.
 
 Args:
-    context: Accepted, as in `decimal`, and not used.
+    context: The `Context` to use in place of the current one.
     rounding: A rounding mode, such as `ROUND_FLOOR`. Without one, the
         result is rounded half to even.
 
@@ -198,7 +198,7 @@ Return the hyperbolic cosine.
 The result is correctly rounded to the context precision.
 
 Args:
-    context: Accepted, as in `decimal`, and not used.
+    context: The `Context` to use in place of the current one.
     rounding: A rounding mode, such as `ROUND_FLOOR`. Without one, the
         result is rounded half to even.
 
@@ -214,7 +214,7 @@ Return the hyperbolic tangent.
 The result is correctly rounded to the context precision.
 
 Args:
-    context: Accepted, as in `decimal`, and not used.
+    context: The `Context` to use in place of the current one.
     rounding: A rounding mode, such as `ROUND_FLOOR`. Without one, the
         result is rounded half to even.
 
@@ -230,7 +230,7 @@ Return the inverse hyperbolic sine.
 The result is correctly rounded to the context precision.
 
 Args:
-    context: Accepted, as in `decimal`, and not used.
+    context: The `Context` to use in place of the current one.
     rounding: A rounding mode, such as `ROUND_FLOOR`. Without one, the
         result is rounded half to even.
 
@@ -247,7 +247,7 @@ The result is correctly rounded to the context precision. A number below 1
 raises `InvalidOperation`.
 
 Args:
-    context: Accepted, as in `decimal`, and not used.
+    context: The `Context` to use in place of the current one.
     rounding: A rounding mode, such as `ROUND_FLOOR`. Without one, the
         result is rounded half to even.
 
@@ -264,7 +264,7 @@ The result is correctly rounded to the context precision. A number that is
 not between -1 and 1, these two included, raises `InvalidOperation`.
 
 Args:
-    context: Accepted, as in `decimal`, and not used.
+    context: The `Context` to use in place of the current one.
     rounding: A rounding mode, such as `ROUND_FLOOR`. Without one, the
         result is rounded half to even.
 
@@ -280,7 +280,7 @@ Return `exp(x) - 1`, with all its digits also for a small `x`.
 The result is correctly rounded to the context precision.
 
 Args:
-    context: Accepted, as in `decimal`, and not used.
+    context: The `Context` to use in place of the current one.
     rounding: A rounding mode, such as `ROUND_FLOOR`. Without one, the
         result is rounded half to even.
 
@@ -297,7 +297,7 @@ The result is correctly rounded to the context precision. A number that is
 not above -1 raises `InvalidOperation`.
 
 Args:
-    context: Accepted, as in `decimal`, and not used.
+    context: The `Context` to use in place of the current one.
     rounding: A rounding mode, such as `ROUND_FLOOR`. Without one, the
         result is rounded half to even.
 
@@ -314,7 +314,7 @@ The result is correctly rounded to the context precision. Zero and the
 negative whole numbers raise `InvalidOperation`.
 
 Args:
-    context: Accepted, as in `decimal`, and not used.
+    context: The `Context` to use in place of the current one.
     rounding: A rounding mode, such as `ROUND_FLOOR`. Without one, the
         result is rounded half to even.
 
@@ -331,7 +331,7 @@ The result is correctly rounded to the context precision. Zero and the
 negative whole numbers raise `InvalidOperation`.
 
 Args:
-    context: Accepted, as in `decimal`, and not used.
+    context: The `Context` to use in place of the current one.
     rounding: A rounding mode, such as `ROUND_FLOOR`. Without one, the
         result is rounded half to even.
 
@@ -348,7 +348,7 @@ The result is correctly rounded to the context precision. Zero and the
 negative whole numbers raise `InvalidOperation`.
 
 Args:
-    context: Accepted, as in `decimal`, and not used.
+    context: The `Context` to use in place of the current one.
     rounding: A rounding mode, such as `ROUND_FLOOR`. Without one, the
         result is rounded half to even.
 
@@ -364,7 +364,7 @@ Return the error function.
 The result is correctly rounded to the context precision.
 
 Args:
-    context: Accepted, as in `decimal`, and not used.
+    context: The `Context` to use in place of the current one.
     rounding: A rounding mode, such as `ROUND_FLOOR`. Without one, the
         result is rounded half to even.
 
@@ -380,7 +380,7 @@ Return `1 - erf(x)`, with all its digits also for a large `x`.
 The result is correctly rounded to the context precision.
 
 Args:
-    context: Accepted, as in `decimal`, and not used.
+    context: The `Context` to use in place of the current one.
     rounding: A rounding mode, such as `ROUND_FLOOR`. Without one, the
         result is rounded half to even.
 
@@ -397,7 +397,7 @@ The result is correctly rounded to the context precision. The number 1
 raises `InvalidOperation`.
 
 Args:
-    context: Accepted, as in `decimal`, and not used.
+    context: The `Context` to use in place of the current one.
     rounding: A rounding mode, such as `ROUND_FLOOR`. Without one, the
         result is rounded half to even.
 
@@ -416,7 +416,7 @@ The result is correctly rounded to the context precision.
 
 Args:
     other: A `Decimal`, an `int` or a `BigInt`.
-    context: Accepted, as in `decimal`, and not used.
+    context: The `Context` to use in place of the current one.
     rounding: A rounding mode, such as `ROUND_FLOOR`. Without one, the
         result is rounded half to even.
 
@@ -433,7 +433,7 @@ The result is correctly rounded to the context precision.
 
 Args:
     other: A `Decimal`, an `int` or a `BigInt`.
-    context: Accepted, as in `decimal`, and not used.
+    context: The `Context` to use in place of the current one.
     rounding: A rounding mode, such as `ROUND_FLOOR`. Without one, the
         result is rounded half to even.
 
@@ -451,7 +451,7 @@ The result is correctly rounded to the context precision. It raises
 
 Args:
     other: A `Decimal`, an `int` or a `BigInt`.
-    context: Accepted, as in `decimal`, and not used.
+    context: The `Context` to use in place of the current one.
     rounding: A rounding mode, such as `ROUND_FLOOR`. Without one, the
         result is rounded half to even.
 
@@ -468,7 +468,7 @@ decimal places.
 Args:
     exp: The number whose exponent to take, such as `Decimal("0.01")`.
     rounding: The rounding mode. Without one, that of the context.
-    context: Accepted, as in `decimal`, and not used.
+    context: The `Context` to use in place of the current one.
 
 A result with more digits than the context precision raises
 `InvalidOperation`.
@@ -486,7 +486,7 @@ Return the number rounded to a whole number.
 
 Args:
     rounding: The rounding mode. Without one, that of the context.
-    context: Accepted, as in `decimal`, and not used.
+    context: The `Context` to use in place of the current one.
 
 >>> Decimal("2.5").to_integral_value(), Decimal("2.5").to_integral_value(ROUND_UP)
 (Decimal('2'), Decimal('3'))
@@ -499,7 +499,7 @@ Return the same as `to_integral_value()`.
 
 Args:
     rounding: The rounding mode. Without one, that of the context.
-    context: Accepted, as in `decimal`, and not used.
+    context: The `Context` to use in place of the current one.
 
 >>> Decimal("2.5").to_integral(), Decimal("2.5").to_integral(ROUND_UP)
 (Decimal('2'), Decimal('3'))
@@ -512,7 +512,7 @@ Return the same as `to_integral_value()`.
 
 Args:
     rounding: The rounding mode. Without one, that of the context.
-    context: Accepted, as in `decimal`, and not used.
+    context: The `Context` to use in place of the current one.
 
 >>> Decimal("2.5").to_integral_exact(), Decimal("2.5").to_integral_exact(ROUND_UP)
 (Decimal('2'), Decimal('3'))

@@ -8,8 +8,7 @@ Last updated 2027-01-01.
 
 Work goes down this list. A release follows Mojo's release, not this list: when Mojo releases, decimo releases what is done.
 
-1. A context for each thread and task in the Python package. The precision and the rounding mode are shared by the whole process now.
-2. A Python user manual, as a book of its own.
+1. A Python user manual, as a book of its own.
 
 ## Before a release
 

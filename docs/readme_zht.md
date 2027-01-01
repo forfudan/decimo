@@ -112,8 +112,7 @@ print(Decimal(1) / Decimal(7))
 Python 調用本身的開銷，不是算術本身。
 
 不能直接替換的地方，它選擇報錯而不是給出不同答案：沒有 NaN 和無窮、沒有
-`ROUND_05UP`、沒有 signal 和
-trap，上下文是每進程一個而不是每線程一個。完整清單和理由見
+`ROUND_05UP`、沒有 signal 和 trap。完整清單和理由見
 [python/README.md](../python/README.md)。
 
 ### TOML 解析器
@@ -489,8 +488,7 @@ price = Decimal128("19.99")
 `Decimal`，反過來也一樣。`Decimal`、`Decimal128`、`int`、`float` 和
 `decimal.Decimal` 的哈希值彼此一致，所以五者作爲字典的鍵可以互換。
 
-decimo 選擇報錯而不是給出不同答案的地方：NaN 和無窮、`ROUND_05UP`、signal 和
-trap，以及上下文是每進程一個而不是每線程一個。完整清單和理由見
+decimo 選擇報錯而不是給出不同答案的地方：NaN 和無窮、`ROUND_05UP`、signal 和 trap。完整清單和理由見
 [python/README.md](../python/README.md)。
 
 ## 目標

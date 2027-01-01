@@ -27,6 +27,7 @@ This is a list of changes for the Decimo package (formerly DeciMojo).
 1. An error has a kind: `except BaseError as e:`, then `e.kind == .zero_division`. It also has the message, file, line and function. `ValueError("...")` and the others can be called with only a message, which may be a t-string (PR #446).
 1. The trait `Fallible` says what the operations of a type raise, as `T.Failure`. `Numeric`, `Parsable` and `Rootable` build on it (PR #447).
 1. Numbers in text can have other separators and another decimal point: `Decimal("1.234,56", separator=".", decimal_point=",")` is `1234.56`. `BigInt`, `BigUInt`, `Decimal128`, `BigFloat` and `Rational` take both arguments too. In Python, so do `Decimal` and `Decimal128`, and `BigInt` takes `separator`. `to_string()` of `BigDecimal` and `Decimal128` has `decimal_point` as well (PR #448).
+1. In the Python package, each thread has its own context, and so has each `asyncio` task that uses `localcontext()` or `setcontext()`, as in `decimal`. The whole process shared one precision and one rounding mode (PR #449).
 
 ### 🦋 Changed in v0.18.0
 
@@ -77,6 +78,8 @@ This is a list of changes for the Decimo package (formerly DeciMojo).
 1. Every type allows tabs and line ends around a number in text, as in `Decimal("1.5\n")`. Before, only `BigComplex` and the Python package did (PR #448).
 1. `Decimal128` refuses a decimal point in the exponent. `"1e2.5"` was read as `1E+25` (PR #448).
 1. `to_string(line_width=n)` of a `BigDecimal` no longer cuts a separator in half if UTF-8 writes it with several bytes (PR #448).
+1. In Python, `old = getcontext()`, `setcontext(new)` and then `setcontext(old)` brings the old precision and rounding mode back. The new ones stayed (PR #449).
+1. In Python, `sqrt()`, `exp()`, `quantize()`, `to_integral_value()` and the other methods with a `context` argument use it. They took it and used the current context instead (PR #449).
 
 ### 💥 Breaking in v0.18.0
 
@@ -90,6 +93,7 @@ This is a list of changes for the Decimo package (formerly DeciMojo).
 1. Public functions declare `raises BaseError`, so `except e:` gives an error with its kind. A function of Decimo no longer fits where a function with a plain `raises` is asked for. Write `lambda x: x.sqrt()` there. A function that calls Decimo may keep its plain `raises`. In a generic function over `Numeric`, write `except e:` and `BaseError(e).kind`, as `except BaseError as e:` does not compile there. `Int(x)` and `Float64(x)` keep their plain `raises`, as Mojo asks for it (PR #447).
 1. A comma or a space between the digits of a number in text raises `ValueError` unless it is declared, as in `Decimal("1,234", separator=",")`. `"1,5"` was read as 15, and `"12 34"` as 1234. An underscore can only stand alone between two digits: `1_000` is read, `1__0` and `_1` raise (PR #448).
 1. The `delimiter` argument of `to_string()` is now `separator`. A comma or a point only groups the digits before the decimal point, so `separator=","` gives `1,234.56789` and not `1,234.567,89` (PR #448).
+1. In Python, a new thread starts with a copy of `DefaultContext`, so with 28 digits, and not with the precision of the main thread. Set the precision in the thread, or set `DefaultContext.prec` before the first use. `setcontext(c)` makes `c` itself the current context, and a context has to be a `decimo.Context` (PR #449).
 
 ## 20261218 (v0.17.0)
 

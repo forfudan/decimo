@@ -60,7 +60,8 @@ Everything a `decimal` program normally touches:
 
 - all the operators, including `//`, `%`, `divmod()` and `**`
 - `getcontext().prec` and `getcontext().rounding`, `setcontext()`,
-  `localcontext()` (with keyword overrides), `Context` objects
+  `localcontext()` (with keyword overrides), `Context` objects, and a context
+  for each thread
 - all the rounding modes: `ROUND_HALF_EVEN`, `ROUND_HALF_UP`,
   `ROUND_HALF_DOWN`, `ROUND_DOWN`, `ROUND_UP`, `ROUND_CEILING`,
   `ROUND_FLOOR`, exact for arithmetic, `quantize`, `round()` and
@@ -71,7 +72,7 @@ Everything a `decimal` program normally touches:
   context
 - keyword arguments where `decimal` takes them: `quantize(exp,
   rounding=ROUND_HALF_UP)`, `to_integral_value(rounding=...)`,
-  `sqrt(context=...)`
+  `sqrt(context=ctx)`
 - `Decimal((sign, digits, exponent))`, so `as_tuple()` round-trips
 - `pow(x, y, modulus)`, by modular exponentiation
 - numbers written in other ways, which `decimal` does not read:
@@ -221,7 +222,6 @@ decimo refuses these rather than answering differently:
   underflows to zero or overflows to infinity. A result past that raises
   `OverflowError`. A loop that waits for a term to become
   exactly zero will not stop; wait for the sum to stop changing instead.
-- **One context per process, not per thread.**
 
 `DivisionByZero` and `InvalidOperation` are aliases for `ZeroDivisionError`
 and `ValueError`, which is what decimo actually raises, so `except` clauses

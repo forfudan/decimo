@@ -109,10 +109,9 @@ thousand digits — 20-25% behind on small ones, where what is left is the cost
 of the Python call rather than the arithmetic.
 
 Where it is not a drop-in it refuses rather than answers differently: no NaN
-or infinity, no `ROUND_05UP`, no signals or traps, and one context per process
-rather than per thread. See [python/README.md](./python/README.md) for the
-full list with the reasoning, and the
-[Python quick start](#python-quick-start) below for a taste.
+or infinity, no `ROUND_05UP`, and no signals or traps. See
+[python/README.md](./python/README.md) for the full list with the reasoning,
+and the [Python quick start](#python-quick-start) below for a taste.
 
 ### TOML parser
 
@@ -682,8 +681,7 @@ A mixed expression settles in the wider type — `Decimal128 + Decimal` is a
 interchangeable as dictionary keys.
 
 What decimo refuses rather than answering differently: NaN and infinity,
-`ROUND_05UP`, signals and traps, and one context per process rather than per
-thread. The full list, with the reasoning, is in
+`ROUND_05UP`, signals and traps. The full list, with the reasoning, is in
 [python/README.md](./python/README.md).
 
 ## Objective
