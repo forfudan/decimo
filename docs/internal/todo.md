@@ -8,7 +8,7 @@ Last updated 2027-01-01.
 
 Work goes down this list. A release follows Mojo's release, not this list: when Mojo releases, decimo releases what is done.
 
-1. A Python user manual, as a book of its own.
+1. `FixedPointDecimal[precision, scale]`: the scale belongs to the type and each value is one integer, as in SQL `DECIMAL(p, s)`, Apache Arrow and Parquet. For money, tables and data exchange.
 
 ## Before a release
 
