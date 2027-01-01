@@ -43,6 +43,7 @@ from .traits import Fallible, Numeric, Parsable, Rootable
 
 # Core types
 from .decimal128.decimal128 import Decimal128, Dec128
+from .fixeddecimal.fixeddecimal import FixedDec, FixedDecimal
 from .bigint.bigint import BigInt, BInt, Magnitude
 from .biguint.biguint import BigUInt, BUInt
 from .bigdecimal.bigdecimal import BigDecimal, BDec, Decimal, PRECISION

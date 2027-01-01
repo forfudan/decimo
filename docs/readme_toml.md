@@ -98,6 +98,7 @@ def main() raises:
 
 ### Parse a TOML file
 
+<!-- docexamples: skip, it reads a file -->
 ```mojo
 from decimo.toml import parse_string, parse_file
 

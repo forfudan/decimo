@@ -321,7 +321,7 @@ def round_coefficient[
     # The remainder is derived from the quotient below rather than taken
     # with `%`: the UInt256 path gets its quotient from the reciprocal
     # divider, where a `%` would be a second software division.
-    var divisor = power_of_10_unsafe[dtype](ndigits_to_remove)
+    var divisor = power_of_10[dtype](ndigits_to_remove)
     # UInt256 // UInt256 lowers to a generic shift-subtract software loop
     # (~250 ns on aarch64). For UInt256, redirect to the Granlund-Möller
     # reciprocal multiplier (`udiv_u256_by_pow10_gm`, ~5 ns) for the
