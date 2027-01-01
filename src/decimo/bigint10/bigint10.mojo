@@ -147,6 +147,7 @@ struct BigInt10(
 
         Raises:
             ValueError: If the string cannot be parsed.
+            OverflowError: If the exponent is too large.
         """
         self = Self.from_string(value)
 
@@ -291,6 +292,7 @@ struct BigInt10(
 
         Raises:
             ValueError: If the string cannot be parsed.
+            OverflowError: If the exponent is too large.
         """
         var _tuple = decimo_str.parse_numeric_string(value)
         ref coef: List[UInt8] = _tuple[0]

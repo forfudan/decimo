@@ -404,7 +404,12 @@ def decimal128_py_init(
         self = _decimal128_from_arguments(args, kwargs)
     except e:
         # The caller shows the text of the error, so it has to be one line.
-        raise Error(BaseError(e).message)
+        raise Error(_one_line(BaseError(e).message))
+
+
+def _one_line(message: String) -> String:
+    """A message without line ends, which a text in it may have."""
+    return String(" ").join(message.splitlines())
 
 
 def _decimal128_from_arguments(
@@ -1131,7 +1136,7 @@ def PyInit__decimo() abi("C") -> PythonObject:
         m.def_function[module_pi]("pi")
         m.def_function[module_e]("e")
         m.def_function[get_rounding]("get_rounding")
-        m.def_function[set_rounding]("set_rounding")
+        m.def_function[reported[set_rounding]]("set_rounding")
 
         ref decimal_builder = m.add_type[BigDecimal]("Decimal")
 
@@ -1647,8 +1652,7 @@ def set_library_error(
         exception = ExceptionType("PyExc_KeyError")
     elif known.kind == .runtime:
         exception = ExceptionType("PyExc_RuntimeError")
-    var one_line = String(" ").join(message.splitlines())
-    return raise_python_exception(Error(one_line), exception)
+    return raise_python_exception(Error(_one_line(message)), exception)
 
 
 def failed(error: Error) -> PythonObject:
@@ -1831,14 +1835,14 @@ def from_python_float(other: PythonObject) raises -> BigDecimal:
     the 55-digit value, not `0.1`.
     """
     ref cpython = Python().cpython()
-    if cpython.PyFloat_CheckExact(other._obj_ptr):
+    if cpython.PyFloat_Check(other._obj_ptr):
         return BigDecimal.from_float_scalar(
             Float64(cpython.PyFloat_AsDouble(other._obj_ptr))
         )
-    # A `float` subclass, or something that merely looks like one. `repr()` of
-    # a float is by definition the shortest string that reads back as the same
-    # double, so the text detour loses nothing.
-    return BigDecimal.from_float_scalar(Float64(String(other)))
+    # Something that merely looks like a float. `repr()` of a float is by
+    # definition the shortest string that reads back as the same double, so the
+    # text detour loses nothing.
+    return BigDecimal.from_float_scalar(Float64(text_of(other)))
 
 
 def convert_comparand(other: PythonObject) raises -> BigDecimal:
@@ -3799,7 +3803,13 @@ def _mode_or_none(value: PythonObject) raises -> PythonObject:
     Raises:
         Error: If it is ROUND_05UP, the one mode decimo does not implement.
     """
-    if value == PythonObject("ROUND_05UP"):
+    var name: String
+    try:
+        name = text_of(value)
+    except:
+        # `rounding_from()` refuses it.
+        return value
+    if name == "ROUND_05UP":
         raise Error("decimo does not implement ROUND_05UP")
     return value
 

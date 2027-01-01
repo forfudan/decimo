@@ -41,7 +41,7 @@ from decimo.decimal128.wide import Wide
 from decimo.errors import OverflowError, ValueError
 import decimo.ieee754 as ieee754
 from decimo.rounding_mode import RoundingMode
-from decimo.str import shortened
+from decimo.str import not_a_number, shortened
 from decimo.traits import Numeric, Parsable, Rootable
 
 comptime Dec128 = Decimal128
@@ -649,7 +649,7 @@ struct Decimal128(
     @staticmethod
     @no_inline
     def _raise_from_uint128_value_too_large(value: UInt128) raises -> None:
-        raise ValueError(
+        raise OverflowError(
             message=String("Value must fit in 96 bits, but got {}").format(
                 value
             ),
@@ -713,7 +713,7 @@ struct Decimal128(
             The Decimal128 representation of the UInt128 value.
 
         Raises:
-            ValueError: If the value does not fit in 96 bits.
+            OverflowError: If the value does not fit in 96 bits.
             ValueError: If the scale exceeds 28.
         """
 
@@ -763,9 +763,8 @@ struct Decimal128(
         var value_bytes_len = len(value_bytes)
 
         if value_bytes_len == 0:
-            raise ValueError(
-                message="Empty string.",
-                function="Decimal128.from_string()",
+            raise not_a_number(
+                value, "Empty string.", "Decimal128.from_string()"
             )
 
         # Non-ASCII bytes are rejected by the catch-all `else` branch of the
@@ -809,8 +808,10 @@ struct Decimal128(
                         if not exponent_sign:
                             raise OverflowError(
                                 message=String(
-                                    "Exponent part is too large: {}"
-                                ).format(raw_exponent),
+                                    '"',
+                                    shortened(value),
+                                    '" is too large for a Decimal128.',
+                                ),
                                 function="Decimal128.from_string()",
                             )
                         # Negative exponent past the cap → safely ignored.
@@ -852,9 +853,10 @@ struct Decimal128(
             elif code == 46:
                 unexpected_end_char = False
                 if decimal_point_read:
-                    raise ValueError(
-                        message="Decimal point can only appear once.",
-                        function="Decimal128.from_string()",
+                    raise not_a_number(
+                        value,
+                        "Decimal point can only appear once.",
+                        "Decimal128.from_string()",
                     )
                 else:
                     decimal_point_read = True
@@ -863,19 +865,19 @@ struct Decimal128(
             elif code == 45:
                 unexpected_end_char = True
                 if exponent_sign_read:
-                    raise ValueError(
-                        message="Minus sign cannot appear twice in exponent.",
-                        function="Decimal128.from_string()",
+                    raise not_a_number(
+                        value,
+                        "Minus sign cannot appear twice in exponent.",
+                        "Decimal128.from_string()",
                     )
                 elif exponent_notation_read:
                     exponent_sign = True
                     exponent_sign_read = True
                 elif mantissa_sign_read:
-                    raise ValueError(
-                        message=(
-                            "Minus sign can only appear once at the beginning."
-                        ),
-                        function="Decimal128.from_string()",
+                    raise not_a_number(
+                        value,
+                        "Minus sign can only appear once at the beginning.",
+                        "Decimal128.from_string()",
                     )
                 else:
                     mantissa_sign = True
@@ -884,18 +886,18 @@ struct Decimal128(
             elif code == 43:
                 unexpected_end_char = True
                 if exponent_sign_read:
-                    raise ValueError(
-                        message="Plus sign cannot appear twice in exponent.",
-                        function="Decimal128.from_string()",
+                    raise not_a_number(
+                        value,
+                        "Plus sign cannot appear twice in exponent.",
+                        "Decimal128.from_string()",
                     )
                 elif exponent_notation_read:
                     exponent_sign_read = True
                 elif mantissa_sign_read:
-                    raise ValueError(
-                        message=(
-                            "Plus sign can only appear once at the beginning."
-                        ),
-                        function="Decimal128.from_string()",
+                    raise not_a_number(
+                        value,
+                        "Plus sign can only appear once at the beginning.",
+                        "Decimal128.from_string()",
                     )
                 else:
                     mantissa_sign_read = True
@@ -903,14 +905,16 @@ struct Decimal128(
             elif code == 101 or code == 69:
                 unexpected_end_char = True
                 if exponent_notation_read:
-                    raise ValueError(
-                        message="Exponential notation can only appear once.",
-                        function="Decimal128.from_string()",
+                    raise not_a_number(
+                        value,
+                        "Exponential notation can only appear once.",
+                        "Decimal128.from_string()",
                     )
                 if not mantissa_start:
-                    raise ValueError(
-                        message="Exponential notation must follow a number.",
-                        function="Decimal128.from_string()",
+                    raise not_a_number(
+                        value,
+                        "Exponential notation must follow a number.",
+                        "Decimal128.from_string()",
                     )
                 else:
                     exponent_notation_read = True
@@ -925,9 +929,10 @@ struct Decimal128(
                 Self._raise_from_string_invalid_char(code, value)
 
         if unexpected_end_char:
-            raise ValueError(
-                message="Unexpected end character in decimal128 string.",
-                function="Decimal128.from_string()",
+            raise not_a_number(
+                value,
+                "Unexpected end character in decimal128 string.",
+                "Decimal128.from_string()",
             )
 
         # A string of separators, signs and a decimal point parses without an
@@ -938,9 +943,10 @@ struct Decimal128(
         # caller cannot tell it from a real zero. `BigDecimal` and CPython's
         # `decimal.Decimal` both refuse all three, and so does this now.
         if not mantissa_start:
-            raise ValueError(
-                message="No digits found in the string of the number.",
-                function="Decimal128.from_string()",
+            raise not_a_number(
+                value,
+                "No digits found in the string of the number.",
+                "Decimal128.from_string()",
             )
 
         # A skipped integral digit multiplies the value by ten, like one more

@@ -68,10 +68,7 @@ comptime _DIM = "\033[2m"
 comptime _RED = "\033[31m"
 comptime _GREEN = "\033[32m"
 comptime _YELLOW = "\033[33m"
-comptime _BLUE = "\033[34m"
 comptime _MAGENTA = "\033[35m"
-comptime _CYAN = "\033[36m"
-comptime _WHITE = "\033[37m"
 
 # Semantic aliases for error formatting.
 comptime _CLR_ERROR_TYPE = _BOLD + _RED  # Error type name (e.g., ValueError)
@@ -88,7 +85,6 @@ comptime _CLR_CHAIN_MSG = _DIM  # Chained error separator message
 # ===----------------------------------------------------------------------=== #
 
 
-@always_inline
 def _shorten_path(full_path: String) -> String:
     """Shorten an absolute file path to a relative path.
 
@@ -107,17 +103,7 @@ def _shorten_path(full_path: String) -> String:
 
     Returns:
         A shortened relative path string.
-
-    Notes:
-
-    Forwards to a `@no_inline` implementation so the multi-`rfind` +
-    string slicing work stays out of every inlined `raise` site.
     """
-    return _shorten_path_implementation(full_path)
-
-
-@no_inline
-def _shorten_path_implementation(full_path: String) -> String:
     var src_idx = full_path.rfind("src/").or_else(-1)
     var tests_idx = full_path.rfind("tests/").or_else(-1)
     var benches_idx = full_path.rfind("benches/").or_else(-1)
@@ -277,7 +263,7 @@ struct BaseError(ImplicitlyCopyable, Movable, Writable):
         kind: ErrorKind,
         message: String,
         *,
-        var file: String = "",
+        file: String = "",
         line: Int = 0,
         function: String = "",
         var previous_error: Optional[String] = None,
@@ -296,8 +282,8 @@ struct BaseError(ImplicitlyCopyable, Movable, Writable):
         self.message = _without_escapes(message)
         self._details = ArcPointer(
             _Details(
-                file^,
-                line,
+                _without_escapes(file),
+                max(line, 0),
                 _without_escapes(function),
                 previous_error^,
             )
@@ -440,8 +426,8 @@ def _take_until(mut rest: String, mark: String) -> Optional[String]:
 def _from_text(text: String) -> BaseError:
     """Reads back what `BaseError.write_to()` wrote.
 
-    Nothing else is accepted, such as a traceback of Python or an error with
-    text before or after it. It becomes an error of the kind `.other`.
+    Any other text, such as a traceback of Python, becomes an error of the kind
+    `.other`.
     """
     var head = String(_BEFORE_FILE)
     var end = String(_END)
@@ -469,6 +455,8 @@ def _from_text(text: String) -> BaseError:
         return BaseError(text=text)
     var number = 0
     for digit in line.value().as_bytes():
+        if digit < 48 or digit > 57:
+            return BaseError(text=text)
         number = number * 10 + Int(digit) - ord("0")
     var previous_error: Optional[String] = None
     if cause:

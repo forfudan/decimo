@@ -272,6 +272,7 @@ struct BigDecimal(
 
         Raises:
             ValueError: If the string does not represent a valid number.
+            OverflowError: If the exponent is too large.
         """
         # The string is normalized with `decimo.str.parse_numeric_string()`.
         self = Self.from_string(value)
@@ -1744,6 +1745,7 @@ struct BigDecimal(
 
         Raises:
             ValueError: If the operation is mathematically undefined.
+            ZeroDivisionError: If zero is raised to a negative power.
             OverflowError: If the result is too large to represent.
         """
         return bigdecimal_exponential.power_rounded(
@@ -2476,8 +2478,8 @@ struct BigDecimal(
             `self!` (`0! == 1`). Exact when `precision == 0`.
 
         Raises:
-            ValueError: If `self` is not an integer, is negative, or is
-                larger than 10^6.
+            ValueError: If `self` is not an integer or is negative.
+            OverflowError: If `self` is larger than 10^6.
         """
         return bigdecimal_special.factorial(self, precision)
 
@@ -2496,8 +2498,9 @@ struct BigDecimal(
             `P(self, k)`; 0 when `k > self`, and `P(self, 0) == 1`.
 
         Raises:
-            ValueError: If `self` is not an integer, `self` or `k` is
-                negative, or `k` is larger than 10^6.
+            ValueError: If `self` is not an integer, or `self` or `k` is
+                negative.
+            OverflowError: If `k` is larger than 10^6.
         """
         return bigdecimal_special.permutation(self, k, precision)
 

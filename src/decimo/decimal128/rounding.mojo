@@ -98,16 +98,15 @@ def round(
 
     if scale_diff > 0:
         # If the digits of result > 29, directly raise an error
-        if ndigits_of_x + scale_diff > Decimal128.MAX_NUM_DIGITS:
+        if (
+            ndigits_of_x + scale_diff > Decimal128.MAX_NUM_DIGITS
+            or ndigits > Decimal128.MAX_SCALE
+        ):
             raise OverflowError(
                 message=String(
-                    "ndigits={} causes the number of significant figures"
-                    " ({}) to exceed the maximum capacity ({})."
-                ).format(
-                    ndigits,
-                    ndigits_of_x + scale_diff,
-                    Decimal128.MAX_NUM_DIGITS,
-                ),
+                    "A Decimal128 cannot hold this value with {} decimal"
+                    " places."
+                ).format(ndigits),
                 function="round()",
             )
 

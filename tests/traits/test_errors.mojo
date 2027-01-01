@@ -97,7 +97,11 @@ def test_awkward_messages_are_read_back() raises:
         _check(ValueError(message, function="f()"), .value, "ValueError")
         _check(ValueError(message), .value, "ValueError")
     _check(ValueError("m", function="f\nKeyError: x"), .value, "ValueError")
-    _check(ValueError("m", function="f\x1b[0m\n"), .value, "ValueError")
+    _check(
+        ValueError("m", function="f\x1b[0m\n\x1b[1m\x1b[31m"),
+        .value,
+        "ValueError",
+    )
 
 
 def test_a_cause_is_kept() raises:
@@ -128,6 +132,7 @@ def test_other_text_is_not_an_error_of_decimo() raises:
         "while loading: " + error,
         error + "more",
         error.replace("ValueError", "OtherError"),
+        error.replace("line \x1b[32m", "line \x1b[32mx"),
     ]
     for text in texts:
         var read = BaseError(Error(text))
@@ -188,8 +193,26 @@ def test_the_kinds_of_the_library() raises:
         except BaseError as e:
             assert_true(e.kind == .overflow, e.message)
     assert_true(Decimal128("1.5").round(Int.min).is_zero())
+    for text in ["", "--1", "1e1e1", "1_", "1.2.3", "12x4"]:
+        try:
+            _ = Decimal128(text)
+            assert_true(False, text)
+        except BaseError as e:
+            assert_true(e.kind == .value, text)
+            assert_true(e.message.startswith('"' + text + '"'), e.message)
+    try:
+        _ = Decimal128.MAX().round(-1)
+        assert_true(False, "MAX")
+    except BaseError as e:
+        assert_true(e.kind == .overflow, e.message)
+    try:
+        _ = Decimal128("0.5").round(29)
+        assert_true(False, "29 places")
+    except BaseError as e:
+        assert_true(e.kind == .overflow, e.message)
     try:
         _ = BInt("12x4")
+        assert_true(False, "12x4")
     except BaseError as e:
         assert_true('"12x4"' in e.message, e.message)
     try:

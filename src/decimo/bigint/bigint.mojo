@@ -245,6 +245,7 @@ struct BigInt(
 
         Raises:
             ValueError: If the string cannot be converted to a BigInt.
+            OverflowError: If the exponent is too large.
         """
         self = Self.from_string(value)
 
@@ -585,6 +586,7 @@ struct BigInt(
 
         Raises:
             ValueError: If the string cannot be parsed as an integer.
+            OverflowError: If the exponent is too large.
         """
         # Use the shared string parser for format handling
         var _tuple = decimo_str.parse_numeric_string(value)
@@ -2077,8 +2079,8 @@ struct BigInt(
             `C(n, k)`, which is zero when `k` is larger than this value.
 
         Raises:
-            ValueError: If this value or `k` is negative, or either is too
-                large to compute.
+            ValueError: If this value or `k` is negative.
+            OverflowError: If either is too large to compute.
         """
         return bigint_special.binomial(self, k)
 
@@ -2089,7 +2091,8 @@ struct BigInt(
             `self!` (`0! == 1`).
 
         Raises:
-            ValueError: If `self` is negative or larger than 10^6.
+            ValueError: If `self` is negative.
+            OverflowError: If `self` is larger than 10^6.
         """
         return bigint_special.factorial(self)
 
@@ -2102,7 +2105,8 @@ struct BigInt(
             it, down to 1 or 2.
 
         Raises:
-            ValueError: If `self` is below -1 or larger than 10^6.
+            ValueError: If `self` is below -1.
+            OverflowError: If `self` is larger than 10^6.
         """
         return bigint_special.double_factorial(self)
 
@@ -2114,7 +2118,7 @@ struct BigInt(
             `F(self)`, which alternates in sign for a negative index.
 
         Raises:
-            ValueError: If the magnitude of `self` is larger than 10^7.
+            OverflowError: If the magnitude of `self` is larger than 10^7.
         """
         return bigint_special.fibonacci(self)
 
@@ -2126,7 +2130,7 @@ struct BigInt(
             `L(self)`, which alternates in sign for a negative index.
 
         Raises:
-            ValueError: If the magnitude of `self` is larger than 10^7.
+            OverflowError: If the magnitude of `self` is larger than 10^7.
         """
         return bigint_special.lucas(self)
 
@@ -2142,8 +2146,9 @@ struct BigInt(
             `P(self, k)`; 0 when `k > self`, and `P(self, 0) == 1`.
 
         Raises:
-            ValueError: If `self` or `k` is negative, if `k` is larger than
-                10^6, or if `self` is larger than `2^63 - 1`.
+            ValueError: If `self` or `k` is negative.
+            OverflowError: If `k` is larger than 10^6, or `self` is larger
+                than `2^63 - 1`.
         """
         return bigint_special.permutation(self, k)
 

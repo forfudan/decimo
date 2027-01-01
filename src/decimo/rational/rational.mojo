@@ -250,6 +250,7 @@ struct Rational(
         Raises:
             ValueError: If the string cannot be parsed as a rational.
             ZeroDivisionError: If the parsed denominator is zero.
+            OverflowError: If the exponent is too large.
         """
         self = Self.from_string(value)
 
@@ -316,6 +317,7 @@ struct Rational(
         Raises:
             ValueError: If the string is not one of the two forms above.
             ZeroDivisionError: If the denominator is zero.
+            OverflowError: If the exponent is too large.
         """
         var found = value.find("/")
 

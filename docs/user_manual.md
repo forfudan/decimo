@@ -113,7 +113,7 @@ The source is on [GitHub](https://github.com/forfudan/decimo), and the
 - [Tools](#tools)
   - [Chinese Numerals](#chinese-numerals)
   - [Expression Engine](#expression-engine)
-  - [Errors](#errors)
+  - [Error Handling](#error-handling)
 - [Appendices](#appendices)
   - [Appendix A — Import Paths](#appendix-a--import-paths)
   - [Appendix B — Traits Implemented](#appendix-b--traits-implemented)
@@ -3297,7 +3297,7 @@ and the message says where in the expression it went wrong:
 try:
     _ = eval("1 / 0")
 except e:
-    print(e)      # Error at position 2: division by zero
+    print(BaseError(e).message)     # Error at position 2: division by zero
 ```
 
 #### The individual stages <!-- omit from toc -->
@@ -3316,7 +3316,9 @@ print(evaluate_rpn(rpn^, precision=50))         # 7
 `evaluate()` is an alias of `eval()`.
 
 <!-- mdbook: page file="tools/errors.md" -->
-### Errors
+### Error Handling
+
+*To be in v0.18.0:* <!-- [forthcoming] --> `BaseError`, `ErrorKind` and everything else in this section.
 
 Every error of Decimo has a kind, named after the exceptions of Python. Catch a
 `BaseError` and look at its `kind`:
@@ -3335,7 +3337,7 @@ except BaseError as e:
 
 | Kind             | Function that builds it | Raised for                                   |
 | ---------------- | ----------------------- | -------------------------------------------- |
-| `.value`         | `ValueError()`          | Text that is no number, `ln(-1)`             |
+| `.value`         | `ValueError()`          | Text that is not a number, `ln(-1)`          |
 | `.overflow`      | `OverflowError()`       | A result that is too large or too small      |
 | `.zero_division` | `ZeroDivisionError()`   | A division by zero, `cot(0)`                 |
 | `.index`         | `IndexError()`          | An index out of range                        |
@@ -3345,13 +3347,15 @@ except BaseError as e:
 | `.other`         |                         | An error that does not come from Decimo      |
 
 An error also has a `message`, and the methods `file()`, `line()`, `function()`
-and `previous_error()`. Printing it shows a traceback like Python's.
+and `previous_error()`. Printing it shows a traceback like Python's,
+with colours. For a log file or a user, print `e.message`.
 
 **`except ValueError:` does not do what it does in Python.** Mojo reads
 `ValueError` there as the name of a new variable, so the clause catches every
 error. Always write `except BaseError as e:`.
 
-The clause also catches an error that does not come from Decimo, as `.other`.
+The clause also catches an error that does not come from Decimo, and gives it
+the kind `.other`.
 Some functions of Mojo raise a type of their own, such as the lookup in a `Dict`
 or `open()`. If one of them is in the same `try`, add a last clause for it:
 
@@ -3381,8 +3385,20 @@ def main() raises:
     print(discount(Decimal("19.90"), 10))       # 17.91
 ```
 
-`function="discount()"` adds the name of the function to the traceback, and
-`previous_error=e` the error that caused this one.
+`function="discount()"` adds the name of the function to the traceback. To add
+something to an error, raise a new one and pass the old one as `previous_error`:
+
+```mojo
+def read_price(text: String) raises -> Decimal:
+    try:
+        return Decimal(text)
+    except e:
+        raise ValueError("the price is not valid", previous_error=e)
+```
+
+The traceback then shows both. `previous_error()` returns the old one as text.
+Do not write `raise Error("the price is not valid: " + String(e))`, as the kind
+is lost then and becomes `.other`.
 
 A later version may add kinds, so a `match` on a kind needs a `case _`.
 
@@ -3400,7 +3416,7 @@ A later version may add kinds, so a `match` on a kind needs a `case _`.
 # Recommended: import everything commonly needed
 from decimo.prelude import *
 # Brings in: BigInt, BInt, Decimal, BigDecimal, BDec, Decimal128, Dec128,
-#   BigFloat, BFlt, RoundingMode, ROUND_DOWN, ROUND_HALF_UP,
+#   BigFloat, BFlt, BaseError, RoundingMode, ROUND_DOWN, ROUND_HALF_UP,
 #   ROUND_HALF_DOWN, ROUND_HALF_EVEN, ROUND_UP, ROUND_CEILING, ROUND_FLOOR
 
 # Or import specific types
@@ -3440,6 +3456,11 @@ from decimo.numerals import (
     decimal_string_to_chinese,
     MAX_CHINESE_NUMERAL_DIGITS,
 )
+
+# Errors: the functions that build one are in `decimo.errors`
+from decimo import BaseError, ErrorKind
+from decimo.errors import ValueError, OverflowError, ZeroDivisionError
+from decimo.errors import IndexError, KeyError, TypeError, RuntimeError
 
 # Expression engine: `eval` at the top level, the individual stages in the
 # `decimo.expression` sub-package

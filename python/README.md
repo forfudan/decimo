@@ -224,8 +224,9 @@ decimo refuses these rather than answering differently:
 `DivisionByZero` and `InvalidOperation` are aliases for `ZeroDivisionError`
 and `ValueError`, which is what decimo actually raises, so `except` clauses
 written against `decimal` still catch. A result out of range is Python's own
-`OverflowError`, not `decimal.Overflow`. A method raises `TypeError` for an
-operand of the wrong type.
+`OverflowError`, not `decimal.Overflow`. A method of `Decimal` or `Decimal128`
+raises `TypeError` for an operand of the wrong type. The constructors and the
+methods of `Context` raise `ValueError`.
 
 ## Installing
 

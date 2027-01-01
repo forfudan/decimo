@@ -915,6 +915,7 @@ struct BigUInt(
 
         Raises:
             ValueError: If the string cannot be parsed.
+            OverflowError: If the exponent is too large.
 
         Notes:
             This is equal to `BigUInt.from_string()`.
@@ -1411,7 +1412,7 @@ struct BigUInt(
                 False.
             ValueError: If the input value is not a valid integer string.
                 The scale is larger than the number of digits.
-            ValueError: If the input value is not an integer string.
+            OverflowError: If the exponent is too large.
                 The fractional part is not zero.
 
         Returns:

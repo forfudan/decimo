@@ -89,7 +89,7 @@ from decimo.bigfloat.exponential import exp_at_width, ln_at_width
 from decimo.bigfloat.gamma import _cut_to
 from decimo.bigfloat.trigonometric import _cos_kernel, _sin_kernel
 from decimo.bigint.bigint import BigInt
-from decimo.errors import OverflowError, RuntimeError, ValueError
+from decimo.errors import BaseError, OverflowError, RuntimeError, ValueError
 from decimo.rounding_mode import RoundingMode
 
 
@@ -213,7 +213,7 @@ def _is_falling(a: BigDecimal, most: Int) raises -> Bool:
     return _slope(a, 1, most).sign
 
 
-def _large_angle() -> Error:
+def _large_angle() -> BaseError:
     """Returns the error for an imaginary part whose angle takes too long.
 
     Returns:

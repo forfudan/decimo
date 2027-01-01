@@ -31,6 +31,7 @@ from decimo.bigdecimal.bigdecimal import BDec, BigDecimal, Decimal
 from decimo.bigfloat.bigfloat import BFlt, BigFloat
 from decimo.bigint.bigint import BigInt, BInt
 from decimo.decimal128.decimal128 import Dec128, Decimal128
+from decimo.errors import BaseError
 from decimo.rounding_mode import (
     ROUND_CEILING,
     ROUND_DOWN,

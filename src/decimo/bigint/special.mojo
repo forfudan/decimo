@@ -22,7 +22,7 @@
 
 from decimo.bigint.arithmetics import multiply_by_word_inplace
 from decimo.bigint.bigint import BigInt
-from decimo.errors import ValueError
+from decimo.errors import OverflowError, ValueError
 
 # Largest argument accepted by `factorial`. Even 10^6 already needs ~10^6
 # multiplications, so anything beyond it is impractical with the simple
@@ -51,8 +51,8 @@ def factorial(x: BigInt) raises -> BigInt:
         `x!`, the product of all positive integers up to `x` (`0! == 1`).
 
     Raises:
-        ValueError: If `x` is negative or larger than `FACTORIAL_MAX_INPUT`
-            (10^6).
+        ValueError: If `x` is negative.
+        OverflowError: If `x` is larger than `FACTORIAL_MAX_INPUT` (10^6).
 
     Notes:
 
@@ -65,7 +65,7 @@ def factorial(x: BigInt) raises -> BigInt:
             function="factorial()",
         )
     if x > BigInt(FACTORIAL_MAX_INPUT):
-        raise ValueError(
+        raise OverflowError(
             message=(
                 "Factorial argument is too large to compute (must be <= 10^6)."
             ),
@@ -99,8 +99,8 @@ def product_range(low: Int, high: Int) raises -> BigInt:
         `low * (low + 1) * ... * high` (1 when the range is empty).
 
     Raises:
-        ValueError: If the range is non-empty and `low < 0`, or if it has
-            more than `FACTORIAL_MAX_INPUT` factors.
+        ValueError: If the range is non-empty and `low < 0`.
+        OverflowError: If the range has more than `FACTORIAL_MAX_INPUT` factors.
 
     Notes:
         The upper bound used to be `high <= 2^32 - 1`, because the leaf
@@ -120,7 +120,7 @@ def product_range(low: Int, high: Int) raises -> BigInt:
             function="product_range()",
         )
     if high - low + 1 > FACTORIAL_MAX_INPUT:
-        raise ValueError(
+        raise OverflowError(
             message="product_range covers too many factors (must be <= 10^6).",
             function="product_range()",
         )
@@ -152,10 +152,10 @@ def permutation(x: BigInt, k: Int) raises -> BigInt:
         `P(n, 0) == 1`.
 
     Raises:
-        ValueError: If `x` or `k` is negative, if `k` is larger than
-            `FACTORIAL_MAX_INPUT` (10^6, the cap on the number of factors),
-            or if `n` does not fit an `Int`, which is what `product_range()`
-            takes its bounds as.
+        ValueError: If `x` or `k` is negative.
+        OverflowError: If `k` is larger than `FACTORIAL_MAX_INPUT` (10^6, the
+            cap on the number of factors), or if `n` does not fit an `Int`,
+            which is what `product_range()` takes its bounds as.
     """
     if x < BigInt.zero():
         raise ValueError(
@@ -168,12 +168,12 @@ def permutation(x: BigInt, k: Int) raises -> BigInt:
             function="permutation()",
         )
     if k > FACTORIAL_MAX_INPUT:
-        raise ValueError(
+        raise OverflowError(
             message="Permutation k is too large to compute (must be <= 10^6).",
             function="permutation()",
         )
     if x > BigInt(Int.max):
-        raise ValueError(
+        raise OverflowError(
             message=(
                 "Permutation n is too large to compute (must be <= 2^63 - 1)."
             ),
@@ -200,9 +200,10 @@ def binomial(x: BigInt, k: Int) raises -> BigInt:
         `C(n, n)` are 1.
 
     Raises:
-        ValueError: If `x` or `k` is negative, if the smaller of `k` and
-            `n - k` is larger than `FACTORIAL_MAX_INPUT` (10^6, the cap on
-            the number of factors), or if `n` does not fit an `Int`.
+        ValueError: If `x` or `k` is negative.
+        OverflowError: If the smaller of `k` and `n - k` is larger than
+            `FACTORIAL_MAX_INPUT` (10^6, the cap on the number of factors),
+            or if `n` does not fit an `Int`.
 
     Notes:
 
@@ -225,7 +226,7 @@ def binomial(x: BigInt, k: Int) raises -> BigInt:
             function="binomial()",
         )
     if x > BigInt(Int.max):
-        raise ValueError(
+        raise OverflowError(
             message=(
                 "Binomial coefficient n is too large to compute (must be <="
                 " 2^63 - 1)."
@@ -241,7 +242,7 @@ def binomial(x: BigInt, k: Int) raises -> BigInt:
     if chosen == 0:
         return BigInt.one()
     if chosen > FACTORIAL_MAX_INPUT:
-        raise ValueError(
+        raise OverflowError(
             message=(
                 "Binomial coefficient k is too large to compute (min(k, n - k)"
                 " must be <= 10^6)."
@@ -316,7 +317,7 @@ def fibonacci(n: BigInt) raises -> BigInt:
         sum of the two before.
 
     Raises:
-        ValueError: If the magnitude of `n` is above `FIBONACCI_MAX_INPUT`
+        OverflowError: If the magnitude of `n` is above `FIBONACCI_MAX_INPUT`
             (10^7).
         Error: Propagated from the arithmetic.
 
@@ -329,7 +330,7 @@ def fibonacci(n: BigInt) raises -> BigInt:
     values the identities hold for, so they are the values returned.
     """
     if n > BigInt(FIBONACCI_MAX_INPUT) or n < BigInt(-FIBONACCI_MAX_INPUT):
-        raise ValueError(
+        raise OverflowError(
             message=(
                 "Fibonacci index is too large to compute (magnitude must be"
                 " <= 10^7)."
@@ -359,7 +360,7 @@ def lucas(n: BigInt) raises -> BigInt:
         sum of the two before.
 
     Raises:
-        ValueError: If the magnitude of `n` is above `FIBONACCI_MAX_INPUT`
+        OverflowError: If the magnitude of `n` is above `FIBONACCI_MAX_INPUT`
             (10^7).
         Error: Propagated from the arithmetic.
 
@@ -373,7 +374,7 @@ def lucas(n: BigInt) raises -> BigInt:
     `L(-1)` is -1 and `L(-2)` is 3.
     """
     if n > BigInt(FIBONACCI_MAX_INPUT) or n < BigInt(-FIBONACCI_MAX_INPUT):
-        raise ValueError(
+        raise OverflowError(
             message=(
                 "Lucas index is too large to compute (magnitude must be <="
                 " 10^7)."
@@ -432,7 +433,8 @@ def double_factorial(n: BigInt) raises -> BigInt:
         `n * (n-2) * (n-4) * ...` down to 1 or 2, and 1 for `n` of -1 or 0.
 
     Raises:
-        ValueError: If `n` is below -1 or above `FACTORIAL_MAX_INPUT` (10^6).
+        ValueError: If `n` is below -1.
+        OverflowError: If `n` is above `FACTORIAL_MAX_INPUT` (10^6).
         Error: Propagated from the arithmetic.
 
     Notes:
@@ -457,7 +459,7 @@ def double_factorial(n: BigInt) raises -> BigInt:
             function="double_factorial()",
         )
     if n > BigInt(FACTORIAL_MAX_INPUT):
-        raise ValueError(
+        raise OverflowError(
             message=(
                 "Double factorial argument is too large to compute (must be"
                 " <= 10^6)."
