@@ -3228,7 +3228,10 @@ There are two rules.
 2. Within one type, `*`, `/` and `round()` round once, half to even unless you
    give another mode. `+`, `-` and `x * n` with an integer are exact.
 
-Two types with another precision or scale are different types. The compiler
+`Int(x)` cuts the decimal places off and `Float64(x)` takes the nearest binary
+fraction. Those two leave the decimal world, so the rules do not cover them.
+
+Types with a different precision or scale are different types. The compiler
 refuses `price + rate` if their types differ, because a hidden conversion could
 round. The next pages show what to write instead.
 
@@ -3259,15 +3262,33 @@ print(a)                                # 0.10
 print(Price("1.2300"))                  # 1.23
 print(Price("1.239", rounding_mode=.half_even))   # 1.24
 print(Price("1.234,56", separator=".", decimal_point=","))  # 1234.56
-try:
-    print(Price("1.239"))
-except e:
-    print("ValueError")                 # the 9 would be lost
+comptime VAT: FixedPointDecimal[5, 4] = 0.19
+print(VAT)                              # 0.1900
 ```
 
+`Price("1.239")` raises, and the error says what to do:
+
+```text
+"1.239" has more decimal places than FixedPointDecimal[12, 2] keeps, which is 2.
+Name a rounding mode, such as `.half_even`, to round it.
+```
+
+A constant needs the literal form, as above: reading text can raise, which a
+`comptime` value must not.
+
+With `separator="."` and `decimal_point=","`, the text `1.5` is fifteen. Give
+these arguments only for text that is written that way.
+
 `Price(x)` does not take a `Float64` variable, since a binary fraction such as
-`0.1` is not exactly one tenth. Go through a `Decimal`, which shows what the
-number is, and round that.
+`0.1` is not exactly one tenth. Go through a `Decimal` and round:
+
+```mojo
+comptime Price = FixedPointDecimal[12, 2]
+var f = Float64(0.1) * 3
+var d = Decimal.from_float_scalar(f)
+print(d)                                                    # 0.30000000000000004
+print(Price.from_bigdecimal(d, rounding_mode=.half_even))   # 0.30
+```
 
 <!-- mdbook: page file="fixedpoint/arithmetic.md" -->
 ### Arithmetic (FixedPointDecimal)
@@ -3281,17 +3302,24 @@ var b = Price("3.00")
 print(a + b, a - b)                     # 13.00 7.00
 print(a / b, a // b, a % b)             # 3.33 3.00 1.00
 print(a * 3, a / 4, a + 1)              # 30.00 2.50 11.00
-print(Price("0.05") * Price("0.05"))    # 0.00
+print(a * 1.5, a / 1.5)                 # 15.00 6.67
 print(a.true_divide(b, .up))            # 3.34
+print(Price("0.05") * Price("0.05"))    # 0.00
+print(Price("1.50") * 0.19)             # 0.28
 ```
 
 The product of two prices has four decimal places, and `*` keeps two of them.
-That is why `0.05 * 0.05` is `0.00`. For a tax or a discount, use `multiply_to`
-below.
+That is why `0.05 * 0.05` is `0.00`. `1.50 * 0.19` is `0.285`, which half to even
+makes `0.28`; most tax rules want `0.29`. For a tax or a discount, use
+`multiply_to` below.
+
+A literal is read as the type of the number beside it, so `a * 0.0825` does not
+compile for a price with two decimal places.
 
 `//` cuts toward zero and `%` has the sign of the first number, as with the
-other decimals. An integer variable can be a factor or a divisor, `a * n`. To add
-one, make it a price first: `a + Price(n)`.
+other decimals. For both at once, write `a.__divmod__(b)`; the built-in `divmod`
+does not take the decimal types. An integer variable works in `a * n` and
+`a / n`. For `+`, `-`, `//` and `%`, make it a price first: `a + Price(n)`.
 
 #### Two types <!-- omit from toc -->
 
@@ -3313,11 +3341,15 @@ var tax = Rate("0.1900")
 print(net.multiply_to[12, 2](tax, .half_up))      # 0.29
 print(net.multiply_exact(tax))                    # 0.285000
 print(net.add_exact(tax))                         # 1.6900
+print(Price.from_fixed(net.multiply_exact(tax), rounding_mode=.half_up))  # 0.29
 ```
 
+The last line does the same as the first and names the type only once.
+
 The exact results have a wider type, so they always fit: a sum gets one digit
-more before the point, and a product has the digits of both numbers. The type is
-part of the program, and you can write it out:
+more before the point, and a product has the digits of both numbers. Arrow and
+Spark declare a product with one digit more, so `rescale` it to write such a
+column. The type is part of the program, and you can write it out:
 
 ```mojo
 var net = FixedPointDecimal[12, 2]("1.50")
@@ -3335,12 +3367,21 @@ An exact result with more than 38 digits does not compile. Use `multiply_to`, or
 `price + rate` gives
 
 ```text
-value passed to 'other' cannot be converted from 'FixedPointDecimal[5, 4]' to
-'FixedPointDecimal[12, 2]'
+value passed to 'other' cannot be converted from 'FixedPointDecimal[Int(5), Int(4)]'
+to 'FixedPointDecimal[Int(12), Int(2)]'
 ```
 
 and `price * rate` says that there is no matching method, as `*` takes numbers
 too. Both mean the same: the two types differ. Use a line of the table above.
+
+`price.multiply_to[12, 2](0.0825, .half_up)` does not compile either, because the
+literal has no precision or scale there. Give it a type first:
+
+```mojo
+var price = FixedPointDecimal[12, 2]("19.99")
+var rate: FixedPointDecimal[5, 4] = 0.0825
+print(price.multiply_to[12, 2](rate, .half_up))    # 1.65
+```
 
 #### Round once <!-- omit from toc -->
 
@@ -3355,6 +3396,8 @@ var exact = balance.multiply_exact(rate)
 print(exact.true_divide_to[14, 2](365, .half_up))           # 1.18
 # The same in two steps, rounded twice:
 print((exact / 365).rescale[14, 2](.half_up))               # 1.19
+# Thirty days:
+print((exact * 30).true_divide_to[14, 2](365, .half_up))    # 35.55
 ```
 
 `x.round(1)` rounds to one decimal place and keeps the type. The built-in
@@ -3391,6 +3434,18 @@ def main() raises:
     print(net, tax_amount, net + tax_amount)    # 75.12 6.20 81.32
 ```
 
+Rounding the tax of each line and adding up can give a few cents more or less
+than the tax of the total. The law or the contract says which one to use.
+
+To find the tax inside a price that includes it, divide the exact product once:
+
+```mojo
+var gross = FixedPointDecimal[12, 2]("119.99")
+var rate: FixedPointDecimal[5, 4] = 0.19
+var inside = gross.multiply_exact(rate).true_divide_to[12, 2](rate + 1, .half_up)
+print(inside)                                   # 19.16
+```
+
 #### Splitting a bill <!-- omit from toc -->
 
 A third of `100.00` is `33.33`, and three of them are one cent short. Divide the
@@ -3400,11 +3455,13 @@ cents, and give the cents that are left to the first ones:
 comptime Price = FixedPointDecimal[12, 2]
 var bill = Price("100.00")
 var people = 3
+var parts = List[Price]()
 var share = bill.unscaled() // Int128(people)
 var left = bill.unscaled() % Int128(people)
 for i in range(people):
-    var cents = share + (1 if Int128(i) < left else 0)
-    print(Price.from_unscaled(cents))       # 33.34, 33.33 and 33.33
+    var cents = share + Int128(1 if Int128(i) < left else 0)
+    parts.append(Price.from_unscaled(cents))
+print(parts[0], parts[1], parts[2])         # 33.34 33.33 33.33
 ```
 
 This is for a bill that is not negative.
@@ -3452,6 +3509,14 @@ def main() raises:
     print(with_tax(FixedPointDecimal[18, 4]("10.00"), 0.0825))   # 10.8250
 ```
 
+Mojo compares such types as they are written. In a function over `s` and `t`,
+the types of `a.add_exact(b)` and `b.add_exact(a)` are not the same to it, and
+`==` between the two does not compile. `rebind[type_of(x)](y)` says that they
+are; it does not compile if that is wrong.
+
+A type without digits before the point, such as `FixedPointDecimal[5, 5]`, has no
+1. Generic code works with it until it calls `T.one()`, which does not compile.
+
 #### Columns from Arrow, Parquet and databases <!-- omit from toc -->
 
 A `List[FixedPointDecimal[12, 2]]` has the layout of an Arrow `decimal128(12, 2)`
@@ -3460,8 +3525,9 @@ Arrow uses 16 bytes by default, and Spark exports every decimal that way.
 
 - Mojo wants 16-byte values at addresses that are multiples of 16. Arrow only
   recommends 64 bytes and allows 8, so copy a buffer that is not aligned.
-- Call `is_valid()` on values from another program. It is `False` if the integer
-  has more digits than the type. Such a value gives wrong numbers later.
+- Call `is_valid()` on values from another program, before any arithmetic. It is
+  `False` if the integer has more digits than the type. Such a value gives wrong
+  numbers later.
 - Parquet and Arrow also store short decimals in 4 or 8 bytes. Take those one by
   one with `from_unscaled`, which accepts any integer type:
 
@@ -3476,15 +3542,46 @@ print(prices[0], prices[1], prices[2])      # 19.99 4.50 -0.25
 print(Int32(prices[0].unscaled()))          # 1999
 ```
 
+This copies the bytes of a column into a list:
+
+```mojo
+from std.memory import unsafe_memcpy
+
+comptime Price = FixedPointDecimal[12, 2]
+# 19.99 and -0.25 as an Arrow buffer, 16 bytes each
+var bytes = List[UInt8](length=32, fill=0)
+bytes[0] = 0xCF
+bytes[1] = 0x07
+bytes[16] = 0xE7
+for i in range(17, 32):
+    bytes[i] = 0xFF
+var column = List[Price](length=2, fill=0)
+unsafe_memcpy(
+    dest=column.unsafe_ptr().unsafe_bitcast[UInt8](),
+    src=bytes.unsafe_ptr(),
+    count=32,
+)
+print(column[0], column[1])                 # 19.99 -0.25
+print(column[0].is_valid())                 # True
+```
+
 Up to 9 digits fit in an `Int32` and up to 18 in an `Int64`. `Int32(...)` of a
 larger number drops the high bits without an error.
 
 If the precision and the scale are known only when the program runs, for example
-from the schema of a file, a type cannot hold them. Read the value as a `Decimal`
-with that scale, and convert it with `from_bigdecimal`.
+from the schema of a file, a type cannot hold them. Go through a `Decimal`, which
+is slow for a whole column:
 
-ClickHouse cuts a quotient off instead of rounding it. `true_divide_to` with
-`.down` gives the same result.
+```mojo
+comptime Price = FixedPointDecimal[12, 2]
+var stored = 1999000
+var scale = 5
+print(Price.from_bigdecimal(Decimal(stored).scaleb(-scale)))    # 19.99
+```
+
+Databases round in their own ways. PostgreSQL rounds a half away from zero, which
+is `.half_up`. ClickHouse cuts a quotient off and gives it the scale of the first
+number: `true_divide_to` with that scale and `.down`.
 
 <!-- mdbook: page file="fixedpoint/conversion.md" -->
 ### Conversion and Queries (FixedPointDecimal)
@@ -3503,6 +3600,10 @@ ClickHouse cuts a quotient off instead of rounding it. `true_divide_to` with
 | `is_zero()`, `is_negative()`, `is_positive()` | `Bool`                                 |
 | `is_valid()`                        | `False` only for bad data from another program   |
 | `Price.zero()`, `one()`, `MAX()`, `MIN()` | The values of the type                     |
+
+Some methods of `Dec128` are missing here on purpose. Use `x.round(0, .floor)` and
+`x.round(0, .ceiling)` for a floor and a ceiling, `rescale` for `quantize()`, and
+the built-in `min(x, y)` and `max(x, y)`.
 
 For a root or a logarithm, go through `Decimal` and round once:
 

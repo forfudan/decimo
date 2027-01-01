@@ -51,6 +51,8 @@ def test_operators() raises:
     assert_text(Price("0.05") * Price("0.05"), "0.00")
     assert_text(Price("0.05").multiply(Price("0.05"), .up), "0.01")
     assert_text(a.true_divide(b, .up), "3.34")
+    assert_text(a.multiply(b), "30.00")
+    assert_text(a.true_divide(b), "3.33")
 
 
 def test_operators_with_numbers() raises:
@@ -135,6 +137,15 @@ def test_errors() raises:
         _ = zero.true_divide_to[38, 38](zero, .up)
     with testing.assert_raises(contains="Its largest value is 9999999999.99."):
         _ = Price.MAX() * 2
+    # An error names the function that was called.
+    with testing.assert_raises(contains="FixedPointDecimal.__mul__()"):
+        _ = Price.MAX() * 2
+    with testing.assert_raises(contains="FixedPointDecimal.__truediv__()"):
+        _ = Price.MAX() / 0
+    with testing.assert_raises(contains="FixedPointDecimal.multiply()"):
+        _ = Price.MAX().multiply(Price.MAX())
+    with testing.assert_raises(contains="FixedPointDecimal.multiply_to()"):
+        _ = Price.MAX().multiply_to[5, 2](1, .down)
     # The quotient does not fit, the remainder does.
     var big = FixedPointDecimal[4, 2]("99.99")
     with testing.assert_raises(contains="does not fit"):
@@ -214,6 +225,15 @@ def squares_of[T: Numeric](values: List[T]) raises T.Failure -> T:
     return result^
 
 
+def merge[
+    s: Int, t: Int
+](a: FixedPointDecimal[9, s], b: FixedPointDecimal[9, t]) raises -> Bool:
+    """Compares two sums whose types are written in another order."""
+    var x = a.add_exact(b)
+    var y = b.add_exact(a)
+    return x == rebind[type_of(x)](y)
+
+
 def test_generic_code() raises:
     """Functions over any precision, and over any numeric type."""
     assert_text(add_in_any_type(Price(5), Rate(1.5)), "6.50")
@@ -222,6 +242,9 @@ def test_generic_code() raises:
         Price(5), Rate(1.5)
     )
     assert_text(product, "7.500000")
+    testing.assert_true(
+        merge(FixedPointDecimal[9, 2](1.25), FixedPointDecimal[9, 3](0.125))
+    )
 
     # A type without digits before the point has no 1, but it is numeric.
     var parts = List[FixedPointDecimal[5, 5]](length=3, fill=0.25)
@@ -298,6 +321,32 @@ def test_wide_intermediates() raises:
     # Scaling 2^90 up by 38 digits does not wrap.
     with testing.assert_raises(contains="does not fit"):
         _ = Whole("1237940039285380274899124224").rescale[38, 38]()
+
+
+def test_quotients_at_the_limit() raises:
+    """Quotients next to the first number that does not fit, and to a half."""
+    comptime Small = FixedPointDecimal[3, 1]
+    comptime Wide = FixedPointDecimal[6, 3]
+    # 99.949, 99.950 and 99.951 to one place.
+    assert_text(Wide("99.949").true_divide_to[3, 1](1, .half_up), "99.9")
+    for text in ["99.950", "99.951"]:
+        with testing.assert_raises(contains="does not fit"):
+            _ = Wide(text).true_divide_to[3, 1](1, .half_up)
+    assert_text(Wide("99.950").true_divide_to[3, 1](1, .half_down), "99.9")
+    assert_text(Wide("99.850").true_divide_to[3, 1](1, .half_even), "99.8")
+    testing.assert_true(Small.MAX() == 99.9)
+    # A shift above 38, where the dividend is checked first.
+    comptime Tiny = FixedPointDecimal[38, 38]
+    assert_text(
+        Tiny("1E-38").true_divide_to[38, 38](Tiny(0.1), .down),
+        "0." + "0" * 36 + "10",
+    )
+    assert_text(
+        Whole(1).true_divide_to[38, 1](Tiny("1E-36"), .down),
+        "1" + "0" * 36 + ".0",
+    )
+    with testing.assert_raises(contains="does not fit"):
+        _ = Whole(1).true_divide_to[38, 1](Tiny("1E-37"), .down)
 
 
 def test_round() raises:

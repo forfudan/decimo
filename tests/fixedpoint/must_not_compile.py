@@ -23,21 +23,55 @@ comptime Rate = FixedPointDecimal[5, 4]
 MIXED = "def main() raises:\n    var a = Price(1)\n    var b = Rate(1)\n    _ = "
 LINE = "def main() raises:\n    var a = Price(1)\n    "
 
+# What the compiler says about a value of another fixed-point type. Each text
+# names the type, so that an unrelated error does not count.
+OTHER_TYPE = "' to 'FixedPointDecimal["
+
 # name, program, a part of the message (None if the program must compile)
 CASES = [
     ("same type", MIXED + "a + b.rescale[12, 2]()\n", None),
     ("literals", LINE + "print(a * 2 + 1.25)\n", None),
-    ("add two types", MIXED + "a + b\n", "error:"),
-    ("subtract two types", MIXED + "a - b\n", "error:"),
-    ("multiply two types", MIXED + "a * b\n", "error:"),
-    ("divide two types", MIXED + "a / b\n", "error:"),
-    ("compare two types", MIXED + "a < b\n", "error:"),
-    ("equality of two types", MIXED + "a == b\n", "error:"),
+    (
+        "types that are the same for these numbers only",
+        "def merge[s: Int, t: Int](a: FixedPointDecimal[9, s], "
+        "b: FixedPointDecimal[9, t]):\n"
+        "    var x = a.add_exact(b)\n    var y = b.add_exact(a)\n"
+        "    print(x == y)\n\n\n"
+        "def main():\n    merge(FixedPointDecimal[9, 2](1), "
+        "FixedPointDecimal[9, 3](1))\n",
+        OTHER_TYPE,
+    ),
+    ("add two types", MIXED + "a + b\n", OTHER_TYPE),
+    ("subtract two types", MIXED + "a - b\n", OTHER_TYPE),
+    ("multiply two types", MIXED + "a * b\n", OTHER_TYPE),
+    ("divide two types", MIXED + "a / b\n", OTHER_TYPE),
+    ("compare two types", MIXED + "a < b\n", OTHER_TYPE),
+    ("equate two types", MIXED + "a == b\n", OTHER_TYPE),
+    ("floor-divide two types", MIXED + "a // b\n", OTHER_TYPE),
+    ("remainder of two types", MIXED + "a % b\n", OTHER_TYPE),
+    ("add in place", MIXED + "a\n    a += b\n", OTHER_TYPE),
+    (
+        "two types in generic code",
+        "def f[p: Int, s: Int, t: Int](a: FixedPointDecimal[p, s], "
+        "b: FixedPointDecimal[p, t]) raises:\n    _ = a + b\n\n\n"
+        "def main():\n    pass\n",
+        OTHER_TYPE,
+    ),
     (
         "two types in a function that is not called",
         "def f(a: Price, b: Rate) raises -> Price:\n    return a + b\n\n\n"
         "def main():\n    pass\n",
-        "error:",
+        OTHER_TYPE,
+    ),
+    (
+        "multiply_to with a decimal literal",
+        LINE + "print(a.multiply_to[12, 2](0.0825, .half_up))\n",
+        "give the decimal literal a type first",
+    ),
+    (
+        "true_divide_to with a decimal literal",
+        LINE + "print(a.true_divide_to[12, 2](0.0825, .half_up))\n",
+        "give the decimal literal a type first",
     ),
     (
         "too many decimal places",
@@ -68,7 +102,7 @@ CASES = [
     (
         "unscaled literal too large",
         LINE + f"a = Price.from_unscaled({2**256 + 5})\n    print(a)\n",
-        "does not fit in this FixedPointDecimal",
+        "the unscaled value does not fit",
     ),
     (
         "factor too large",
@@ -98,12 +132,17 @@ CASES = [
     (
         "39 digits",
         "def main() raises:\n    print(FixedPointDecimal[39, 2].zero())\n",
-        "must be 1 to 38",
+        "must be 1 to 38, and the scale",
     ),
     (
         "scale above precision",
         "def main() raises:\n    print(FixedPointDecimal[5, 6].zero())\n",
-        "must be 0 to its precision",
+        "must be 1 to 38, and the scale",
+    ),
+    (
+        "negative scale",
+        "def main() raises:\n    print(FixedPointDecimal[12, -1](5))\n",
+        "must be 1 to 38, and the scale",
     ),
     (
         "exact product above 38 digits",

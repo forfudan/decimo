@@ -49,7 +49,7 @@ from decimo.str import rjust, shortened
 
 @no_inline
 def does_not_fit(
-    precision: Int, scale: Int, function: String, value: String = ""
+    precision: Int, scale: Int, function: StaticString, value: String = ""
 ) -> BaseError:
     """The error for a number with too many digits.
 
@@ -73,13 +73,13 @@ def does_not_fit(
             text_of(power_of_10[DType.uint128](precision) - 1, scale, False),
             ".",
         ),
-        function=function,
+        function=String(function),
     )
 
 
 @no_inline
 def loses_digits(
-    value: String, precision: Int, scale: Int, function: String
+    value: String, precision: Int, scale: Int, function: StaticString
 ) -> BaseError:
     """The error for a conversion that would have to round.
 
@@ -103,12 +103,12 @@ def loses_digits(
             scale,
             ". Name a rounding mode, such as `.half_even`, to round it.",
         ),
-        function=function,
+        function=String(function),
     )
 
 
 @no_inline
-def divides_by_zero(function: String) -> BaseError:
+def divides_by_zero(function: StaticString) -> BaseError:
     """The error for a divisor of zero.
 
     Args:
@@ -117,7 +117,9 @@ def divides_by_zero(function: String) -> BaseError:
     Returns:
         The error.
     """
-    return ZeroDivisionError(message="Division by zero.", function=function)
+    return ZeroDivisionError(
+        message="Division by zero.", function=String(function)
+    )
 
 
 # ===----------------------------------------------------------------------=== #
@@ -184,7 +186,7 @@ def drop_digits(
 
     Args:
         value: The magnitude.
-        count: How many digits to remove, 0 to 76.
+        count: How many digits to remove, 0 to 77.
         sign: Whether the number is negative.
         rounding_mode: How to round.
 
@@ -210,7 +212,11 @@ def drop_digits(
 
 @always_inline
 def raise_scale(
-    value: UInt256, places: Int, precision: Int, scale: Int, function: String
+    value: UInt256,
+    places: Int,
+    precision: Int,
+    scale: Int,
+    function: StaticString,
 ) raises BaseError -> UInt128:
     """Appends zeros to a magnitude.
 
@@ -240,7 +246,7 @@ def change_scale(
     scale: Int,
     sign: Bool,
     rounding_mode: RoundingMode,
-    function: String,
+    function: StaticString,
 ) raises BaseError -> UInt128:
     """Brings a magnitude to another scale and rounds once.
 
@@ -276,7 +282,7 @@ def change_scale_exactly(
     precision: Int,
     scale: Int,
     sign: Bool,
-    function: String,
+    function: StaticString,
 ) raises BaseError -> UInt128:
     """Brings a magnitude to another scale and refuses to round.
 
@@ -301,12 +307,15 @@ def change_scale_exactly(
         )
     var step = power_of_10[DType.uint128](from_scale - scale)
     var result = value // step
+    # A number that is too large is an overflow, whatever its decimal places.
+    if result >= power_of_10[DType.uint128](precision):
+        raise does_not_fit(
+            precision, scale, function, text_of(value, from_scale, sign)
+        )
     if result * step != value:
         raise loses_digits(
             text_of(value, from_scale, sign), precision, scale, function
         )
-    if result >= power_of_10[DType.uint128](precision):
-        raise does_not_fit(precision, scale, function)
     return result
 
 
@@ -340,7 +349,7 @@ def divide(
     scale: Int,
     sign: Bool,
     rounding_mode: RoundingMode,
-    function: String,
+    function: StaticString,
 ) raises BaseError -> UInt128:
     """The quotient `a * 10^shift / b`, rounded once.
 
@@ -457,7 +466,7 @@ def magnitude_of_digits(
     sign: Bool,
     rounding_mode: Optional[RoundingMode],
     text: StringSpan,
-    function: String,
+    function: StaticString,
 ) raises BaseError -> UInt128:
     """The magnitude of a number that is given by its decimal digits.
 

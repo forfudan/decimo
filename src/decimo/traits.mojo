@@ -19,9 +19,9 @@ Traits describing what Decimo's number types can do.
 
 These exist so that code outside Decimo can be written once and run over
 `BigInt`, `BigDecimal`, `BigFloat`, `Decimal128`, `FixedPointDecimal`,
-`BigComplex` and `Rational` alike - a matrix library being the motivating case. Mojo's trait conformance is nominal 
-and has to be declared where the struct is defined, so the traits live here 
-rather than in the consumer.
+`BigComplex` and `Rational` alike - a matrix library being the motivating case.
+Mojo's trait conformance is nominal and has to be declared where the struct is
+defined, so the traits live here rather than in the consumer.
 
 `Numeric` covers all of them, division included. Integer division is closed 
 as long as it is understood the way Mojo's own `Int` understands it: 

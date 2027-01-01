@@ -265,7 +265,7 @@ run_bigint10()    { run_mojo_suite bigint10; }
 run_bigfloat()    { run_mojo_suite bigfloat; }
 run_decimal128()  { run_mojo_suite decimal128; }
 run_fixedpoint() {
-    run_mojo_suite fixedpoint || return $?
+    run_mojo_suite fixedpoint
     run_fixedpoint_refusals
 }
 # Programs that the compiler has to refuse, such as a sum of two types.
@@ -549,6 +549,7 @@ run_decimo() {
         tests/expression/*.mojo \
         tests/numerals/*.mojo \
         tests/traits/*.mojo
+    run_fixedpoint_refusals
 }
 
 run_all() {

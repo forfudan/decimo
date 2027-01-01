@@ -4,7 +4,10 @@
 Every fenced ```mojo block is compiled and run against the working tree, and
 each `print(...)` whose trailing comment names a value is compared with the
 line that print actually produced. A comment that only describes the result
-in prose is left alone, so this checks the facts and not the wording.
+in prose is left alone, so this checks the facts and not the wording. A block
+without such a value is run too, so that an example that does not compile is
+found. It may use a name from an earlier block, or show a struct on its own; that
+is not an error.
 
 Usage:
     python3 scripts/check_doc_examples.py README.md docs/user_manual.md ...
@@ -27,6 +30,7 @@ import re
 import subprocess
 import sys
 import tempfile
+from concurrent.futures import ThreadPoolExecutor
 
 # A claim worth checking looks like a value: a number, a bool, a quoted
 # string, one of the special values. Anything else is prose about the result.
@@ -83,73 +87,105 @@ def value_of(claim):
     return candidate.strip('"')
 
 
+def split_imports(body):
+    """The import statements of a block, and its other lines."""
+    imports, rest = [], []
+    k = 0
+    while k < len(body):
+        if body[k].startswith(("from ", "import ")):
+            statement = body[k]
+            # An import can go on over several lines.
+            while statement.count("(") > statement.count(")"):
+                k += 1
+                statement += "\n" + body[k]
+            imports.append(statement)
+        else:
+            rest.append(body[k])
+        k += 1
+    return imports, rest
+
+
 def source_of(body, carried):
-    """The runnable program for one block, and whether it was a fragment."""
+    """The runnable program for one block."""
     text = "\n".join(body)
     if "def main" in text:
-        return text, False
-    head = [l for l in body if l.startswith(("from ", "import "))]
-    rest = [l for l in body if not l.startswith(("from ", "import "))]
+        return text
+    head, rest = split_imports(body)
     return (
         "from decimo.prelude import *\n"
         + "\n".join(carried + head)
         + "\n\n\ndef main() raises:\n"
-        + "\n".join("    " + l for l in rest),
-        True,
+        + "\n".join("    " + l for l in rest)
+        + "\n    pass"
     )
+
+
+def check_block(path, directory, start, body, carried):
+    """Runs one block. Returns what is wrong with it."""
+    claims = claims_of(body)
+    has_value = any(value_of(c) for c in claims)
+    text = source_of(body, carried)
+    name = os.path.join(directory, "%s_%d.mojo" % (os.path.basename(path)[:-3], start))
+    with open(name, "w", encoding="utf-8") as f:
+        f.write(text + "\n")
+    try:
+        run = subprocess.run(
+            ["pixi", "run", "one", name],
+            capture_output=True,
+            text=True,
+            timeout=600,
+        )
+    except subprocess.TimeoutExpired:
+        return ["%s:%d: the example did not finish" % (path, start)]
+    if run.returncode != 0:
+        if "raises" in "\n".join(body):
+            return []
+        errors = [l for l in run.stderr.split("\n") if "error:" in l]
+        if not has_value and any(
+            "unknown declaration" in l or "struct inside a function" in l
+            for l in errors
+        ):
+            return []
+        return [
+            "%s:%d: the example did not run -- %s"
+            % (path, start, errors[0][-160:] if errors else "see above")
+        ]
+    got = [l for l in run.stdout.split("\n") if not l.startswith("\N{SPARKLES}")]
+    while got and got[-1] == "":
+        got.pop()
+    wrong = []
+    for k, claim in enumerate(claims):
+        value = value_of(claim)
+        if value is None:
+            continue
+        if "try:" in "\n".join(body):
+            # Only one of the branches prints, so the lines do not count up.
+            if not any(value in line for line in got):
+                wrong.append("%s:%d: no line is %r" % (path, start, value))
+            continue
+        line = got[k] if k < len(got) else "<nothing printed>"
+        if value not in line and line not in value:
+            wrong.append(
+                "%s:%d: print %d claims %r and prints %r"
+                % (path, start, k, value, line)
+            )
+    return wrong
 
 
 def check(path, directory):
     """Checks one file. Returns the number of disagreements."""
+    jobs = []
     carried = []
-    wrong = 0
     for start, body in blocks_of(path):
-        claims = claims_of(body)
-        text, fragment = source_of(body, carried)
-        carried += [l for l in body if l.startswith("from decimo")]
-        if not any(value_of(c) for c in claims):
-            continue
-        name = os.path.join(
-            directory, "%s_%d.mojo" % (os.path.basename(path)[:-3], start)
-        )
-        with open(name, "w", encoding="utf-8") as f:
-            f.write(text + "\n")
-        try:
-            run = subprocess.run(
-                ["pixi", "run", "one", name],
-                capture_output=True,
-                text=True,
-                timeout=600,
-            )
-        except subprocess.TimeoutExpired:
-            print("%s:%d: the example did not finish" % (path, start))
-            wrong += 1
-            continue
-        if run.returncode != 0:
-            if "raises" in "\n".join(body):
-                continue
-            errors = [l for l in run.stderr.split("\n") if "error:" in l]
-            print(
-                "%s:%d: the example did not run -- %s"
-                % (path, start, errors[0][:120] if errors else "see above")
-            )
-            wrong += 1
-            continue
-        got = [l for l in run.stdout.split("\n") if not l.startswith("\N{SPARKLES}")]
-        while got and got[-1] == "":
-            got.pop()
-        for k, claim in enumerate(claims):
-            value = value_of(claim)
-            if value is None:
-                continue
-            line = got[k] if k < len(got) else "<nothing printed>"
-            if value not in line and line not in value:
-                print(
-                    "%s:%d: print %d claims %r and prints %r"
-                    % (path, start, k, value, line)
-                )
-                wrong += 1
-    return wrong
+        jobs.append((path, directory, start, body, list(carried)))
+        carried += [l for l in split_imports(body)[0] if l.startswith("from decimo")]
+    # Each block takes up to 1 GB while it compiles.
+    with ThreadPoolExecutor(min(6, os.cpu_count() or 1)) as pool:
+        results = list(pool.map(lambda job: check_block(*job), jobs))
+    problems = [line for result in results for line in result]
+    for line in problems:
+        print(line)
+    return len(problems)
 
 
 def main():

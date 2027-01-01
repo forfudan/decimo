@@ -46,6 +46,15 @@ def _larger(a: Int, b: Int) -> Int:
     return a if a > b else b
 
 
+def _ten_to(exponent: Int) -> Int256:
+    """A power of ten for the compiler, and 1 for a negative exponent.
+
+    The compiler works out constants before it looks at the checks, so with
+    `[12, -1]` a negative power would hide the message about the parameters.
+    """
+    return Int256(10) ** max(exponent, 0)
+
+
 @always_inline
 def _checked_int(value: IntLiteral) -> Int:
     """An integer literal as an `Int`, if it fits.
@@ -57,12 +66,6 @@ def _checked_int(value: IntLiteral) -> Int:
         V >= -9223372036854775808 and V <= 9223372036854775807
     ), "the integer does not fit in an Int; write it as a value of the type"
     return Int(value)
-
-
-@always_inline
-def _magnitude_of_int(value: Int) -> UInt128:
-    """The magnitude of an `Int`, the smallest one included."""
-    return UInt128(-Int128(value)) if value < 0 else UInt128(value)
 
 
 struct FixedPointDecimal[precision: Int, scale: Int](
@@ -99,7 +102,7 @@ struct FixedPointDecimal[precision: Int, scale: Int](
 
     Notes:
 
-    Two types with another precision or scale are different types, and an
+    Types with a different precision or scale are different types, and an
     operator does not accept a value of each: a hidden conversion could round.
     The compiler refuses it. Say what you want instead:
 
@@ -125,6 +128,20 @@ struct FixedPointDecimal[precision: Int, scale: Int](
 
     comptime Storage = Int128
     """The type of the unscaled value."""
+
+    comptime _IS_TYPE = 1 <= Self.precision <= 38 and (
+        0 <= Self.scale <= Self.precision
+    )
+    """Whether the parameters are allowed.
+
+    Every value is made by a constructor that checks it.
+    """
+
+    comptime _NOT_A_TYPE = (
+        "the precision of a FixedPointDecimal must be 1 to 38, and the scale"
+        " 0 to the precision"
+    )
+    """What the compiler says if they are not."""
 
     comptime _LIMIT = Int128(10) ** Self.precision
     """The first magnitude that does not fit."""
@@ -155,6 +172,7 @@ struct FixedPointDecimal[precision: Int, scale: Int](
         Returns:
             The value 1.
         """
+        comptime assert Self._IS_TYPE, Self._NOT_A_TYPE
         comptime assert (
             Self.scale < Self.precision
         ), "1 does not fit in a type without digits before the decimal point"
@@ -168,6 +186,7 @@ struct FixedPointDecimal[precision: Int, scale: Int](
         Returns:
             The value with the digit 9 in every place.
         """
+        comptime assert Self._IS_TYPE, Self._NOT_A_TYPE
         return Self(_unscaled=Self._LIMIT - 1)
 
     @always_inline
@@ -178,6 +197,7 @@ struct FixedPointDecimal[precision: Int, scale: Int](
         Returns:
             The negative of `MAX()`.
         """
+        comptime assert Self._IS_TYPE, Self._NOT_A_TYPE
         return Self(_unscaled=1 - Self._LIMIT)
 
     # ===------------------------------------------------------------------=== #
@@ -193,12 +213,7 @@ struct FixedPointDecimal[precision: Int, scale: Int](
         Args:
             _unscaled: The unscaled value, which must fit.
         """
-        comptime assert (
-            1 <= Self.precision and Self.precision <= 38
-        ), "the precision of a FixedPointDecimal must be 1 to 38"
-        comptime assert (
-            0 <= Self.scale and Self.scale <= Self.precision
-        ), "the scale of a FixedPointDecimal must be 0 to its precision"
+        comptime assert Self._IS_TYPE, Self._NOT_A_TYPE
         self._unscaled = _unscaled
 
     @always_inline
@@ -211,15 +226,16 @@ struct FixedPointDecimal[precision: Int, scale: Int](
         Args:
             value: The literal.
         """
+        comptime assert Self._IS_TYPE, Self._NOT_A_TYPE
         comptime V = type_of(value)()
         # The literal itself is compared, as a conversion drops high bits.
         comptime assert (
             V > -100000000000000000000000000000000000000
             and V < 100000000000000000000000000000000000000
         ), "the number does not fit in this FixedPointDecimal"
-        comptime UNSCALED = Int256(V) * Int256(10) ** Self.scale
-        comptime assert (
-            abs(UNSCALED) < Int256(10) ** Self.precision
+        comptime UNSCALED = Int256(V) * _ten_to(Self.scale)
+        comptime assert abs(UNSCALED) < _ten_to(
+            Self.precision
         ), "the number does not fit in this FixedPointDecimal"
         self = Self(_unscaled=Int128(UNSCALED))
 
@@ -235,6 +251,7 @@ struct FixedPointDecimal[precision: Int, scale: Int](
         Args:
             value: The literal.
         """
+        comptime assert Self._IS_TYPE, Self._NOT_A_TYPE
         comptime V = type_of(value)()
         comptime assert (
             V > -100000000000000000000000000000000000000.0
@@ -242,7 +259,7 @@ struct FixedPointDecimal[precision: Int, scale: Int](
         ), "the number does not fit in this FixedPointDecimal"
         comptime AT_38 = V * 100000000000000000000000000000000000000.0
         comptime WHOLE = type_of(AT_38.__int_literal__())()
-        comptime STEP = Int256(10) ** (38 - Self.scale)
+        comptime STEP = _ten_to(38 - Self.scale)
         comptime UNSCALED = Int256(WHOLE) // STEP
         comptime assert AT_38 == FloatLiteral(
             WHOLE
@@ -251,8 +268,8 @@ struct FixedPointDecimal[precision: Int, scale: Int](
             " keeps; for a product, use multiply_to() with a value of a type"
             " that keeps them"
         )
-        comptime assert (
-            abs(UNSCALED) < Int256(10) ** Self.precision
+        comptime assert abs(UNSCALED) < _ten_to(
+            Self.precision
         ), "the number does not fit in this FixedPointDecimal"
         self = Self(_unscaled=Int128(UNSCALED))
 
@@ -276,10 +293,14 @@ struct FixedPointDecimal[precision: Int, scale: Int](
         comptime if not dtype.is_signed():
             # Only a `UInt256` can lose its sign bit.
             if wide < 0:
-                raise Self._does_not_fit("FixedPointDecimal.__init__()")
+                raise Self._does_not_fit(
+                    "FixedPointDecimal.__init__()", String(value)
+                )
         comptime LIMIT = Int256(10) ** (Self.precision - Self.scale)
         if wide >= LIMIT or wide <= -LIMIT:
-            raise Self._does_not_fit("FixedPointDecimal.__init__()")
+            raise Self._does_not_fit(
+                "FixedPointDecimal.__init__()", String(value)
+            )
         self = Self(_unscaled=Int128(wide) * Int128(10) ** Self.scale)
 
     def __init__(
@@ -304,10 +325,12 @@ struct FixedPointDecimal[precision: Int, scale: Int](
         """
         if separator or decimal_point != ".":
             self = Self._read(
-                plain_number(value, separator, decimal_point), None
+                plain_number(value, separator, decimal_point),
+                None,
+                "FixedPointDecimal.__init__()",
             )
         else:
-            self = Self._read(value, None)
+            self = Self._read(value, None, "FixedPointDecimal.__init__()")
 
     def __init__(
         out self,
@@ -332,10 +355,14 @@ struct FixedPointDecimal[precision: Int, scale: Int](
         """
         if separator or decimal_point != ".":
             self = Self._read(
-                plain_number(value, separator, decimal_point), rounding_mode
+                plain_number(value, separator, decimal_point),
+                rounding_mode,
+                "FixedPointDecimal.__init__()",
             )
         else:
-            self = Self._read(value, rounding_mode)
+            self = Self._read(
+                value, rounding_mode, "FixedPointDecimal.__init__()"
+            )
 
     # ===------------------------------------------------------------------=== #
     # Constructing methods that are not dunders
@@ -356,7 +383,7 @@ struct FixedPointDecimal[precision: Int, scale: Int](
                 0 beyond the scale.
             OverflowError: If the number does not fit.
         """
-        return Self._read(value, None)
+        return Self._read(value, None, "FixedPointDecimal.from_string()")
 
     @staticmethod
     def from_string(
@@ -375,11 +402,15 @@ struct FixedPointDecimal[precision: Int, scale: Int](
             ValueError: If the text is not a number.
             OverflowError: If the number does not fit.
         """
-        return Self._read(value, rounding_mode)
+        return Self._read(
+            value, rounding_mode, "FixedPointDecimal.from_string()"
+        )
 
     @staticmethod
     def _read(
-        value: StringSpan, rounding_mode: Optional[RoundingMode]
+        value: StringSpan,
+        rounding_mode: Optional[RoundingMode],
+        function: StaticString,
     ) raises BaseError -> Self:
         """Reads a number, and rounds it if there is a mode."""
         var digits, from_scale, sign = parse_numeric_string(value)
@@ -392,7 +423,7 @@ struct FixedPointDecimal[precision: Int, scale: Int](
                 sign,
                 rounding_mode,
                 value,
-                "FixedPointDecimal.from_string()",
+                function,
             ),
             sign,
         )
@@ -421,9 +452,15 @@ struct FixedPointDecimal[precision: Int, scale: Int](
         var wide = value.cast[DType.int256]()
         comptime if not dtype.is_signed():
             if wide < 0:
-                raise Self._does_not_fit("FixedPointDecimal.from_unscaled()")
+                raise Self._does_not_fit(
+                    "FixedPointDecimal.from_unscaled()",
+                    String("The unscaled value ", value),
+                )
         if wide >= Int256(Self._LIMIT) or wide <= -Int256(Self._LIMIT):
-            raise Self._does_not_fit("FixedPointDecimal.from_unscaled()")
+            raise Self._does_not_fit(
+                "FixedPointDecimal.from_unscaled()",
+                String("The unscaled value ", value),
+            )
         return Self(_unscaled=Int128(wide))
 
     @always_inline
@@ -439,10 +476,16 @@ struct FixedPointDecimal[precision: Int, scale: Int](
         Returns:
             The number.
         """
-        comptime UNSCALED = FixedPointDecimal[Self.precision, 0](
-            type_of(value)()
-        )
-        return Self(_unscaled=UNSCALED._unscaled)
+        comptime assert Self._IS_TYPE, Self._NOT_A_TYPE
+        comptime V = type_of(value)()
+        comptime assert (
+            V > -100000000000000000000000000000000000000
+            and V < 100000000000000000000000000000000000000
+        ), "the unscaled value does not fit in this FixedPointDecimal"
+        comptime assert abs(Int256(V)) < _ten_to(
+            Self.precision
+        ), "the unscaled value does not fit in this FixedPointDecimal"
+        return Self(_unscaled=Int128(Int256(V)))
 
     @staticmethod
     def from_fixed[
@@ -568,7 +611,9 @@ struct FixedPointDecimal[precision: Int, scale: Int](
             ValueError: If a digit other than 0 would be lost.
             OverflowError: If the number does not fit.
         """
-        return Self._read(String(value), None)
+        return Self._read(
+            String(value), None, "FixedPointDecimal.from_bigdecimal()"
+        )
 
     @staticmethod
     def from_bigdecimal(
@@ -586,7 +631,11 @@ struct FixedPointDecimal[precision: Int, scale: Int](
         Raises:
             OverflowError: If the number does not fit.
         """
-        return Self._read(String(value), rounding_mode)
+        return Self._read(
+            String(value),
+            rounding_mode,
+            "FixedPointDecimal.from_bigdecimal()",
+        )
 
     # ===------------------------------------------------------------------=== #
     # Internal helpers
@@ -606,10 +655,10 @@ struct FixedPointDecimal[precision: Int, scale: Int](
         return Self(_unscaled=-Int128(value) if sign else Int128(value))
 
     @staticmethod
-    def _does_not_fit(function: String) -> BaseError:
+    def _does_not_fit(function: StaticString, value: String = "") -> BaseError:
         """The error for a number that does not fit in this type."""
         return fixed_arithmetics.does_not_fit(
-            Self.precision, Self.scale, function
+            Self.precision, Self.scale, function, value
         )
 
     @always_inline
@@ -625,8 +674,73 @@ struct FixedPointDecimal[precision: Int, scale: Int](
         if (b >= 0 and a >= Self._LIMIT - b) or (
             b < 0 and a <= -Self._LIMIT - b
         ):
-            raise Self._does_not_fit(String(function))
+            raise Self._does_not_fit(function)
         return Self(_unscaled=a + b)
+
+    @always_inline
+    @staticmethod
+    def _from_int(value: Int) -> FixedPointDecimal[19, 0]:
+        """Any `Int` as a fixed-point number, whose 19 digits always hold it."""
+        return {_unscaled = Int128(value)}
+
+    @always_inline
+    def _multiply[
+        other_precision: Int,
+        other_scale: Int,
+        //,
+        to_precision: Int,
+        to_scale: Int,
+    ](
+        self,
+        other: FixedPointDecimal[other_precision, other_scale],
+        rounding_mode: RoundingMode,
+        function: StaticString,
+    ) raises BaseError -> FixedPointDecimal[to_precision, to_scale]:
+        """The product, rounded once. Every rounded product is made here."""
+        var sign = (self._unscaled < 0) != (other._unscaled < 0)
+        return FixedPointDecimal[to_precision, to_scale]._from_magnitude(
+            fixed_arithmetics.change_scale(
+                fixed_arithmetics.multiply(
+                    self._magnitude(), other._magnitude()
+                ),
+                Self.scale + other_scale,
+                to_precision,
+                to_scale,
+                sign,
+                rounding_mode,
+                function,
+            ),
+            sign,
+        )
+
+    @always_inline
+    def _divide[
+        other_precision: Int,
+        other_scale: Int,
+        //,
+        to_precision: Int,
+        to_scale: Int,
+    ](
+        self,
+        other: FixedPointDecimal[other_precision, other_scale],
+        rounding_mode: RoundingMode,
+        function: StaticString,
+    ) raises BaseError -> FixedPointDecimal[to_precision, to_scale]:
+        """The quotient, rounded once. Every rounded quotient is made here."""
+        var sign = (self._unscaled < 0) != (other._unscaled < 0)
+        return FixedPointDecimal[to_precision, to_scale]._from_magnitude(
+            fixed_arithmetics.divide(
+                self._magnitude(),
+                other._magnitude(),
+                to_scale + other_scale - Self.scale,
+                to_precision,
+                to_scale,
+                sign,
+                rounding_mode,
+                function,
+            ),
+            sign,
+        )
 
     # ===------------------------------------------------------------------=== #
     # Conversion to other types, and text
@@ -645,8 +759,8 @@ struct FixedPointDecimal[precision: Int, scale: Int](
         """Whether the stored integer fits the precision.
 
         It always does, unless the value was read from memory that another
-        program has filled. Arithmetic with one that does not fit gives wrong
-        numbers.
+        program has filled. Check such a value before any arithmetic, which
+        would give a wrong number that can look valid.
 
         Returns:
             True if the value has at most `precision` digits.
@@ -1018,7 +1132,9 @@ struct FixedPointDecimal[precision: Int, scale: Int](
         Raises:
             OverflowError: If the product does not fit.
         """
-        return self.multiply(other, .half_even)
+        return self._multiply[Self.precision, Self.scale](
+            other, .half_even, "FixedPointDecimal.__mul__()"
+        )
 
     @always_inline
     def __truediv__(self, other: Self) raises BaseError -> Self:
@@ -1034,7 +1150,9 @@ struct FixedPointDecimal[precision: Int, scale: Int](
             ZeroDivisionError: If the divisor is zero.
             OverflowError: If the quotient does not fit.
         """
-        return self.true_divide(other, .half_even)
+        return self._divide[Self.precision, Self.scale](
+            other, .half_even, "FixedPointDecimal.__truediv__()"
+        )
 
     def __floordiv__(self, other: Self) raises BaseError -> Self:
         """Returns the whole part of the quotient, cut off toward zero, as the
@@ -1103,13 +1221,13 @@ struct FixedPointDecimal[precision: Int, scale: Int](
 
     @always_inline
     def multiply(
-        self, other: Self, rounding_mode: RoundingMode
+        self, other: Self, rounding_mode: RoundingMode = .half_even
     ) raises BaseError -> Self:
         """Multiplies two numbers of this type and rounds as asked.
 
         Args:
             other: The other number.
-            rounding_mode: How to round.
+            rounding_mode: How to round, half to even if not given.
 
         Returns:
             The product, rounded once to the scale.
@@ -1117,19 +1235,19 @@ struct FixedPointDecimal[precision: Int, scale: Int](
         Raises:
             OverflowError: If the product does not fit.
         """
-        return self.multiply_to[Self.precision, Self.scale](
-            other, rounding_mode
+        return self._multiply[Self.precision, Self.scale](
+            other, rounding_mode, "FixedPointDecimal.multiply()"
         )
 
     @always_inline
     def true_divide(
-        self, other: Self, rounding_mode: RoundingMode
+        self, other: Self, rounding_mode: RoundingMode = .half_even
     ) raises BaseError -> Self:
         """Divides by a number of this type and rounds as asked.
 
         Args:
             other: The divisor.
-            rounding_mode: How to round.
+            rounding_mode: How to round, half to even if not given.
 
         Returns:
             The quotient, rounded once to the scale.
@@ -1138,8 +1256,8 @@ struct FixedPointDecimal[precision: Int, scale: Int](
             ZeroDivisionError: If the divisor is zero.
             OverflowError: If the quotient does not fit.
         """
-        return self.true_divide_to[Self.precision, Self.scale](
-            other, rounding_mode
+        return self._divide[Self.precision, Self.scale](
+            other, rounding_mode, "FixedPointDecimal.true_divide()"
         )
 
     # ===------------------------------------------------------------------=== #
@@ -1160,7 +1278,9 @@ struct FixedPointDecimal[precision: Int, scale: Int](
         Raises:
             OverflowError: If the product does not fit.
         """
-        return self.multiply_to[Self.precision, Self.scale](other, .down)
+        return self._multiply[Self.precision, Self.scale](
+            Self._from_int(other), .down, "FixedPointDecimal.__mul__()"
+        )
 
     @always_inline
     def __mul__(self, other: IntLiteral) raises BaseError -> Self:
@@ -1209,8 +1329,10 @@ struct FixedPointDecimal[precision: Int, scale: Int](
         Raises:
             ZeroDivisionError: If the integer is zero.
         """
-        return self.true_divide_to[Self.precision, Self.scale](
-            other, .half_even
+        return self._divide[Self.precision, Self.scale](
+            Self._from_int(other),
+            .half_even,
+            "FixedPointDecimal.__truediv__()",
         )
 
     @always_inline
@@ -1716,20 +1838,8 @@ struct FixedPointDecimal[precision: Int, scale: Int](
         Raises:
             OverflowError: If the product does not fit.
         """
-        var sign = (self._unscaled < 0) != (other._unscaled < 0)
-        return FixedPointDecimal[to_precision, to_scale]._from_magnitude(
-            fixed_arithmetics.change_scale(
-                fixed_arithmetics.multiply(
-                    self._magnitude(), other._magnitude()
-                ),
-                Self.scale + other_scale,
-                to_precision,
-                to_scale,
-                sign,
-                rounding_mode,
-                "FixedPointDecimal.multiply_to()",
-            ),
-            sign,
+        return self._multiply[to_precision, to_scale](
+            other, rounding_mode, "FixedPointDecimal.multiply_to()"
         )
 
     @always_inline
@@ -1754,20 +1864,10 @@ struct FixedPointDecimal[precision: Int, scale: Int](
         Raises:
             OverflowError: If the product does not fit.
         """
-        var sign = (self._unscaled < 0) != (other < 0)
-        return FixedPointDecimal[to_precision, to_scale]._from_magnitude(
-            fixed_arithmetics.change_scale(
-                fixed_arithmetics.multiply(
-                    self._magnitude(), _magnitude_of_int(other)
-                ),
-                Self.scale,
-                to_precision,
-                to_scale,
-                sign,
-                rounding_mode,
-                "FixedPointDecimal.multiply_to()",
-            ),
-            sign,
+        return self._multiply[to_precision, to_scale](
+            Self._from_int(other),
+            rounding_mode,
+            "FixedPointDecimal.multiply_to()",
         )
 
     @always_inline
@@ -1795,6 +1895,36 @@ struct FixedPointDecimal[precision: Int, scale: Int](
         return self.multiply_to[to_precision, to_scale](
             _checked_int(other), rounding_mode
         )
+
+    @always_inline
+    def multiply_to[
+        to_precision: Int, to_scale: Int
+    ](
+        self, other: FloatLiteral, rounding_mode: RoundingMode
+    ) raises BaseError -> FixedPointDecimal[to_precision, to_scale]:
+        """Does not compile: a decimal literal has no precision or scale here.
+
+        Write `var rate: FixedPointDecimal[5, 4] = 0.0825` and use `rate`.
+
+        Parameters:
+            to_precision: The precision of the result.
+            to_scale: The scale of the result.
+
+        Args:
+            other: The literal.
+            rounding_mode: How to round.
+
+        Returns:
+            Nothing, as it does not compile.
+
+        Raises:
+            BaseError: Never.
+        """
+        comptime assert type_of(other)() != type_of(other)(), (
+            "give the decimal literal a type first, for example"
+            " `var rate: FixedPointDecimal[5, 4] = 0.0825`"
+        )
+        return {_unscaled = 0}
 
     @always_inline
     def true_divide_to[
@@ -1827,19 +1957,8 @@ struct FixedPointDecimal[precision: Int, scale: Int](
             ZeroDivisionError: If the divisor is zero.
             OverflowError: If the quotient does not fit.
         """
-        var sign = (self._unscaled < 0) != (other._unscaled < 0)
-        return FixedPointDecimal[to_precision, to_scale]._from_magnitude(
-            fixed_arithmetics.divide(
-                self._magnitude(),
-                other._magnitude(),
-                to_scale + other_scale - Self.scale,
-                to_precision,
-                to_scale,
-                sign,
-                rounding_mode,
-                "FixedPointDecimal.true_divide_to()",
-            ),
-            sign,
+        return self._divide[to_precision, to_scale](
+            other, rounding_mode, "FixedPointDecimal.true_divide_to()"
         )
 
     @always_inline
@@ -1868,19 +1987,10 @@ struct FixedPointDecimal[precision: Int, scale: Int](
             ZeroDivisionError: If the integer is zero.
             OverflowError: If the quotient does not fit.
         """
-        var sign = (self._unscaled < 0) != (other < 0)
-        return FixedPointDecimal[to_precision, to_scale]._from_magnitude(
-            fixed_arithmetics.divide(
-                self._magnitude(),
-                _magnitude_of_int(other),
-                to_scale - Self.scale,
-                to_precision,
-                to_scale,
-                sign,
-                rounding_mode,
-                "FixedPointDecimal.true_divide_to()",
-            ),
-            sign,
+        return self._divide[to_precision, to_scale](
+            Self._from_int(other),
+            rounding_mode,
+            "FixedPointDecimal.true_divide_to()",
         )
 
     @always_inline
@@ -1909,6 +2019,36 @@ struct FixedPointDecimal[precision: Int, scale: Int](
         return self.true_divide_to[to_precision, to_scale](
             _checked_int(other), rounding_mode
         )
+
+    @always_inline
+    def true_divide_to[
+        to_precision: Int, to_scale: Int
+    ](
+        self, other: FloatLiteral, rounding_mode: RoundingMode
+    ) raises BaseError -> FixedPointDecimal[to_precision, to_scale]:
+        """Does not compile: a decimal literal has no precision or scale here.
+
+        Write `var rate: FixedPointDecimal[5, 4] = 0.0825` and use `rate`.
+
+        Parameters:
+            to_precision: The precision of the result.
+            to_scale: The scale of the result.
+
+        Args:
+            other: The literal.
+            rounding_mode: How to round.
+
+        Returns:
+            Nothing, as it does not compile.
+
+        Raises:
+            BaseError: Never.
+        """
+        comptime assert type_of(other)() != type_of(other)(), (
+            "give the decimal literal a type first, for example"
+            " `var rate: FixedPointDecimal[5, 4] = 0.0825`"
+        )
+        return {_unscaled = 0}
 
     # ===------------------------------------------------------------------=== #
     # Rounding within the type

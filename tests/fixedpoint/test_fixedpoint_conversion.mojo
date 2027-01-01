@@ -46,7 +46,7 @@ def test_integers() raises:
     assert_text(Price(Int8(-7)), "-7.00")
     assert_text(Price(UInt64(7)), "7.00")
     assert_text(Whole(UInt64.max), "18446744073709551615")
-    with testing.assert_raises(contains="does not fit"):
+    with testing.assert_raises(contains="9223372036854775807 does not fit"):
         _ = Price(Int.max)
     with testing.assert_raises(contains="does not fit"):
         _ = Price(Int128.min)
@@ -65,7 +65,7 @@ def test_unscaled() raises:
     assert_text(Price.from_unscaled(Int32(-5)), "-0.05")
     testing.assert_equal(Price("123.45").unscaled(), 12345)
     testing.assert_equal(Price("-0.01").unscaled(), -1)
-    with testing.assert_raises(contains="does not fit"):
+    with testing.assert_raises(contains="unscaled value 1000000000000 does"):
         _ = Price.from_unscaled(Int64(1000000000000))
     # 2^64 + 12345 would be 12345 in 64 bits.
     with testing.assert_raises(contains="does not fit"):
@@ -91,6 +91,10 @@ def test_layout() raises:
     var foreign = List[Int128](length=1, fill=Int128.min)
     var value = foreign.unsafe_ptr().unsafe_bitcast[Price]()[unsafe_offset=0]
     testing.assert_false(value.is_valid())
+    for unscaled in [Int128(10) ** 12, -(Int128(10) ** 12)]:
+        foreign[0] = unscaled
+        value = foreign.unsafe_ptr().unsafe_bitcast[Price]()[unsafe_offset=0]
+        testing.assert_false(value.is_valid())
 
 
 def test_text() raises:
@@ -194,6 +198,8 @@ def test_decimal128() raises:
     )
     with testing.assert_raises(contains="is too large for a Decimal128"):
         _ = Whole("79228162514264337593543950336").to_decimal128()
+    with testing.assert_raises(contains="is too large for a Decimal128"):
+        _ = FixedPointDecimal[38, 2]("9" * 36).to_decimal128()
     with testing.assert_raises(contains="has more digits than a Decimal128"):
         _ = Fraction("1E-38").to_decimal128()
     assert_text(Fraction.zero().to_decimal128(), "0." + "0" * 28)
@@ -211,6 +217,20 @@ def test_bigdecimal() raises:
     )
     with testing.assert_raises(contains="does not fit"):
         _ = Price.from_bigdecimal(BigDecimal("1E+1000000"))
+
+
+def test_one_kind_of_error() raises:
+    """A number that is too large is an overflow on every way in, also if it
+    has too many decimal places."""
+    var text = "99999999999.999"
+    with testing.assert_raises(contains="OverflowError"):
+        _ = Price(text)
+    with testing.assert_raises(contains="OverflowError"):
+        _ = Price.from_decimal128(Dec128(text))
+    with testing.assert_raises(contains="OverflowError"):
+        _ = Price.from_fixed(FixedPointDecimal[20, 3](text))
+    with testing.assert_raises(contains="FixedPointDecimal.from_bigdecimal()"):
+        _ = Price.from_bigdecimal(BigDecimal(text))
 
 
 def test_int_and_float() raises:
