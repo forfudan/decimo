@@ -61,7 +61,7 @@ Everything a `decimal` program normally touches:
 - all the operators, including `//`, `%`, `divmod()` and `**`
 - `getcontext().prec` and `getcontext().rounding`, `setcontext()`,
   `localcontext()` (with keyword overrides), `Context` objects, and a context
-  for each thread
+  for each thread: see [Threads and tasks](#threads-and-tasks)
 - all the rounding modes: `ROUND_HALF_EVEN`, `ROUND_HALF_UP`,
   `ROUND_HALF_DOWN`, `ROUND_DOWN`, `ROUND_UP`, `ROUND_CEILING`,
   `ROUND_FLOOR`, exact for arithmetic, `quantize`, `round()` and
@@ -194,6 +194,32 @@ not give a `BigInt` to `mean()`, `variance()` or `pvariance()` of `statistics`.
 They turn the answer back into the type of the data, so the mean of 1 and 2 is
 1.
 
+## Threads and tasks
+
+Each thread has its own context, as in `decimal`. A new thread starts with a
+copy of `DefaultContext`, which is 28 digits and `ROUND_HALF_EVEN`, and not with
+the settings of the thread that started it. So set the context in the thread:
+
+```python
+from concurrent.futures import ThreadPoolExecutor
+from decimo import Context, Decimal, ROUND_HALF_UP, setcontext
+
+
+def prepare():
+    setcontext(Context(prec=50, rounding=ROUND_HALF_UP))
+
+
+with ThreadPoolExecutor(initializer=prepare) as pool:
+    print(pool.submit(lambda: Decimal(1) / 7).result())
+```
+
+Or change `DefaultContext` at the start of the program, before any calculation.
+
+In an `asyncio` task, change the settings with `with localcontext() as ctx:`.
+`getcontext().prec = 50` in a task can change other tasks too, because a task can
+share the context of the code that made it. To set the precision of a whole
+server, do it at the top of the program, before the event loop starts.
+
 ## What does not
 
 decimo refuses these rather than answering differently:
@@ -216,6 +242,10 @@ decimo refuses these rather than answering differently:
   changes nothing except what `next_plus(0)`, `next_minus(0)`,
   `is_subnormal()` and `number_class()` say, where `decimal`'s answers need
   a smallest exponent.
+- **A `context` argument for `max`, `fma`, `normalize` and similar methods.**
+  Write `ctx.max(x, y)`. The methods that take one are `sqrt`, `exp`, `ln`,
+  `log10`, `quantize`, `to_integral_value` and decimo's own functions, such as
+  `sin`.
 - **Signals and traps.** `Context.flags` and `Context.traps` exist and stay
   empty. `Inexact`, `Rounded` and the rest are importable but never raised.
 - **`Emin` / `Emax`.** Exponents reach about 2.3E+18 either way, so nothing

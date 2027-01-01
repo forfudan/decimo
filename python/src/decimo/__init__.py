@@ -817,16 +817,10 @@ class Context:
         self._clamp = int(value)
 
     def copy(self):
-        return Context(
-            prec=self.prec,
-            rounding=self.rounding,
-            Emin=self.Emin,
-            Emax=self.Emax,
-            capitals=self.capitals,
-            clamp=self.clamp,
-            flags=self.flags,
-            traps=self.traps,
-        )
+        new = Context.__new__(Context)
+        new._take(self)
+        new.flags = dict(self.flags)
+        return new
 
     __copy__ = copy
 
@@ -888,6 +882,8 @@ class _FirstSettings:
     traps = {}
 
 
+# A new context takes its settings from `DefaultContext`, so the class stands in
+# for it while the first one is made.
 DefaultContext = _FirstSettings
 DefaultContext = Context()
 BasicContext = Context(prec=9, rounding=ROUND_HALF_UP)
@@ -902,9 +898,9 @@ def getcontext():
     Each thread has its own. It starts as a copy of `DefaultContext`, unless
     Python is told that threads inherit the context of their parent.
 
-    An `asyncio` task starts with the context of the code that made it, and the
-    two share that one object. So use `localcontext()` in a task to change the
-    precision for that task alone. All this is as in `decimal`.
+    An `asyncio` task shares the context of the code that made it, if that code
+    has used one. So use `localcontext()` in a task to change the precision for
+    that task alone. All this is as in `decimal`.
     """
     context = _CONTEXT.get(None)
     return _first_context() if context is None else context
@@ -936,9 +932,11 @@ def setcontext(context):
     Only `DefaultContext`, `BasicContext` and `ExtendedContext` are copied.
     """
     _checked_context(context)
-    if any(
-        context is template
-        for template in (DefaultContext, BasicContext, ExtendedContext)
+    # With `is`, because a subclass can have its own `==`.
+    if (
+        context is DefaultContext
+        or context is BasicContext
+        or context is ExtendedContext
     ):
         context = context.copy()
     _CONTEXT.set(context)
@@ -973,6 +971,8 @@ def localcontext(ctx=None, **kwargs):
 
     with localcontext(rounding=ROUND_DOWN):
         ...
+
+    Call it anew in each thread and task, and do not share what it returns.
     """
     base = (getcontext() if ctx is None else _checked_context(ctx)).copy()
     for key, value in kwargs.items():

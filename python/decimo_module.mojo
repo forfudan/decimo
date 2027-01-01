@@ -3950,8 +3950,9 @@ def _method_to_precision[
 ) -> PyObjectPtr:
     """The shared body of `sqrt`, `exp`, `ln` and `log10`.
 
-    Each takes an optional context and an optional rounding, and each can be handed a value outside its domain, which is a `ValueError`
-    rather than a bare `Exception`.
+    Each takes an optional context and an optional rounding, and each can be
+    handed a value outside its domain, which is a `ValueError` rather than a bare
+    `Exception`.
 
     Half to even by default, whatever the context rounding says, which is
     what `decimal` does with these. `rounding=` is decimo's own way to ask

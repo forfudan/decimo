@@ -572,7 +572,7 @@ sitting underneath it.
 
 Since 2027-01-01 the context is a Python object in a `ContextVar`, one for each
 thread, as in `decimal`. `PyContextVar_Get` and the check that the context is the
-same as last time cost 3 to 5 ns more, 2% to 10% of the cheapest operations.
+same as last time cost 3 to 5 ns more, 5% to 14% of the cheapest operations.
 Looking the function up by name on each call would cost 130 ns, so its address
 is kept.
 
