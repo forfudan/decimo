@@ -245,6 +245,12 @@ def test_generic_code() raises:
     testing.assert_true(
         merge(FixedPointDecimal[9, 2](1.25), FixedPointDecimal[9, 3](0.125))
     )
+    # Types that are not the same convert only if no digit is lost.
+    var two_places = FixedPointDecimal[9, 2](1.25)
+    with testing.assert_raises(contains="ValueError"):
+        _ = two_places + type_of(two_places).from_fixed(
+            FixedPointDecimal[9, 3](0.125)
+        )
 
     # A type without digits before the point has no 1, but it is numeric.
     var parts = List[FixedPointDecimal[5, 5]](length=3, fill=0.25)

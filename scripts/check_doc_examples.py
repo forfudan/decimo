@@ -7,7 +7,8 @@ line that print actually produced. A comment that only describes the result
 in prose is left alone, so this checks the facts and not the wording. A block
 without such a value is run too, so that an example that does not compile is
 found. It may use a name from an earlier block, or show a struct on its own; that
-is not an error.
+is not an error. A block after a line `<!-- docexamples: skip, reason -->` is
+left out.
 
 Usage:
     python3 scripts/check_doc_examples.py README.md docs/user_manual.md ...
@@ -40,7 +41,7 @@ _VALUE = re.compile(
 )
 
 # A comment that says that the example raises.
-_RAISES = re.compile(r"#.*\braises\b")
+_RAISES = re.compile(r"#\s*raises\b")
 
 # Prose that happens to start with a digit, or a value written as an
 # expression rather than as the digits the program prints.
@@ -56,7 +57,8 @@ def blocks_of(path):
             j = i + 1
             while j < len(lines) and lines[j].strip() != "```":
                 j += 1
-            yield i + 2, lines[i + 1 : j]
+            if i == 0 or not lines[i - 1].startswith("<!-- docexamples: skip"):
+                yield i + 2, lines[i + 1 : j]
             i = j
         i += 1
 

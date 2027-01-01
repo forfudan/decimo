@@ -83,10 +83,11 @@ doc = """pixi run mojo doc --diagnose-missing-doc-strings src/decimo > /dev/null
 # Run every ```mojo example in the documentation and check it prints what its
 # comment says. Each block is a separate compile, so this takes minutes and is
 # not part of `pixi run test`; run it after changing an example or a function
-# whose worked example shows a value.
+# whose worked example shows a value. Left out are the changelog, whose
+# examples are written for the release they belong to, and the Limo manual,
+# whose examples wait for a key or are fragments.
 docexamples = """python3 scripts/check_doc_examples.py \
-README.md docs/user_manual.md docs/readme_zht.md docs/readme_toml.md \
-docs/user_manual_limo.md docs/changelog.md"""
+README.md docs/user_manual.md docs/readme_zht.md docs/readme_toml.md"""
 
 # Compile every example. CI formats `examples/` and used to build none of it,
 # so a broken example could ship. The MPF one is left out: it links the MPFR
